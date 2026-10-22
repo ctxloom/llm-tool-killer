@@ -1,0 +1,22 @@
+# Throwaway spike: can a Rust shell parser replace mvdan.cc/sh in ltk?
+
+build:
+    cargo build --release 2>&1 | grep -E '^error' -A8 | head -150; cargo build --release 2>&1 | tail -1
+
+# Regenerate corpus.jsonl (strings from ltk's Go tests + oracle/extract/supplement.go) with the Go reference lowering.
+corpus:
+    cd oracle && GOFLAGS=-mod=mod GOPROXY=off go run ./extract ~/workspace/ctxloom/ctxloom/main > ../corpus.jsonl
+    cd oracle && GOFLAGS=-mod=mod GOPROXY=off go build -o ../target/oracle-one ./one && GOFLAGS=-mod=mod GOPROXY=off go build -o ../target/oracle-accept ./accept
+
+# Parse + lower the corpus with every candidate; per-case results land in details.jsonl.
+run:
+    ./target/release/ltk-parser-spike corpus.jsonl details.jsonl
+
+# Mutation fuzz for panics, then accept/reject agreement with mvdan and `bash -n`.
+fuzz:
+    for c in brush shuck yash rable tree-sitter-bash; do ./target/release/ltk-parser-spike --fuzz corpus.jsonl $c 20000 | tail -1; done
+    rm -f mutants.jsonl; EMIT=mutants.jsonl ./target/release/ltk-parser-spike --fuzz corpus.jsonl brush 4000 >/dev/null; python3 -I agree.py
+
+# Compare one command across Go and the two lowered candidates: just cmp 'git push --force'
+cmp +cases:
+    python3 -I cmp.py {{cases}}
