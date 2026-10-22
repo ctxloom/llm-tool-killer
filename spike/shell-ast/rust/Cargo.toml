@@ -1,0 +1,12 @@
+[package]
+name = "ltk-shell-ast-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Same exact pins as ../../Cargo.toml (all at least two weeks old on
+# 2026-10-22); Cargo.lock starts as a copy of ../../Cargo.lock.
+[dependencies]
+brush-parser = "=0.4.0"        # 2026-05-03
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = { version = "=1.0.151", features = ["unbounded_depth"] }

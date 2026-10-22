@@ -1,0 +1,24 @@
+# bash-AST + PATH-shim spike. See README.md.
+bash_src := env_var_or_default("BASH_SRC", "")
+
+# Build ltk_ast.so (needs BASH_SRC=<unpacked bash-5.2.37>), the tripwire, and the Rust driver.
+build:
+    test -z "{{bash_src}}" || make -C bash-builtin BASH_SRC={{bash_src}}
+    cc -O2 -Wall -shared -fPIC -o tests/tripwire.so tests/tripwire.c -ldl
+    cd rust && (cargo build --release 2>&1 | grep -E "^(error|warning)" -A8 | head -80; cargo build --release 2>&1 | tail -1)
+
+# No-execution proof.
+canary:
+    tests/canary.sh bash-builtin/ltk_ast.so tests/tripwire.so
+
+# Lower the corpus with bash and brush; per-case results in details.jsonl.
+corpus:
+    rust/target/release/ltk-shell-ast-spike corpus ../corpus.jsonl details.jsonl
+
+# Latency: brush in-process, bash served, bash spawn-per-parse (first N cases).
+bench n="200":
+    rust/target/release/ltk-shell-ast-spike bench ../corpus.jsonl {{n}}
+
+# One command through bash and brush: just one 'git push --force'
+one cmd:
+    printf '%s' {{quote(cmd)}} | rust/target/release/ltk-shell-ast-spike one
