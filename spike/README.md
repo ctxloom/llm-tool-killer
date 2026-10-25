@@ -37,10 +37,17 @@ input bash rejects. yash-syntax (GPL-3.0, POSIX only, panics), rable
 
 ## What the parser does not settle
 
-No Rust parser ships a non-executing expander: mvdan's
-`expand.Fields`/`expand.Literal` (IFS splitting, brace expansion,
-arithmetic, `${x/a/b}`, arrays, `~user`, the error fallbacks) must be
-ported, and is the larger cost. Unsized.
+No Rust parser ships a non-executing expander. Decided (2026-10-22): mvdan's
+`expand` is not ported; the port keeps `src/lower.rs`'s small expander,
+which covers the common cases: variables from the environment and earlier
+assignments, `${x:-y}`/trim/replace/substring, arithmetic, `~`, brace
+expansion of literal words, default-IFS splitting, and `$( )` bodies
+captured unexecuted. It already lowers every corpus case identically to Go
+except the long tail, which stays out of scope: custom `IFS`, brace
+expansion around substitutions, positional and special parameters,
+extglob. Go ltk already lets values it cannot know expand to empty and go
+unmatched (cooperative redirect, fails open), so these are not safety gaps
+by its own contract.
 
 The port also closes three gaps the Go lowering has (decided: fixed in the
 Rust port only, Go left as it is): assignments in declarations

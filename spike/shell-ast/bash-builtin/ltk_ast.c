@@ -825,6 +825,23 @@ int ltk_ast_builtin_load(char *name) {
          c->value.Connection->second->type == cm_group && c->value.Connection->second->redirects &&
          c->value.Connection->second->redirects->instruction == r_output_direction && cv.v[1]->type == cm_simple;
   cv_free(&cv);
+  /* Every struct whose layout ever moved (SUBSHELL_COM gained `line` in
+   * 5.0) or that the walk reads at an offset: check one of each. */
+  char probe4[] = "( a )\nfor i in x; do b; done\ncase x in y) c;; esac\nf() { d; }";
+#define SIMPLE_IS(cm, name) ((cm) && (cm)->type == cm_simple && strcmp((cm)->value.Simple->words->word->word, name) == 0)
+  if (good && safe_parse(probe4, &cv, &j) == 0 && cv.n == 4) {
+    good = cv.v[0]->type == cm_subshell && SIMPLE_IS(cv.v[0]->value.Subshell->command, "a") &&
+           cv.v[1]->type == cm_for && strcmp(cv.v[1]->value.For->name->word, "i") == 0 &&
+           strcmp(cv.v[1]->value.For->map_list->word->word, "x") == 0 && SIMPLE_IS(cv.v[1]->value.For->action, "b") &&
+           cv.v[2]->type == cm_case && strcmp(cv.v[2]->value.Case->word->word, "x") == 0 &&
+           strcmp(cv.v[2]->value.Case->clauses->patterns->word->word, "y") == 0 &&
+           SIMPLE_IS(cv.v[2]->value.Case->clauses->action, "c") && cv.v[3]->type == cm_function_def &&
+           strcmp(cv.v[3]->value.Function_def->name->word, "f") == 0 &&
+           cv.v[3]->value.Function_def->command->type == cm_group &&
+           SIMPLE_IS(cv.v[3]->value.Function_def->command->value.Group->command, "d");
+  } else
+    good = 0;
+  cv_free(&cv);
   if (!good || tok_and_and == tok_or_or || tok_and_and < 256) {
     fprintf(stderr, "ltk_ast: calibration shape mismatch\n");
     return 0;
