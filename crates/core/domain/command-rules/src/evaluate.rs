@@ -2,9 +2,11 @@
 //! or a file edit's path ([`Config::evaluate_path`]), as Go's `Evaluate`
 //! and `EvaluatePath` decide.
 
+use std::ops::ControlFlow;
+
 use command_graph::Script;
 
-use crate::{Config, Confirm};
+use crate::{Action, Config, Confirm, Mode, Rule};
 
 /// What a config decides of a command line or a file edit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,8 +46,24 @@ impl Config {
     /// Each command is matched in the dialect of the script that owns it
     /// (a `cmd /c` body nested in bash is cmd's), not the outer script's.
     pub fn evaluate(&self, script: &Script) -> Decision {
-        let _ = script;
-        unimplemented!("S2 red")
+        let walked = script.walk(|owner, command| {
+            let decided = self
+                .rules
+                .iter()
+                .filter(|rule| rule.rule.mode != Mode::Disable)
+                .find(|rule| rule.matching.matches(owner.shell, command));
+            match decided {
+                Some(rule) if rule.rule.action == Action::Deny => {
+                    ControlFlow::Break(Denial::by(&rule.rule))
+                }
+                // Allowed, by a rule or by none: on to the next command.
+                _ => ControlFlow::Continue(()),
+            }
+        });
+        match walked {
+            ControlFlow::Break(denial) => Decision::Deny(denial),
+            ControlFlow::Continue(()) => Decision::Allow,
+        }
     }
 
     /// A file edit of `file` decided against the path rules in order: the
@@ -53,8 +71,35 @@ impl Config {
     /// whitespace is allowed. Mode, message and suggest act as a command
     /// rule's.
     pub fn evaluate_path(&self, file: &str) -> Decision {
-        let _ = file;
-        unimplemented!("S2 red")
+        if file.trim().is_empty() {
+            return Decision::Allow;
+        }
+        let decided = self
+            .path_rules
+            .iter()
+            .filter(|rule| rule.rule.mode != Mode::Disable)
+            .find(|rule| rule.matches_path(file));
+        match decided {
+            Some(rule) if rule.rule.action == Action::Deny => {
+                Decision::Deny(Denial::by(&rule.rule))
+            }
+            _ => Decision::Allow,
+        }
+    }
+}
+
+impl Denial {
+    /// The denial `rule` makes: its words, and a confirm rule's window.
+    fn by(rule: &Rule) -> Denial {
+        Denial {
+            rule_id: rule.id.clone(),
+            reason: rule.message.clone(),
+            suggest: rule.suggest.clone(),
+            confirm: match rule.mode {
+                Mode::Confirm(confirm) => Some(confirm),
+                Mode::Enable | Mode::Disable => None,
+            },
+        }
     }
 }
 

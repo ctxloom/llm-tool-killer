@@ -102,6 +102,63 @@ fn test_the_start_is_cleaned_before_the_walk() {
 }
 
 #[test]
+fn test_a_relative_start_walks_up_to_the_working_directory() {
+    let fs = Rooted::temp_with_cwd(&at("/repo")).expect("a temporary tree");
+    fs.create_dir_all(&at("/repo/a/b"), os::Mode::DIR)
+        .expect("a directory");
+    assert_eq!(
+        submodule_paths(&fs, Path::new("a/b")),
+        Ok(Vec::<String>::new())
+    );
+    fs.write_atomic(
+        &at("/repo/.gitmodules"),
+        ONE.as_bytes(),
+        Perms::Exact(os::Mode::FILE),
+    )
+    .expect("a file");
+    assert_eq!(
+        submodule_paths(&fs, Path::new("a/b")),
+        Ok(vec!["x".to_string()])
+    );
+    assert_eq!(
+        submodule_paths(&fs, Path::new("a/../a/b")),
+        Ok(vec!["x".to_string()])
+    );
+    assert_eq!(
+        submodule_paths(&fs, Path::new(".")),
+        Ok(vec!["x".to_string()])
+    );
+}
+
+#[test]
+fn test_a_relative_refusal_names_the_path_as_go_joins_it() {
+    let fs = Rooted::temp_with_cwd(&at("/repo")).expect("a temporary tree");
+    fs.create_dir_all(&at("/repo/.gitmodules"), os::Mode::DIR)
+        .expect("a directory");
+    for start in [".", "a/.."] {
+        match submodule_paths(&fs, Path::new(start)) {
+            Err(LookupError::Unreadable { path, .. }) => assert_eq!(path, ".gitmodules", "{start}"),
+            other => panic!("{start}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn test_a_git_that_cannot_be_looked_at_is_an_error() {
+    // A .git linked to itself: looking at it fails, and not as absent.
+    let fs = tree(&[], &["/repo"]);
+    fs.symlink_dir(Path::new(".git"), &at("/repo/.git"))
+        .expect("a link");
+    match submodule_paths(&fs, &at("/repo")) {
+        Err(LookupError::Unstatable { path, cause, .. }) => {
+            assert_eq!(path, at("/repo/.git").display().to_string());
+            assert_ne!(cause, std::io::ErrorKind::NotFound);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
 fn test_an_empty_start_is_an_error() {
     let fs = tree(&[("/repo/.gitmodules", ONE)], &[]);
     assert_eq!(paths(&fs, "/repo"), ["x"]);

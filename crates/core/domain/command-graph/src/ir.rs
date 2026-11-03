@@ -79,12 +79,12 @@ pub struct Redirect {
 impl SimpleCommand {
     /// `argv[0]`, or `""` when the command has no words (a bare redirect).
     pub fn program(&self) -> &str {
-        unimplemented!("S2 red")
+        self.argv.first().map_or("", String::as_str)
     }
 
     /// `argv[1..]`, empty when there are none.
     pub fn args(&self) -> &[String] {
-        unimplemented!("S2 red")
+        self.argv.get(1..).unwrap_or_default()
     }
 }
 
@@ -99,18 +99,69 @@ impl Script {
     ///
     /// The walk holds its own stack, so no depth of nesting exhausts the
     /// thread's.
-    pub fn walk<B>(
-        &self,
-        visit: impl FnMut(&Script, &SimpleCommand) -> ControlFlow<B>,
+    pub fn walk<'a, B>(
+        &'a self,
+        mut visit: impl FnMut(&'a Script, &'a SimpleCommand) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let _ = visit;
-        unimplemented!("S2 red")
+        // Each frame is a script and the commands of it still to visit;
+        // a command's nested scripts are pushed above its own script's
+        // frame, the first on top, so each is walked whole where the
+        // command stands.
+        let mut stack = vec![(self, commands_of(self))];
+        while let Some((owner, commands)) = stack.last_mut() {
+            let owner: &'a Script = owner;
+            let Some(command) = commands.next() else {
+                stack.pop();
+                continue;
+            };
+            visit(owner, command)?;
+            stack.extend(
+                command
+                    .nested
+                    .iter()
+                    .rev()
+                    .map(|nested| (nested, commands_of(nested))),
+            );
+        }
+        ControlFlow::Continue(())
     }
 
     /// Every simple command reachable from the script, nested ones
     /// included, in walk order.
     pub fn commands(&self) -> Vec<&SimpleCommand> {
-        unimplemented!("S2 red")
+        let mut commands = Vec::new();
+        let _: ControlFlow<()> = self.walk(|_, command| {
+            commands.push(command);
+            ControlFlow::Continue(())
+        });
+        commands
+    }
+}
+
+/// A script's commands, pipeline by pipeline.
+fn commands_of(script: &Script) -> impl Iterator<Item = &SimpleCommand> {
+    script.pipelines.iter().flat_map(|p| p.commands.iter())
+}
+
+/// A script is dropped with a stack of its own, as it is walked: the
+/// nested scripts of every command are taken out and dropped one level at
+/// a time, so no depth of nesting recurses.
+impl Drop for Script {
+    fn drop(&mut self) {
+        let mut nested: Vec<Script> = Vec::new();
+        take_nested(self, &mut nested);
+        while let Some(mut script) = nested.pop() {
+            take_nested(&mut script, &mut nested);
+        }
+    }
+}
+
+/// Every nested script of `script`'s commands, moved onto `into`.
+fn take_nested(script: &mut Script, into: &mut Vec<Script>) {
+    for pipeline in &mut script.pipelines {
+        for command in &mut pipeline.commands {
+            into.append(&mut command.nested);
+        }
     }
 }
 

@@ -14,7 +14,7 @@
 use command_graph::{Connector, Job, Pipeline, Redirect, Script, Shell, SimpleCommand};
 
 use super::{Decision, Denial};
-use crate::testing::{command, config, deny_rule, of, one, script_of_json, valid};
+use crate::testing::{command, deny_rule, of, one, read, script_of_json, valid};
 use crate::{Config, Confirm};
 
 /// Go's sampleYAML.
@@ -1045,7 +1045,7 @@ fn test_every_decision_is_gos() {
         let go: GoDecisions = serde_json::from_str(line).expect("a recorded decision");
         assert_eq!(go.commands.len(), scripts.len(), "{}", go.config);
         assert_eq!(go.paths.len(), cases.paths.len(), "{}", go.config);
-        let config = match config(&go.yaml) {
+        let config = match read(&go.yaml) {
             Ok(config) => config,
             // A config Go reads and Rust refuses is a listed divergence of
             // the config reader's (its own tests hold that).

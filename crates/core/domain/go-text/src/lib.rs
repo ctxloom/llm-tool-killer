@@ -389,8 +389,15 @@ pub fn toml_string(s: &str) -> String {
 /// I (U+0130) is a plain `i` and a capital sigma is `σ` wherever it
 /// stands, where Rust's `str::to_lowercase` writes `i̇` and a final `ς`.
 pub fn to_lower(s: &str) -> String {
-    let _ = s;
-    unimplemented!("S2 red")
+    s.chars()
+        .map(|c| match c {
+            // The one character whose full lowercase mapping is not its
+            // simple one (SpecialCasing's unconditional İ to i̇).
+            '\u{130}' => 'i',
+            // Every other character lowers to one character.
+            c => c.to_lowercase().next().unwrap_or(c),
+        })
+        .collect()
 }
 
 #[cfg(test)]

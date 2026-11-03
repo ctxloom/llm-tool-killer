@@ -6,7 +6,7 @@ use std::fmt;
 use angzarr_diagnostic::{code, Arg, Diagnostic};
 use go_text::quote;
 
-use crate::Config;
+use crate::{valid_glob, Config};
 
 /// A submodule path that is no glob once made a subtree pattern: it would
 /// expand into a pattern that never matches, leaving that submodule
@@ -47,8 +47,36 @@ impl Config {
     /// with a glob metacharacter is refused, and nothing is expanded,
     /// rather than expanded into a rule that never fires.
     pub fn expand_submodules(&mut self, paths: &[String]) -> Result<(), SubmodulesError> {
-        let _ = paths;
-        unimplemented!("S2 red")
+        let subtrees: Vec<String> = paths
+            .iter()
+            .filter_map(|path| {
+                let slashed = path.replace('\\', "/");
+                let trimmed = slashed.trim_matches('/');
+                (!trimmed.is_empty()).then(|| format!("{trimmed}/"))
+            })
+            .collect();
+        if let Some(bad) = subtrees
+            .iter()
+            .find(|subtree| !valid_glob(subtree.trim_end_matches('/')))
+        {
+            return Err(SubmodulesError {
+                pattern: bad.clone(),
+            });
+        }
+        for rule in &mut self.path_rules {
+            if !rule.path.iter().any(|p| p == crate::SUBMODULES) {
+                continue;
+            }
+            rule.path = rule
+                .path
+                .iter()
+                .flat_map(|pattern| match pattern == crate::SUBMODULES {
+                    true => subtrees.clone(),
+                    false => vec![pattern.clone()],
+                })
+                .collect();
+        }
+        Ok(())
     }
 }
 

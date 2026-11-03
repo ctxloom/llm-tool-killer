@@ -77,6 +77,21 @@ fn test_a_glob_matches_as_doublestar_documents() {
         ("{a", "a", Err(BadGlob)),
         // Malformed past where the match failed: still found.
         ("b[", "a", Err(BadGlob)),
+        // The last code point never starts a range: its `-` is itself.
+        ("[\u{10ffff}-z]", "-", Ok(true)),
+        ("[\u{10ffff}-z]", "m", Ok(false)),
+        // A `-` at a class's end is itself.
+        ("[a-", "-", Err(BadGlob)),
+        // A failed escaped character is validated from its backslash.
+        ("\\x{a}", "y", Ok(false)),
+        ("\\\u{e9}", "y", Ok(false)),
+        // A class's `]` is found past escapes.
+        ("[a\\]x]", "a", Ok(true)),
+        // Classes and nested alternatives inside alternatives.
+        ("{[}]}", "}", Ok(true)),
+        ("{{a,b},c}", "c", Ok(true)),
+        ("{[a}", "a", Err(BadGlob)),
+        ("{[\\]}]}", "}", Ok(true)),
         ("", "", Ok(true)),
         ("", "a", Ok(false)),
         ("a", "", Ok(false)),

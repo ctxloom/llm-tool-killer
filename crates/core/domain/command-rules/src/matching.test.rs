@@ -94,6 +94,20 @@ fn test_an_empty_match_matches_nothing() {
 }
 
 #[test]
+fn test_any_one_condition_is_a_condition() {
+    for flow in [
+        "{ args_any: ['-x'] }",
+        "{ args_all: ['-x'] }",
+        "{ command: [x] }",
+    ] {
+        assert!(
+            match_of(flow).matches(Shell::Bash, &command(&["x", "-x"])),
+            "{flow}"
+        );
+    }
+}
+
+#[test]
 fn test_a_command_with_no_words_meets_no_command_pattern() {
     let m = match_of("{ command: ['.*'] }");
     assert!(!m.matches(Shell::Bash, &SimpleCommand::default()));

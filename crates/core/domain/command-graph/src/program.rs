@@ -7,8 +7,14 @@ use crate::Shell;
 /// it: trailing slashes dropped first; `"/"` for a path of slashes only;
 /// `"."` for the empty path. A backslash is no separator here.
 pub fn base_name(path: &str) -> &str {
-    let _ = path;
-    unimplemented!("S2 red")
+    if path.is_empty() {
+        return ".";
+    }
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.is_empty() {
+        return "/";
+    }
+    trimmed.rsplit('/').next().unwrap_or(trimmed)
 }
 
 impl Shell {
@@ -22,8 +28,17 @@ impl Shell {
     /// This answers which dialect an argv interprets, not which dialect a
     /// host's shell is; the two tables are free to differ.
     pub fn of_program(program: &str) -> Option<Shell> {
-        let _ = program;
-        unimplemented!("S2 red")
+        let slashed = program.replace('\\', "/");
+        let lowered = go_text::to_lower(base_name(&slashed));
+        match lowered.strip_suffix(".exe").unwrap_or(&lowered) {
+            "bash" | "ksh" | "ksh93" => Some(Shell::Bash),
+            "sh" => Some(Shell::Sh),
+            "zsh" => Some(Shell::Zsh),
+            "mksh" => Some(Shell::Mksh),
+            "pwsh" | "powershell" => Some(Shell::Pwsh),
+            "cmd" => Some(Shell::Cmd),
+            _ => None,
+        }
     }
 }
 

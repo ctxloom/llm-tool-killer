@@ -17,6 +17,17 @@ pub(crate) fn config(yaml: &str) -> Result<Config, ConfigError> {
     Config::from_document(document)
 }
 
+/// The config `yaml` writes, or why not: its YAML, its decode or its
+/// validation.
+pub(crate) fn read(yaml: &str) -> Result<Config, String> {
+    let value = match angzarr_yaml::parse(yaml).map_err(|e| format!("{e:?}"))? {
+        angzarr_yaml::Value::Null => angzarr_yaml::Value::Map(Vec::new()),
+        value => value,
+    };
+    let document: Document = angzarr_yaml::from_value(&value).map_err(|e| format!("{e:?}"))?;
+    Config::from_document(document).map_err(|e| format!("{e:?}"))
+}
+
 /// The config `yaml` writes, which must be valid (Go's mustParse).
 pub(crate) fn valid(yaml: &str) -> Config {
     config(yaml).unwrap_or_else(|e| panic!("{e}\n{yaml}"))
