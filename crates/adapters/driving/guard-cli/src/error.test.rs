@@ -30,15 +30,57 @@ fn test_a_usage_error_carries_claps_words() {
     ));
 }
 
-// presentation's refusal of a format is its own diagnostic, wrapped.
+// The usage errors Go words its own way carry what Go's words name, as
+// values: the flag, the shorthand and its word, the command and the
+// program, the format.
 #[test]
-fn test_an_unknown_format_is_presentations_own_diagnostic() {
-    let unknown = angzarr_presentation::UnknownFormat {
-        value: "yaml".to_string(),
-    };
-    let error = CliError::Format(unknown.clone());
-    assert_eq!(error.code(), unknown.code());
-    assert_eq!(arg_names(&error), arg_names(&unknown));
+fn test_each_usage_error_carries_what_gos_words_name() {
+    let s = |v: &str| v.to_string();
+    let cases: Vec<(CliError, Vec<(&str, &str)>)> = vec![
+        (
+            CliError::UnknownFlag { flag: s("--json") },
+            vec![("flag", "--json")],
+        ),
+        (
+            CliError::UnknownShorthand {
+                shorthand: s("z"),
+                arg: s("-z"),
+            },
+            vec![("shorthand", "z"), ("arg", "-z")],
+        ),
+        (
+            CliError::UnknownCommand {
+                command: s("bogus"),
+                program: s("ltk"),
+            },
+            vec![("command", "bogus"), ("program", "ltk")],
+        ),
+        (
+            CliError::NeedsArgument {
+                flag: s("--format"),
+            },
+            vec![("flag", "--format")],
+        ),
+        (
+            CliError::UnsupportedFormat { value: s("bogus") },
+            vec![("value", "bogus")],
+        ),
+    ];
+    for (error, expected) in cases {
+        let args: Vec<(&str, String)> = error
+            .args()
+            .into_iter()
+            .map(|(name, arg)| match arg {
+                Arg::Str(value) => (name, value),
+                other => panic!("{error:?}: {name} is not text: {other:?}"),
+            })
+            .collect();
+        let expected: Vec<(&str, String)> = expected
+            .into_iter()
+            .map(|(n, v)| (n, v.to_string()))
+            .collect();
+        assert_eq!(args, expected, "{error:?}");
+    }
 }
 
 #[test]

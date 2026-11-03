@@ -3,16 +3,27 @@
 use std::fmt;
 
 use angzarr_diagnostic::{Arg, Diagnostic};
-use angzarr_presentation::UnknownFormat;
 
-#[derive(Clone, PartialEq, Debug)]
+/// Each usage error Go ltk words its own way (cobra's and pflag's words)
+/// is a variant of its own, so the catalog says it as Go does; any other
+/// is clap's words, [`CliError::Usage`].
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CliError {
-    /// The command line could not be parsed: clap's account of why, with
-    /// the usage.
+    /// The command line could not be parsed, for a reason Go words no way
+    /// of its own: clap's account of why.
     Usage { detail: String },
-    /// A format the command does not speak: yaml, which only `loadout`
-    /// does.
-    Format(UnknownFormat),
+    /// A flag no command takes (`--json`).
+    UnknownFlag { flag: String },
+    /// A one-letter flag no command takes: the letter, and the word it was
+    /// in (`-z`).
+    UnknownShorthand { shorthand: String, arg: String },
+    /// A command the program has none of.
+    UnknownCommand { command: String, program: String },
+    /// A flag given no value (`--format` last).
+    NeedsArgument { flag: String },
+    /// A `--format` naming no format Go's clifmt knows (json, yaml, toml,
+    /// text, markdown).
+    UnsupportedFormat { value: String },
     /// `loadout` asked for in a format other than yaml.
     LoadoutFormat { format: String },
     /// The answer could not be written out.
@@ -42,8 +53,7 @@ pub const EN_US: (&str, &str) = (
     include_str!(concat!(env!("OUT_DIR"), "/en-US.ftl")),
 );
 
-/// One value of every error this crate defines (not presentation's, which
-/// it wraps), for the catalog tests.
+/// One value of every error this crate defines, for the catalog tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
     todo!("S0: one sample of each error")
