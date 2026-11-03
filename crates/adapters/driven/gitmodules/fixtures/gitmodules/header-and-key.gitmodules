@@ -1,0 +1,2 @@
+[submodule "libs/foo"] path = libs/foo
+[core] path = etc/decoy

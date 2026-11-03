@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 angzarr-diagnostic.workspace = true
-# The dialects a rule names.
+# The dialects a rule names, and the command graph rules are matched over.
 command-graph.workspace = true
 # Go's %q, as every refusal naming a value writes it.
 go-text.workspace = true

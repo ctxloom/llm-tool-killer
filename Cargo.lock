@@ -74,6 +74,9 @@ version = "0.1.0"
 [[package]]
 name = "command-graph"
 version = "0.1.0"
+dependencies = [
+ "go-text",
+]
 
 [[package]]
 name = "command-rules"
@@ -243,6 +246,14 @@ dependencies = [
 [[package]]
 name = "gitmodules"
 version = "0.1.0"
+dependencies = [
+ "angzarr-diagnostic",
+ "angzarr-presentation",
+ "file-system",
+ "os",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "go-text"

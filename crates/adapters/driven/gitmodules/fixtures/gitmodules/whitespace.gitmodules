@@ -1,0 +1,8 @@
+[submodule "a"]
+	path   =   spaced out   
+	  path=tight
+	path =		tabbed		
+	path = "  kept  "
+	path = x "  y  " z
+	path = 
+	path =

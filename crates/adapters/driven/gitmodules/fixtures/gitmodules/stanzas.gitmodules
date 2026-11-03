@@ -1,0 +1,10 @@
+[core]
+	path = etc/decoy-core
+[remote "origin"]
+	url = https://example.com/x.git
+	path = mirrors/decoy-remote
+[submodule "libs/foo"]
+	path = libs/foo
+	url = https://example.com/foo.git
+[SUBMODULE "vendor/bar"]
+	path = vendor/bar

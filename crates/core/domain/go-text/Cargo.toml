@@ -1,7 +1,7 @@
 [package]
 name = "go-text"
 version = "0.1.0"
-description = "Text as Go writes it where Go ltk's answers carry it: strconv's quoting, and one string as encoding/json, yaml.v3 and go-toml write it"
+description = "Text as Go writes it where Go ltk's answers carry it: strconv's quoting, and one string as encoding/json, yaml.v3 and go-toml write it, and strings.ToLower"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

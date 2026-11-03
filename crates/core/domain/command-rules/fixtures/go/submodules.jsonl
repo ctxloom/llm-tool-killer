@@ -1,0 +1,12 @@
+{"path":[".gitmodules","x/"],"submodules":[]}
+{"path":[".gitmodules","libs/foo/","third_party/bar/","x/"],"submodules":["libs/foo","third_party/bar/"]}
+{"error":"expand @submodules: invalid glob: \"weird[/dir/\"","submodules":["libs/foo","weird[/dir"]}
+{"path":[".gitmodules","abs/","x/"],"submodules":["/abs/"]}
+{"path":[".gitmodules","win/sub/","x/"],"submodules":["\\win\\sub\\"]}
+{"path":[".gitmodules","x/"],"submodules":["","/","//"]}
+{"error":"expand @submodules: invalid glob: \"a{b/\"","submodules":["a{b","c"]}
+{"error":"expand @submodules: invalid glob: \"a}b/\"","submodules":["a}b"]}
+{"path":[".gitmodules","x/","x/"],"submodules":["x\\"]}
+{"path":[".gitmodules","ok/","*/","x/"],"submodules":["ok","*"]}
+{"path":[".gitmodules","a,b/","x/"],"submodules":["a,b"]}
+{"path":[".gitmodules"," spaced /","x/"],"submodules":[" spaced "]}

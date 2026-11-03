@@ -1,7 +1,33 @@
-//! A path rule's glob checked as doublestar v4's ValidatePattern checks it
-//! (the version Go ltk 0.7 links): `\` escapes the next byte, a class
-//! `[...]` (`^` or `!` negating) is closed and not empty, and every `{`
-//! has its `}`. Matching comes with S2.
+//! A path rule's glob, checked ([`valid_glob`]) and matched
+//! ([`glob_match`]) as doublestar v4.10.3 (the version Go ltk 0.7 links)
+//! checks and matches it, `/` the separator:
+//!
+//! - `*` any run of non-separators; `?` one non-separator character;
+//! - `**` any number of whole path segments, as a segment of its own
+//!   (`/**/`, a leading `**/` or a trailing `/**`), else a `*` (bash's
+//!   globstar);
+//! - `[...]` a class, `^` or `!` negating, with `a-z` ranges; it must be
+//!   closed and not empty;
+//! - `{a,b}` alternatives, nested ones too;
+//! - `\` escapes the next character.
+//!
+//! The matcher is a transliteration of doublestar's (Copyright (c) 2014
+//! Bob Matcuk, MIT licence), held to it by a differential over Go's own
+//! verdicts (fixtures/go/globs.jsonl).
+
+/// A glob doublestar refuses (its ErrBadPattern), found while matching.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[allow(dead_code, reason = "S2 red: the matcher calls it once implemented")]
+pub(crate) struct BadGlob;
+
+/// Whether `name` matches the whole of `pattern`, as doublestar's Match
+/// says: a pattern found malformed on the way is [`BadGlob`] (a pattern
+/// malformed past where matching stopped may still answer).
+#[allow(dead_code, reason = "S2 red: the matcher calls it once implemented")]
+pub(crate) fn glob_match(pattern: &str, name: &str) -> Result<bool, BadGlob> {
+    let _ = (pattern, name);
+    unimplemented!("S2 red")
+}
 
 /// Whether `pattern` is a glob doublestar would match with.
 pub fn valid_glob(pattern: &str) -> bool {

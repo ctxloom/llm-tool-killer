@@ -1,0 +1,8 @@
+[submodule "a"]
+	url = u
+	path = first
+	path = second
+[submodule "b"]
+	# path = commented
+	; path = semicoloned
+	path = third # c

@@ -1,0 +1,12 @@
+[submodule "a"]
+	path = libs/semi ; a trailing comment
+[submodule "b"]
+	path = libs/hash # another comment
+[submodule "c"]
+	path = "libs/quoted"
+[submodule "d"]
+	path = "libs/with space"
+[submodule "e"]
+	path = "libs/keeps;hash#chars"
+[submodule "f"]
+	path = "libs/esc\"quote"

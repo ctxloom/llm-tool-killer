@@ -157,3 +157,7 @@ divergences:
     ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the regex engine's. ESCALATED (S1): confirm the reading"
     go: "A pattern that does not compile is refused with Go regexp's account: `invalid pattern \"(push\": error parsing regexp: missing closing ): ...`."
     rust: "The same rule, field, pattern and hint, with regex's account (or the RE2 translation's) in place of Go regexp's."
+  - id: system-error-detail-in-the-hosts-words
+    ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the operating system's account of a failed read. ESCALATED (S2): confirm the reading"
+    go: "A .gitmodules or .git that exists and cannot be read is refused with Go's os error: `read /repo/.gitmodules: open /repo/.gitmodules: permission denied`."
+    rust: "The same refusal, at the same path, with Rust's account of the failure in place of Go's (`read /repo/.gitmodules: Permission denied (os error 13)`)."

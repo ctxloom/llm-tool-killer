@@ -1,0 +1,8 @@
+[submodule.legacy]
+	path = legacy/dir
+[submodule	"tabbed"]
+	path = tabbed/dir
+[ submodule "spaced" ]
+	path = spaced/dir
+[Submodule]
+	path = bare/header

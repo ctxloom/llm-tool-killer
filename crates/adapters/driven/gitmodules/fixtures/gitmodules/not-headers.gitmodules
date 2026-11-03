@@ -1,0 +1,13 @@
+path = before/any
+[submodule "a"
+	path = unclosed/header
+[notsubmodule "x"]
+	path = nope
+[submodules "y"]
+	path = nope2
+[submodule "z"]
+	PATH = upper/key
+	paths = plural
+	path
+	path == double
+	 path = indented

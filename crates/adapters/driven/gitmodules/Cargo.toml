@@ -7,5 +7,26 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+angzarr-diagnostic.workspace = true
+# Every file read goes through the seam.
+file-system.workspace = true
+
+[dev-dependencies]
+angzarr-presentation = { workspace = true, features = ["test-support"] }
+file-system = { workspace = true, features = ["test-support"] }
+# The host the test trees are made on.
+os.workspace = true
+# Go's recorded readings read back.
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+angzarr-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
+
 [lints]
 workspace = true

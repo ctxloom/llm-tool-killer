@@ -325,6 +325,9 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         field: s("id"),
     }));
     samples.push(Box::new(At::Defaults { field: "shell" }));
+    samples.push(Box::new(crate::SubmodulesError {
+        pattern: s("weird[/dir/"),
+    }));
     samples
 }
 

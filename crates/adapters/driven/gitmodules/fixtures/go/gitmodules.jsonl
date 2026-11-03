@@ -1,0 +1,15 @@
+{"name":"basic","paths":["libs/foo","vendor/bar"]}
+{"name":"comment-only-value","paths":["libs/real"]}
+{"name":"comments-quotes","paths":["libs/semi","libs/hash","libs/quoted","libs/with space","libs/keeps;hash#chars","libs/esc\"quote"]}
+{"name":"crlf","paths":["libs/crlf","q"]}
+{"name":"dotted-header","paths":["legacy/dir","tabbed/dir","bare/header"]}
+{"name":"empty","paths":[]}
+{"name":"escapes","paths":["a\tb","c\nd","e\bf","g\\h","iqj","trail\\","k\\","l;m"]}
+{"name":"header-and-key","paths":["libs/foo"]}
+{"name":"keys","paths":["first","second","third"]}
+{"name":"not-headers","paths":["= double","indented"]}
+{"name":"quotes-odd","paths":["unterminated","middle","a#b"]}
+{"name":"stanzas","paths":["libs/foo","vendor/bar"]}
+{"name":"unicode","paths":["libs/é"," nb","after-nbsp"]}
+{"name":"whitespace","paths":["spaced out","tight","tabbed","  kept  ","x   y   z"]}
+{"name":"windows-paths","paths":["libs\\win","libs\\q"]}

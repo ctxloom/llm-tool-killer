@@ -2,7 +2,7 @@
 //! encoding/json, yaml.v3 and go-toml v2 as Go ltk 0.7 links them; the
 //! recorded surface covers them end to end).
 
-use super::{json_string, quote, quote_byte, quote_words, toml_string, yaml_message};
+use super::{json_string, quote, quote_byte, quote_words, to_lower, toml_string, yaml_message};
 
 fn words(words: &[&str]) -> Vec<String> {
     words.iter().map(|w| w.to_string()).collect()
@@ -156,5 +156,27 @@ fn test_a_toml_string_is_go_tomls() {
         ("\u{e9}", "'\u{e9}'"),
     ] {
         assert_eq!(toml_string(s), encoded, "{s:?}");
+    }
+}
+
+#[test]
+fn test_to_lower_is_gos_strings_to_lower() {
+    for (s, lowered) in [
+        ("", ""),
+        ("GIT.EXE", "git.exe"),
+        ("Git", "git"),
+        ("already", "already"),
+        ("\u{c9}COLE", "\u{e9}cole"),
+        // The dotted capital I: Go's simple mapping, one for one.
+        ("G\u{130}T", "git"),
+        // Sigma: never the final form.
+        ("\u{3a3}A\u{3a3}", "\u{3c3}a\u{3c3}"),
+        // Kelvin and Angstrom signs: their simple mappings.
+        ("\u{212a}", "k"),
+        ("\u{212b}", "\u{e5}"),
+        ("\u{1c5}", "\u{1c6}"),
+        ("C:\\Program Files", "c:\\program files"),
+    ] {
+        assert_eq!(to_lower(s), lowered, "{s:?}");
     }
 }

@@ -1,0 +1,6 @@
+[submodule "libs/foo"]
+	path = libs/foo
+	url = https://example.com/foo.git
+[submodule "vendor/bar"]
+	path = vendor/bar
+	branch = main

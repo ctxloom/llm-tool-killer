@@ -1,0 +1,9 @@
+[submodule "a"]
+	path = a\tb
+	path = c\nd
+	path = e\bf
+	path = g\\h
+	path = i\qj
+	path = trail\
+	path = k\ 
+	path = "l\;m"

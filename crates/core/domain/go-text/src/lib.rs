@@ -2,7 +2,8 @@
 //! quoting (strconv), which every error naming a value uses (the command
 //! line's, the rule language's), and one string in each structured format
 //! clifmt renders its error envelope in (encoding/json, yaml.v3, go-toml
-//! v2). Parity with Go ltk 0.7 is the owner's ruling (2026-11-02).
+//! v2); and `strings.ToLower`, as a Windows program name is lowered.
+//! Parity with Go ltk 0.7 is the owner's ruling (2026-11-02).
 //!
 //! Go reads a word as bytes and Rust as UTF-8, so a command line that is
 //! not UTF-8 never reaches these (the binary reads it lossily).
@@ -381,6 +382,15 @@ pub fn toml_string(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// `s` lowercased as Go's `strings.ToLower` lowers it: each character by
+/// its simple case mapping, one character for one, so the dotted capital
+/// I (U+0130) is a plain `i` and a capital sigma is `σ` wherever it
+/// stands, where Rust's `str::to_lowercase` writes `i̇` and a final `ς`.
+pub fn to_lower(s: &str) -> String {
+    let _ = s;
+    unimplemented!("S2 red")
 }
 
 #[cfg(test)]

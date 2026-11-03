@@ -1,0 +1,1264 @@
+{
+ "configs": {
+  "go-sample-yaml": "schema_version: 1\nrules:\n  - id: go-test-to-just\n    match: { command: [go, test] }\n    action: deny\n    message: \"Use just test.\"\n    suggest: \"just test\"\n  - id: no-docker-build\n    match: { command: [docker], args_any: [build, buildx] }\n    message: \"Builds go through CI.\"\n  - id: no-shell-wrapper\n    match: { command: [sh], args_all: [-c] }\n    message: \"No sh -c.\"\n",
+  "two-deny-rules": "schema_version: 1\nrules:\n  - id: first\n    match: { command: [rm] }\n    action: deny\n    message: no rm\n  - id: second\n    match: { command: [git, push], args_all: [--force] }\n    action: deny\n    message: no force push\n",
+  "allow-then-deny": "schema_version: 1\nrules:\n  - id: allow-status\n    match: { command: [git, status] }\n    action: allow\n  - id: allow-log-exact\n    match: { command: [git, log], align: exact }\n    action: allow\n  - id: allow-config-read\n    match: { command: [git, config, 'user\\.name'], align: exact }\n    action: allow\n  - id: allow-stash-list\n    match: { command: [git, stash, 'list|show'] }\n    action: allow\n  - id: no-force-commit\n    match: { command: [git, commit], args_all: [--no-verify] }\n    message: \"no --no-verify commits\"\n  - id: deny-git\n    match: { command: [git] }\n    message: \"git is denied by default\"\n    suggest: \"just git\"\n",
+  "backgrounded": "schema_version: 1\nrules:\n  - id: background-via-harness\n    match: { backgrounded: true }\n    message: \"detached jobs fire no completion notification\"\n    suggest: \"run the same command with run_in_background: true\"\n",
+  "backgrounded-false": "schema_version: 1\nrules:\n  - id: no-op-rule\n    match: { command: [go, test], backgrounded: false }\n    message: \"should behave exactly like backgrounded absent\"\n",
+  "backgrounded-command": "schema_version: 1\nrules:\n  - id: bg-just\n    match: { command: [just], backgrounded: true, shells: [bash, sh] }\n    message: \"no detached just\"\n",
+  "unless": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, tag], unless: ['--list', '-l', '-n'] }\n    message: m\n",
+  "unless-bundled": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [rm], args_all: ['-r'], unless: ['-i'] }\n    message: m\n",
+  "unless-git-clean": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, clean], unless: ['-n|--dry-run'] }\n    message: m\n",
+  "unless-shape": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [go, install], unless: ['.+@.+'] }\n    message: m\n",
+  "unless-only": "schema_version: 1\nrules:\n  - id: r\n    match: { unless: [--help] }\n    message: m\n",
+  "shells-only": "schema_version: 1\nrules:\n  - id: r\n    match: { shells: [bash] }\n    message: m\n",
+  "shells-cmd": "schema_version: 1\nrules:\n  - id: cmd-only\n    match: { command: [foo], shells: [cmd] }\n    message: \"no foo on cmd\"\n  - id: no-del-in-cmd\n    match: { command: [del], shells: [cmd] }\n    message: \"no del\"\n  - id: no-cmd-del\n    match: { command: [cmd, del], args_all: ['/c'], shells: [cmd] }\n    message: \"no del via cmd\"\n",
+  "pwsh-cluster": "schema_version: 1\nrules:\n  - id: no-posix-dash-r\n    match: { command: [pwsh], args_any: [\"-R\"] }\n    message: \"false match\"\n  - id: x-dash-r\n    match: { command: [x], args_any: ['-R'] }\n    message: \"x -R\"\n",
+  "bundled": "schema_version: 1\nrules:\n  - id: rmrf\n    match: { command: [rm], args_all: ['-r', '-f'] }\n    message: m\n",
+  "force-push-both": "schema_version: 1\nrules:\n  - id: force-push\n    match: { command: [git, push], args_all: [--force, --no-verify] }\n    message: x\n",
+  "stash-push": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, stash, push] }\n    message: x\n",
+  "cmd-slash": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [cmd], args_all: ['/c'] }\n    message: m\n",
+  "tool-operand": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [tool, '/x'] }\n    message: m\n",
+  "bare-go": "schema_version: 1\nrules:\n  - id: no-go\n    match: { command: [go] }\n    message: x\n",
+  "docker-positional": "schema_version: 1\nrules:\n  - id: allow-docker-build-positional\n    match: { command: [docker, build] }\n    action: allow\n  - id: deny-docker\n    match: { command: [docker] }\n    action: deny\n    message: \"docker is denied by default\"\n",
+  "anchored": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, push] }\n    message: m\n",
+  "alternation": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, 'push|fetch'] }\n    message: m\n",
+  "filter-unless": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [docker, system, prune], unless: ['--filter(=.*)?'] }\n    message: m\n",
+  "config-write": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, config, '(?i)user\\.name', '.*'] }\n    message: m\n",
+  "escaped-star": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [rm, '\\*'] }\n    message: m\n",
+  "push-star": "schema_version: 1\nrules:\n  - id: r\n    match: { command: [git, 'push*'] }\n    message: m\n",
+  "args-unicode": "schema_version: 1\nrules:\n  - id: uni\n    match: { command: [x], args_any: ['-é', '-ǅ', '-Ⅻ', '-a'] }\n    message: m\n",
+  "modes": "schema_version: 1\ndefaults:\n  repeat_window_seconds: 20\n  repeat_delay_seconds: 5\nrules:\n  - id: off\n    mode: disable\n    match: { command: [go, test] }\n  - id: confirm-default\n    mode: confirm\n    match: { command: [go, test] }\n    message: \"confirm me\"\n    suggest: \"just test\"\n  - id: confirm-own\n    mode: confirm\n    window_seconds: 9\n    delay_seconds: 3\n    match: { command: [go, build] }\n    suggest: \"just build\"\n  - id: firm\n    mode: enable\n    match: { command: [go, vet] }\n    message: firm\npath_rules:\n  - id: path-off\n    mode: disable\n    match: { path: [VERSION] }\n  - id: path-confirm\n    mode: confirm\n    window_seconds: 7\n    match: { path: [VERSION, \"*.lock\"] }\n    suggest: \"just bump\"\n  - id: path-allow\n    action: allow\n    match: { path: [\"vendor/keep/\"] }\n  - id: path-vendor\n    match: { path: [\"vendor/\"] }\n    message: vendored\n",
+  "paths": "schema_version: 1\npath_rules:\n  - id: no-hand-edit-version\n    match: { path: [VERSION] }\n    message: \"bump via versionator\"\n  - id: no-lockfiles\n    match: { path: [\"*.lock\", \"dist/*\"] }\n    message: generated\n  - id: no-vendor-edits\n    match: { path: [\"vendor/\", \"a/b/\"] }\n    message: vendored\n  - id: no-generated-go\n    match: { path: [\"src/**/*.go\"] }\n    message: generated\n  - id: submodules\n    match: { path: [\"@submodules\", \".gitmodules\"] }\n    message: pinned\n  - id: abs\n    match: { path: [\"/etc/**\", \"{x,y}.cfg\", \"[ab]?.txt\", \"C:/Windows/**\"] }\n    message: abs\nrules:\n  - id: path-as-command\n    match: { command: [VERSION] }\n    message: m\n",
+  "redirect": "schema_version: 1\nrules:\n  - id: x\n    match: { command: [\"/etc/passwd\"] }\n    message: m\n",
+  "program-norm": "schema_version: 1\nrules:\n  - id: norm\n    match: { command: ['git|cmd|pwsh', 'push|del'] }\n    message: m\n",
+  "shell-program-args": "schema_version: 1\nrules:\n  - id: bash-c\n    match: { command: [bash], args_all: ['-c'] }\n    message: m\n  - id: cmd-c\n    match: { command: [cmd], args_any: ['/c|/C'] }\n    message: m\n  - id: ksh-e\n    match: { command: ['ksh|ksh93|mksh|zsh|sh'], args_any: ['-e'] }\n    message: m\n  - id: pwsh-cmd\n    match: { command: ['pwsh|powershell'], args_any: ['-c'] }\n    message: m\n",
+  "detach-programs": "schema_version: 1\nrules:\n  - id: detach\n    match: { backgrounded: true, command: ['nohup|setsid|disown|.*'] }\n    message: m\n"
+ },
+ "argvs": [
+  [],
+  [
+   ""
+  ],
+  [
+   "git"
+  ],
+  [
+   "git",
+   "push"
+  ],
+  [
+   "git",
+   "push",
+   "--force"
+  ],
+  [
+   "git",
+   "push",
+   "-f"
+  ],
+  [
+   "git",
+   "push",
+   "origin",
+   "--no-verify",
+   "main",
+   "--force"
+  ],
+  [
+   "git",
+   "push",
+   "--no-verify",
+   "--force"
+  ],
+  [
+   "git",
+   "-C",
+   "/repo",
+   "push",
+   "--force"
+  ],
+  [
+   "git",
+   "-c",
+   "k=v",
+   "push",
+   "--force"
+  ],
+  [
+   "git",
+   "push",
+   "-C",
+   "/repo",
+   "--force"
+  ],
+  [
+   "git",
+   "stash",
+   "--force",
+   "--no-verify"
+  ],
+  [
+   "git",
+   "status"
+  ],
+  [
+   "git",
+   "status",
+   "-s"
+  ],
+  [
+   "git",
+   "log"
+  ],
+  [
+   "git",
+   "log",
+   "--oneline"
+  ],
+  [
+   "git",
+   "log",
+   "x"
+  ],
+  [
+   "git",
+   "commit",
+   "-m",
+   "status",
+   "--no-verify"
+  ],
+  [
+   "git",
+   "commit",
+   "-n"
+  ],
+  [
+   "git",
+   "commit",
+   "-nm",
+   "x"
+  ],
+  [
+   "git",
+   "config",
+   "user.name"
+  ],
+  [
+   "git",
+   "config",
+   "user.name",
+   ""
+  ],
+  [
+   "git",
+   "config",
+   "User.Name",
+   "Bob"
+  ],
+  [
+   "git",
+   "config",
+   "userXname",
+   "Bob"
+  ],
+  [
+   "git",
+   "config",
+   "--unset",
+   "user.name"
+  ],
+  [
+   "git",
+   "config",
+   "user.name",
+   "--add"
+  ],
+  [
+   "git",
+   "config",
+   "--global",
+   "user.email",
+   "a@b"
+  ],
+  [
+   "git",
+   "-c",
+   "k=v",
+   "config",
+   "user.name"
+  ],
+  [
+   "git",
+   "stash",
+   "push"
+  ],
+  [
+   "git",
+   "-C",
+   "/r",
+   "stash",
+   "push"
+  ],
+  [
+   "git",
+   "push",
+   "stash"
+  ],
+  [
+   "git",
+   "stash",
+   "list"
+  ],
+  [
+   "git",
+   "tag"
+  ],
+  [
+   "git",
+   "tag",
+   "v1.2.3"
+  ],
+  [
+   "git",
+   "tag",
+   "--list"
+  ],
+  [
+   "git",
+   "tag",
+   "-l",
+   "v1.*"
+  ],
+  [
+   "git",
+   "tag",
+   "-n",
+   "--list"
+  ],
+  [
+   "git",
+   "clean",
+   "-fdx"
+  ],
+  [
+   "git",
+   "clean",
+   "-fdx",
+   "-e",
+   "--dry-run"
+  ],
+  [
+   "git",
+   "clean",
+   "-n"
+  ],
+  [
+   "git",
+   "reset",
+   "--hard"
+  ],
+  [
+   "git",
+   "reset",
+   "--hard",
+   "HEAD~1"
+  ],
+  [
+   "git",
+   "add",
+   "-A"
+  ],
+  [
+   "git",
+   "add",
+   "."
+  ],
+  [
+   "git",
+   "pushx"
+  ],
+  [
+   "git",
+   "xpush"
+  ],
+  [
+   "gitx",
+   "push"
+  ],
+  [
+   "xgit",
+   "push"
+  ],
+  [
+   "git",
+   "fetch"
+  ],
+  [
+   "git",
+   "pushfetch"
+  ],
+  [
+   "git",
+   "pus"
+  ],
+  [
+   "git",
+   "push-x"
+  ],
+  [
+   "git",
+   "bisect",
+   "run",
+   "env",
+   "GIT_DIR=x"
+  ],
+  [
+   "go"
+  ],
+  [
+   "go",
+   "test"
+  ],
+  [
+   "go",
+   "test",
+   "./..."
+  ],
+  [
+   "go",
+   "test",
+   "-run",
+   "X",
+   "./..."
+  ],
+  [
+   "go",
+   "--mod=mod",
+   "test",
+   "./..."
+  ],
+  [
+   "go",
+   "vet"
+  ],
+  [
+   "go",
+   "build",
+   "./..."
+  ],
+  [
+   "go",
+   "install",
+   "./cmd/ctxloom"
+  ],
+  [
+   "go",
+   "install"
+  ],
+  [
+   "go",
+   "install",
+   "@v1"
+  ],
+  [
+   "go",
+   "install",
+   "golang.org/x/tools/gopls@v0.23.0"
+  ],
+  [
+   "go",
+   "env",
+   "-w",
+   "X=y"
+  ],
+  [
+   "go",
+   "clean",
+   "-cache"
+  ],
+  [
+   "/usr/local/go/bin/go",
+   "test"
+  ],
+  [
+   "gofmt",
+   "-w",
+   "."
+  ],
+  [
+   "go/",
+   "test"
+  ],
+  [
+   "/",
+   "test"
+  ],
+  [
+   "a/b/",
+   "push"
+  ],
+  [
+   "rm",
+   "x"
+  ],
+  [
+   "rm",
+   "-rf",
+   "dir"
+  ],
+  [
+   "rm",
+   "-fr",
+   "x"
+  ],
+  [
+   "rm",
+   "-r",
+   "-f",
+   "x"
+  ],
+  [
+   "rm",
+   "-r",
+   "x"
+  ],
+  [
+   "rm",
+   "-ri",
+   "dir"
+  ],
+  [
+   "rm",
+   "*"
+  ],
+  [
+   "rm",
+   "notes.txt"
+  ],
+  [
+   "rm",
+   "-Rf",
+   "/"
+  ],
+  [
+   "rm",
+   "--recursive",
+   "--force",
+   "x"
+  ],
+  [
+   "rm",
+   "-rf--",
+   "x"
+  ],
+  [
+   "docker",
+   "build",
+   "."
+  ],
+  [
+   "docker",
+   "buildx",
+   "build",
+   "."
+  ],
+  [
+   "docker",
+   "--context",
+   "prod",
+   "build",
+   "."
+  ],
+  [
+   "docker",
+   "system",
+   "prune",
+   "--filter=until=1h"
+  ],
+  [
+   "docker",
+   "system",
+   "prune",
+   "--filterx"
+  ],
+  [
+   "docker",
+   "run",
+   "--name",
+   "build"
+  ],
+  [
+   "sh",
+   "-c",
+   "rm -rf /"
+  ],
+  [
+   "sh",
+   "-e",
+   "script"
+  ],
+  [
+   "sh",
+   "-ec",
+   "x"
+  ],
+  [
+   "bash",
+   "-c",
+   "git push"
+  ],
+  [
+   "ksh",
+   "-e"
+  ],
+  [
+   "zsh",
+   "-xe"
+  ],
+  [
+   "cmd.exe",
+   "/s",
+   "/c",
+   "dir"
+  ],
+  [
+   "cmd",
+   "/C",
+   "del",
+   "/f",
+   "x"
+  ],
+  [
+   "CMD.EXE",
+   "/c",
+   "del"
+  ],
+  [
+   "C:\\Windows\\System32\\cmd.exe",
+   "/c",
+   "del",
+   "/f",
+   "x"
+  ],
+  [
+   "tool",
+   "/x"
+  ],
+  [
+   "tool",
+   "-x"
+  ],
+  [
+   "foo"
+  ],
+  [
+   "Foo.exe"
+  ],
+  [
+   "del",
+   "/f",
+   "important-file"
+  ],
+  [
+   "GIT.EXE",
+   "push"
+  ],
+  [
+   "Git",
+   "push"
+  ],
+  [
+   "C:\\Program Files\\Git\\bin\\git.exe",
+   "push"
+  ],
+  [
+   "git.exe",
+   "push"
+  ],
+  [
+   "GIT",
+   "push"
+  ],
+  [
+   "pwsh",
+   "-Recurse",
+   "-Force",
+   "build"
+  ],
+  [
+   "pwsh",
+   "-c",
+   "x"
+  ],
+  [
+   "powershell.exe",
+   "-Command",
+   "x"
+  ],
+  [
+   "x",
+   "-Recurse"
+  ],
+  [
+   "x",
+   "-R"
+  ],
+  [
+   "x",
+   "-éa"
+  ],
+  [
+   "x",
+   "-é"
+  ],
+  [
+   "x",
+   "-ǅa"
+  ],
+  [
+   "x",
+   "-Ⅻa"
+  ],
+  [
+   "x",
+   "-a1"
+  ],
+  [
+   "x",
+   "-ab-"
+  ],
+  [
+   "x",
+   "--ab"
+  ],
+  [
+   "x",
+   "-"
+  ],
+  [
+   "x",
+   "--"
+  ],
+  [
+   "x",
+   "-a",
+   "-"
+  ],
+  [
+   "x",
+   "/a"
+  ],
+  [
+   "just",
+   "test"
+  ],
+  [
+   "just",
+   "test-acceptance"
+  ],
+  [
+   "nohup",
+   "just",
+   "test"
+  ],
+  [
+   "setsid",
+   "just",
+   "test"
+  ],
+  [
+   "disown"
+  ],
+  [
+   "/usr/bin/nohup",
+   "x"
+  ],
+  [
+   "NOHUP",
+   "x"
+  ],
+  [
+   "nohup.exe",
+   "x"
+  ],
+  [
+   "ls"
+  ],
+  [
+   "ls",
+   "--help"
+  ],
+  [
+   "VERSION"
+  ],
+  [
+   "/etc/passwd"
+  ],
+  [
+   "echo",
+   "9"
+  ],
+  [
+   "sudo",
+   "rm"
+  ],
+  [
+   "npm",
+   "install"
+  ],
+  [
+   "cargo",
+   "test"
+  ],
+  [
+   "cargo",
+   "build",
+   "--release"
+  ],
+  [
+   "cargo",
+   "mutants",
+   "--help"
+  ],
+  [
+   "helm",
+   "upgrade",
+   "x"
+  ],
+  [
+   "kill",
+   "-9",
+   "1"
+  ],
+  [
+   "grep",
+   "-rn",
+   "x"
+  ],
+  [
+   "egrep",
+   "-R",
+   "x"
+  ]
+ ],
+ "shells": [
+  "bash",
+  "zsh",
+  "sh",
+  "mksh",
+  "pwsh",
+  "cmd"
+ ],
+ "scripts": [
+  {
+   "shell": "bash",
+   "pipelines": []
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "git",
+        "push",
+        "--force"
+       ]
+      }
+     ]
+    },
+    {
+     "connector": "&&",
+     "commands": [
+      {
+       "argv": [
+        "rm",
+        "x"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "rm",
+        "x"
+       ]
+      }
+     ]
+    },
+    {
+     "connector": "&&",
+     "commands": [
+      {
+       "argv": [
+        "git",
+        "push",
+        "--force"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "echo"
+       ],
+       "nested": [
+        {
+         "shell": "bash",
+         "pipelines": [
+          {
+           "connector": "",
+           "commands": [
+            {
+             "argv": [
+              "go",
+              "test"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "cmd.exe",
+        "/c",
+        "del",
+        "/f",
+        "important-file"
+       ],
+       "nested": [
+        {
+         "shell": "cmd",
+         "pipelines": [
+          {
+           "connector": "",
+           "commands": [
+            {
+             "argv": [
+              "del",
+              "/f",
+              "important-file"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "cmd",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "x"
+       ],
+       "nested": [
+        {
+         "shell": "bash",
+         "pipelines": [
+          {
+           "connector": "",
+           "commands": [
+            {
+             "argv": [
+              "foo"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "git",
+        "status"
+       ]
+      },
+      {
+       "argv": [
+        "git",
+        "push"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "git",
+        "status"
+       ]
+      }
+     ]
+    },
+    {
+     "connector": ";",
+     "commands": [
+      {
+       "argv": [
+        "git",
+        "commit",
+        "--no-verify"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "just",
+        "test"
+       ],
+       "background": true
+      },
+      {
+       "argv": [
+        "tee",
+        "x"
+       ],
+       "background": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "redirects": [
+        {
+         "op": ">",
+         "target": "/etc/passwd"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "echo",
+        "9"
+       ],
+       "redirects": [
+        {
+         "op": ">",
+         "target": "VERSION"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "git",
+        "push"
+       ],
+       "assignments": [
+        {
+         "name": "GIT_DIR",
+         "value": "x"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "pwsh",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "ls"
+       ],
+       "nested": [
+        {
+         "shell": "pwsh",
+         "pipelines": [
+          {
+           "connector": "",
+           "commands": [
+            {
+             "argv": [
+              "bash",
+              "-c",
+              "x"
+             ],
+             "nested": [
+              {
+               "shell": "bash",
+               "pipelines": [
+                {
+                 "connector": "",
+                 "commands": [
+                  {
+                   "argv": [
+                    "rm",
+                    "-rf",
+                    "/"
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "shell": "bash",
+   "pipelines": [
+    {
+     "connector": "",
+     "commands": [
+      {
+       "argv": [
+        "ls"
+       ]
+      }
+     ]
+    },
+    {
+     "connector": "||",
+     "commands": [
+      {
+       "argv": [
+        "ls"
+       ],
+       "nested": [
+        {
+         "shell": "bash",
+         "pipelines": []
+        },
+        {
+         "shell": "zsh",
+         "pipelines": [
+          {
+           "connector": "",
+           "commands": [
+            {
+             "argv": [
+              "git",
+              "tag"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "paths": [
+  "VERSION",
+  "/proj/VERSION",
+  "sub/dir/VERSION",
+  "VERSION.md",
+  "src/version.go",
+  "README.md",
+  "",
+  "   ",
+  " VERSION ",
+  "go.lock",
+  "a/b/c.lock",
+  "dist/ltk",
+  "lockfile",
+  "src/dist.go",
+  "dist/sub/x",
+  "/p/dist/x",
+  "/p/dist/x/y",
+  "vendor/x",
+  "vendor/a/b/c.go",
+  "/abs/proj/vendor/a/b",
+  "vendors/x",
+  "src/vendor.go",
+  "/abs/vendor.txt",
+  "vendor",
+  "vendor/keep/x",
+  "/q/vendor/keep",
+  "a/b/x",
+  "x/a/b/c/x",
+  "ab/x",
+  "a/bx/y",
+  "src/a.go",
+  "src/a/b/c.go",
+  "/abs/proj/src/deep/x.go",
+  "src/a.txt",
+  "other/a.go",
+  "src.go",
+  ".gitmodules",
+  "/p/.gitmodules",
+  "@submodules",
+  "x/@submodules",
+  "/etc/passwd",
+  "/etc",
+  "etc/passwd",
+  "x.cfg",
+  "y.cfg",
+  "z.cfg",
+  "a/x.cfg",
+  "a1.txt",
+  "c1.txt",
+  "ab.txt",
+  "C:\\Windows\\System32\\x.dll",
+  "C:/Windows/x",
+  "c:\\proj\\VERSION",
+  "dir\\sub\\go.lock",
+  "\\\\server\\share\\VERSION",
+  "/",
+  "//",
+  "a//VERSION",
+  "VERSION/",
+  "./VERSION",
+  "../VERSION",
+  "/proj/./dist/x",
+  "dist/../VERSION",
+  "dist//x",
+  "é/VERSION",
+  "\tVERSION\n"
+ ],
+ "submodules": [
+  [],
+  [
+   "libs/foo",
+   "third_party/bar/"
+  ],
+  [
+   "libs/foo",
+   "weird[/dir"
+  ],
+  [
+   "/abs/"
+  ],
+  [
+   "\\win\\sub\\"
+  ],
+  [
+   "",
+   "/",
+   "//"
+  ],
+  [
+   "a{b",
+   "c"
+  ],
+  [
+   "a}b"
+  ],
+  [
+   "x\\"
+  ],
+  [
+   "ok",
+   "*"
+  ],
+  [
+   "a,b"
+  ],
+  [
+   " spaced "
+  ]
+ ]
+}

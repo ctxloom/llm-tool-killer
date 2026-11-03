@@ -1,9 +1,24 @@
-//! The command graph: the IR every frontend lowers to, its walk, and the
-//! wrapper recognition tables. S1 brings the dialects ([`Shell`]), which
-//! the rule language names; the IR and its walk come with S2.
+//! The command graph: the IR every frontend lowers to ([`Script`]), its
+//! walk ([`Script::walk`]), the dialects ([`Shell`]) and the dialect a
+//! program itself is ([`Shell::of_program`]). The wrapper recognition
+//! tables come with S4.
+//!
+//! The IR models the command graph, not a whole shell language: a script
+//! is a sequence of pipelines, a pipeline one or more simple commands
+//! joined by `|`, and a simple command a program with its argv, its
+//! assignment prefixes, its redirects and the scripts it embeds
+//! (substitutions, subshells, wrapper bodies), each of which owns its own
+//! dialect. That is enough to answer what programs a command line would
+//! run, and with what arguments.
 
 use std::fmt;
 use std::str::FromStr;
+
+mod ir;
+mod program;
+
+pub use ir::{Assignment, Connector, Job, Pipeline, Redirect, Script, SimpleCommand};
+pub use program::base_name;
 
 /// A shell dialect a command can be written in (Go's `ir.Shell`), named
 /// as a config writes it.

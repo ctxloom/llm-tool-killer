@@ -1,0 +1,6 @@
+[submodule "a"]
+	path = "unterminated
+	path = mid"dle"
+	path = ""
+	path = "" ; c
+	path = a"#"b

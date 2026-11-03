@@ -1,0 +1,3 @@
+[submodule "w"]
+	path = libs\\win
+	path = "libs\\q"

@@ -38,3 +38,8 @@ removed-match-path = { $at }: removed: a file-edit rule is its own kind; move th
 removed-scalar-command = { $at }: removed: the scalar form is gone; write match.command as a list, e.g. [go, test]
 # Rust's own (ruling L5): Go's yaml.v3 reads such text in another radix.
 not-an-integer = { $at }: not a decimal integer: { $text } (write seconds in decimal, with no leading zero)
+
+## Expanding @submodules.
+
+# Go's ExpandSubmodules refusal, a submodule path that is no glob.
+expand-submodules = expand @submodules: invalid glob: { $pattern }

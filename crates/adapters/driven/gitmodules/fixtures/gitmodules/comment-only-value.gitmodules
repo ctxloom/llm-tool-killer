@@ -1,0 +1,4 @@
+[submodule "a"]
+	path = ; nothing here
+[submodule "b"]
+	path = libs/real

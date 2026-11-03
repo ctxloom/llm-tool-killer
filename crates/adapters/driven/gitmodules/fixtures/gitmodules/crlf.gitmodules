@@ -1,0 +1,4 @@
+[submodule "a"]
+	path = libs/crlf
+[submodule "b"]
+	path = "q"
