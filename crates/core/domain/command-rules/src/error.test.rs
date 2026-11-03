@@ -115,3 +115,23 @@ fn test_a_refusal_renders_as_gos_rule_error() {
         assert_eq!(catalog.message(&error), go);
     }
 }
+
+// A removed form is found under `match`, at the key it was written as.
+#[test]
+fn test_each_removed_form_has_its_key() {
+    use crate::Removed;
+
+    let keys: Vec<&str> = [
+        Removed::UnlessArgContains,
+        Removed::MinOperands,
+        Removed::MatchPath,
+        Removed::ScalarCommand,
+    ]
+    .into_iter()
+    .map(Removed::key)
+    .collect();
+    assert_eq!(
+        keys,
+        ["unless_arg_contains", "min_operands", "path", "command"]
+    );
+}

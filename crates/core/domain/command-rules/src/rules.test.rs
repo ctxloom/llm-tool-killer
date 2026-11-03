@@ -10,7 +10,12 @@ use crate::{At, ConfigError, List, Problem};
 
 /// `yaml` decoded as the config reader decodes it, then validated.
 fn config(yaml: &str) -> Result<Config, ConfigError> {
-    let value = angzarr_yaml::parse(yaml).expect("the test's YAML parses");
+    let value = match angzarr_yaml::parse(yaml).expect("the test's YAML parses") {
+        // An empty document is an empty mapping, as the versioned loader
+        // makes it.
+        angzarr_yaml::Value::Null => angzarr_yaml::Value::Map(Vec::new()),
+        value => value,
+    };
     let document: Document = angzarr_yaml::from_value(&value).expect("the test's YAML decodes");
     Config::from_document(document)
 }
@@ -189,6 +194,19 @@ fn test_a_confirm_rule_needs_a_window_within_the_cap() {
         refusal(&format!("{defaults}{}", confirm(""))).1,
         Problem::ConfirmWindowTooLong { window: 60 }
     );
+    // A window or a delay of 0 is the default's.
+    let zero = config(&format!(
+        "defaults:\n  repeat_window_seconds: 10\n  repeat_delay_seconds: 2\n{}",
+        confirm("    window_seconds: 0\n    delay_seconds: 0\n")
+    ))
+    .expect("accepted");
+    assert_eq!(
+        zero.rules[0].rule.mode,
+        Mode::Confirm(Confirm {
+            window_seconds: 10,
+            delay_seconds: 2
+        })
+    );
     // Only a positive per-rule window or delay overrides the default.
     let resolved = config(&format!(
         "defaults:\n  repeat_window_seconds: 10\n  repeat_delay_seconds: 2\n{}",
@@ -244,6 +262,10 @@ fn test_a_match_needs_a_condition() {
     for only in [
         "    match: {backgrounded: true}\n",
         "    match: {shells: [cmd]}\n",
+        "    match: {command: [git]}\n",
+        "    match: {args_any: [x]}\n",
+        "    match: {args_all: [x]}\n",
+        "    match: {unless: [x]}\n",
     ] {
         assert!(config(&deny_rule(only)).is_ok(), "{only}");
     }

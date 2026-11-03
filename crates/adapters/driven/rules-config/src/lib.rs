@@ -26,8 +26,11 @@
 
 use std::path::{Path, PathBuf};
 
-use angzarr_yaml::versioned::LoadError;
-use command_rules::Config;
+use angzarr_diagnostic::Report;
+use angzarr_yaml::versioned::{LoadError, Loader, Migrations};
+use angzarr_yaml::Value;
+use command_rules::document::Document;
+use command_rules::{At, Config, ConfigError, List, Problem, Removed};
 use file_system::Fs;
 
 mod error;
@@ -52,22 +55,84 @@ pub const SEARCHED: [&str; 5] = [
     ".config/llm-tool-killer.yaml",
 ];
 
-/// The nearest config from `fs`'s working directory, or none.
+/// The nearest config from `fs`'s working directory, or none. A working
+/// directory that cannot be read is searched as `.`, as Go's is.
 pub fn discover(fs: &dyn Fs) -> Option<PathBuf> {
-    let _ = fs;
-    todo!("rules-config: the config found as Go finds it")
+    let dirs: Vec<PathBuf> = match fs.cwd() {
+        Ok(cwd) => {
+            let mut dirs = Vec::new();
+            for dir in cwd.ancestors() {
+                dirs.push(dir.to_path_buf());
+                let git = fs.metadata(&dir.join(".git"));
+                if git.is_ok_and(|meta| meta.kind == file_system::Kind::Dir) {
+                    break;
+                }
+            }
+            dirs
+        }
+        Err(_) => vec![PathBuf::from(".")],
+    };
+    dirs.iter()
+        .flat_map(|dir| SEARCHED.iter().map(move |name| dir.join(name)))
+        .find(|candidate| fs.metadata(candidate).is_ok())
 }
 
 /// The config at `path`, read and validated.
 pub fn read(fs: &dyn Fs, path: &Path) -> Result<Config, ReadError> {
-    let _ = (fs, path);
-    todo!("rules-config: the config read")
+    let shown = path.display().to_string();
+    let text = fs.read_to_string(path).map_err(|e| ReadError::Unreadable {
+        path: shown.clone(),
+        detail: e.to_string(),
+    })?;
+    parse(Some(&shown), &text).map_err(ReadError::Refused)
 }
 
 /// The config `text` (from `source`, a path, named in refusals) holds.
 pub fn parse(source: Option<&str>, text: &str) -> Result<Config, LoadError> {
-    let _ = (source, text);
-    todo!("rules-config: the config parsed as Go parses it")
+    loader().load_as(source, text, |doc| {
+        if let Some(removed) = removed_form(doc) {
+            return Err(Report::of(&removed));
+        }
+        let document: Document = angzarr_yaml::from_value(doc).map_err(|e| Report::of(&e))?;
+        Config::from_document(document).map_err(|e| Report::of(&e))
+    })
+}
+
+/// The loader of the kind: stamped `schema_version`, at [`CURRENT`], with
+/// no older generation to migrate.
+fn loader() -> Loader {
+    Migrations::new(KIND, CURRENT)
+        .build()
+        .expect("a kind with no steps is a whole chain")
+}
+
+/// The first removed form in the document's command rules (Go's
+/// checkRemovedForms): the first rule holding one, its match's first key
+/// that is one.
+fn removed_form(doc: &Value) -> Option<ConfigError> {
+    let rules = doc.get(List::Rules.key()).and_then(Value::as_seq)?;
+    rules.iter().enumerate().find_map(|(index, rule)| {
+        let matching = rule.get("match").and_then(Value::as_map)?;
+        let removed = matching
+            .iter()
+            .find_map(|(key, value)| match (key.as_str(), value) {
+                ("unless_arg_contains", _) => Some(Removed::UnlessArgContains),
+                ("min_operands", _) => Some(Removed::MinOperands),
+                ("path", _) => Some(Removed::MatchPath),
+                ("command", Value::Scalar(_)) => Some(Removed::ScalarCommand),
+                _ => None,
+            })?;
+        let id = rule.get("id").and_then(Value::as_str).unwrap_or_default();
+        Some(ConfigError {
+            at: At::Rule {
+                list: List::Rules,
+                index,
+                id: id.to_string(),
+                field: format!("match.{}", removed.key()),
+            },
+            problem: Problem::Removed(removed),
+        })
+    })
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@
 //! - **What RE2 has and regex does not:** `\Q...\E` (a literal), octal
 //!   `\101`, `\p{^L}`, a `{` that starts no repetition (a literal), a
 //!   surrogate `\x{D800}` (matches nothing).
-//! - **What regex has and RE2 does not, refused:** `A` and
+//! - **What regex has and RE2 does not, refused:** `\u0041` and
 //!   `\U00000041`, nested repetition (`a**`, `a{2}{3}`), counts over 1000,
 //!   the flags `u`, `x` and `R`, `\<` and `\>` (RE2's are the literal
 //!   characters), class set operations (`&&`, `--`, `~~`, a nested `[`).
@@ -22,10 +22,26 @@
 
 use std::fmt;
 
+use regex::Regex;
+
+mod prefix;
+mod translate;
+
 /// A compiled pattern.
 #[derive(Clone)]
 pub struct Pattern {
     source: String,
+    regex: Regex,
+    leading: Leading,
+}
+
+/// What Go's check makes of a pattern's first character.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Leading {
+    /// Every match starts with `-`: an option.
+    Option,
+    /// Not so, or not that Go's check can tell.
+    Operand,
 }
 
 /// Why a pattern does not compile.
@@ -44,8 +60,24 @@ pub enum PatternError {
 impl Pattern {
     /// `source` compiled, anchored to a whole element.
     pub fn compile(source: &str) -> Result<Pattern, PatternError> {
-        let _ = source;
-        todo!("command-rules: a pattern compiled as RE2 reads it")
+        if source.is_empty() {
+            return Err(PatternError::Empty);
+        }
+        if source.len() > crate::MAX_PATTERN_LEN {
+            return Err(PatternError::TooLong);
+        }
+        let invalid = |detail: String| PatternError::Invalid { detail };
+        let translated = translate::translate(source).map_err(invalid)?;
+        let regex = Regex::new(&format!("^(?:{translated})$")).map_err(|e| invalid(engine(&e)))?;
+        let leading = match prefix::leads_with_option(&translated) {
+            true => Leading::Option,
+            false => Leading::Operand,
+        };
+        Ok(Pattern {
+            source: source.to_string(),
+            regex,
+            leading,
+        })
     }
 
     /// The pattern as written.
@@ -55,15 +87,24 @@ impl Pattern {
 
     /// Whether `element` matches the whole pattern.
     pub fn is_match(&self, element: &str) -> bool {
-        let _ = element;
-        todo!("command-rules: a pattern matched")
+        self.regex.is_match(element)
     }
 
     /// Whether every string the pattern matches starts with `-` by Go's
     /// check (an option, not an operand); a lone `-` is an operand.
     pub fn leads_with_option(&self) -> bool {
-        todo!("command-rules: Go's literal-prefix check")
+        self.leading == Leading::Option
     }
+}
+
+/// The engine's account of a pattern it refused: its last line, which
+/// says why (the lines above it point into the pattern).
+fn engine(error: &regex::Error) -> String {
+    let text = error.to_string();
+    let last = text.lines().map(str::trim).rfind(|l| !l.is_empty());
+    last.unwrap_or(&text)
+        .trim_start_matches("error: ")
+        .to_string()
 }
 
 impl PartialEq for Pattern {

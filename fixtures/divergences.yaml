@@ -125,8 +125,8 @@ divergences:
       - version-unstamped-rules
   - id: yaml-go-reads-and-angzarr-refuses
     ruling: "L5 (a): refused with a coded diagnostic naming the construct, not widened upstream; none of the configs on this machine uses one"
-    go: "yaml.v3 reads YAML 1.1 bools (yes, on, True, TRUE) into a typed bool; integers in other radixes and spellings (0x1e, +10, 1_0, 010 as octal 8, 10.0); anchors and aliases; tags (!!str); a `---` document start; a UTF-16 file with a byte-order mark."
-    rust: "angzarr-yaml refuses each: a bool is true or false; seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8); anchors, aliases, tags and document markers are YAML it does not read; a file must be UTF-8."
+    go: "yaml.v3 reads YAML 1.1 bools (yes, on, True, TRUE) into a typed bool; integers in other radixes and spellings (0x1e, +10, 1_0, 010 as octal 8, 10.0); anchors and aliases; tags (!!str); a `---` document start; a trailing comma in a flow list; a UTF-16 file with a byte-order mark."
+    rust: "angzarr-yaml refuses each: a bool is true or false; seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8); anchors, aliases, tags and document markers are YAML it does not read; a trailing comma in a flow list is read as a null item after it, which no list of patterns, shells or paths takes; a file must be UTF-8."
     configs:
       - yaml-bool-yes
       - yaml-bool-on
@@ -140,6 +140,7 @@ divergences:
       - yaml-anchor-alias
       - yaml-tag
       - yaml-document-start
+      - yaml-flow-over-lines
   - id: quoted-scalars-read-as-their-type
     ruling: "the one strict reader (owner, 2026-10-31): every scalar is its text, read as the field's type asks, quoted or not. ESCALATED (S1): this widens what Go accepts, which no ruling names"
     go: "A quoted scalar is a string, so `schema_version: \"1\"`, `backgrounded: 'true'` and `window_seconds: '10'` do not decode into the int or bool field, and the config is refused (the hook denies every guarded call)."

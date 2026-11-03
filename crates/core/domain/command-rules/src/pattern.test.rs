@@ -156,7 +156,7 @@ fn test_an_empty_or_overlong_pattern_is_refused() {
 #[test]
 fn test_the_surface_syntax_is_re2s() {
     for refused in [
-        r"A",
+        r"\u0041",
         r"\U00000041",
         "a**",
         "a++",
@@ -164,10 +164,8 @@ fn test_the_surface_syntax_is_re2s() {
         "a{1001}",
         "(?x)a",
         "(?u)a",
-        "[a&&b]",
+        // RE2 reads `a--b` as the range a to `-`, which is backwards.
         "[a--b]",
-        "[a~~b]",
-        "[[a]]",
         r"\e",
     ] {
         assert!(
@@ -184,6 +182,10 @@ fn test_the_surface_syntax_is_re2s() {
         (r"\<", "<"),
         (r"\>", ">"),
         ("[&]", "&"),
+        // regex's class operators are RE2's literal characters.
+        ("[a&&b]", "&"),
+        ("[a~~b]", "~"),
+        ("[[a]]", "a]"),
         ("[-]", "-"),
         ("[]a]", "]"),
         ("a{1000}", &"a".repeat(1000)),
@@ -224,4 +226,27 @@ fn test_an_option_is_found_as_gos_literal_prefix_finds_it() {
         let compiled = Pattern::compile(pattern).unwrap();
         assert_eq!(compiled.leads_with_option(), option, "{pattern:?}");
     }
+}
+
+// A pattern is its source: two compiled from the same text are equal, and
+// it shows as that text.
+#[test]
+fn test_a_pattern_is_its_source() {
+    let a = Pattern::compile("a+").unwrap();
+    assert_eq!(a, Pattern::compile("a+").unwrap());
+    assert_ne!(a, Pattern::compile("a*").unwrap());
+    assert_eq!(format!("{a:?}"), "Pattern(\"a+\")");
+}
+
+// A pattern regex refuses carries regex's account of why: its last line,
+// without the `error:` before it.
+#[test]
+fn test_a_refused_pattern_says_why_in_regexs_words() {
+    assert_eq!(
+        Pattern::compile("(?=a)"),
+        Err(PatternError::Invalid {
+            detail: "look-around, including look-ahead and look-behind, is not supported"
+                .to_string()
+        })
+    );
 }
