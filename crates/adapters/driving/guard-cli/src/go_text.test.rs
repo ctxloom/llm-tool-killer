@@ -28,6 +28,12 @@ fn test_quote_is_gos_percent_q() {
         ("\u{85}", r#""\u0085""#),
         ("a b", r#""a b""#),
         ("'", r#""'""#),
+        ("~", r#""~""#),
+        ("\u{fdd0}", r#""\ufdd0""#),
+        ("\u{fffe}", r#""\ufffe""#),
+        ("\u{1ffff}", r#""\U0001ffff""#),
+        ("\u{fe}", "\"\u{fe}\""),
+        ("\u{10000}", "\"\u{10000}\""),
     ] {
         assert_eq!(quote(s), quoted, "{s:?}");
     }
@@ -94,7 +100,9 @@ fn test_a_yaml_message_is_yaml_v3s() {
         ("a: \u{feff}", "\"a: \\uFEFF\""),
         ("a: \u{7f}", "\"a: \\x7F\""),
         ("a: \"\\", "'a: \"\\'"),
-        ("a: \u{2028}b", "'a: \u{2028}  b'"),
+        ("a: -\u{2028}b", "'a: -\u{2028}  b'"),
+        ("a: -\u{2028}  b", "\"a: -\\L  b\""),
+        ("a: \u{2028}b", "\"a: \\Lb\""),
         ("a: x\nb", "|-\n  a: x\n  b"),
         ("a: x\n", "|\n  a: x"),
         ("a: x\n\n", "|+\n  a: x\n"),
@@ -112,6 +120,24 @@ fn test_a_yaml_message_is_yaml_v3s() {
         ("a:b", "a:b"),
         ("[a", "'[a'"),
         ("---a", "'---a'"),
+        // Each one thing that rules out plain.
+        ("x:", "'x:'"),
+        ("-", "'-'"),
+        ("a\tb", "\"a\\tb\""),
+        ("a\u{1}b", "\"a\\x01b\""),
+        ("a\u{2028}b", "'a\u{2028}  b'"),
+        ("\u{2028}a", "'\u{2028}  a'"),
+        // A tab rules out quotes but not a literal block.
+        ("a\tb\nc", "|-\n  a\tb\n  c"),
+        // The indentation indicator, for a first line starting with a
+        // space or a break.
+        (" a\nb", "|2-\n   a\n  b"),
+        ("\na", "|2-\n\n  a"),
+        // Every escape of a double-quoted scalar.
+        (
+            "\t\u{0}\u{7}\u{8}\u{b}\u{c}\u{1b}\"\\\u{85}\u{2029}\u{a0}",
+            "\"\\t\\0\\a\\b\\v\\f\\e\\\"\\\\\\N\\P\u{a0}\"",
+        ),
     ] {
         assert_eq!(yaml_message(s), encoded, "{s:?}");
     }

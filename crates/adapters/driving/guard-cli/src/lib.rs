@@ -19,13 +19,9 @@
 //!   toml, clifmt's `{"error": ...}` envelope in that format, as cobrafmt's
 //!   `Report` writes it.
 
-// RED (S0 parity gaps): the reader and Go's text are stubs until the
-// implementation commit, which constructs what they declare.
-#[allow(dead_code)]
 mod cobra;
 mod companion;
 mod error;
-#[allow(dead_code)]
 mod go_text;
 mod help;
 
@@ -113,22 +109,28 @@ const FORMAT: &str = "format";
 const FORMAT_USAGE: &str = "Output format: json, yaml, toml, text, or markdown (default: text \
 on a terminal, json when output is piped or redirected)";
 
-/// The commands of `program`, Go ltk's texts with its name in them.
-fn commands(program: &str) -> Spec<Action> {
-    let runs = |usage: &str, short: String, action| Spec {
+/// A command of `kind`, by its usage and short line, with no long text,
+/// examples, flags or commands of its own yet.
+fn command(usage: &str, short: String, kind: Kind<Action>) -> Spec<Action> {
+    Spec {
         usage: usage.to_string(),
         short,
         long: String::new(),
         example: String::new(),
-        kind: Kind::Runs(action),
+        kind,
         local: Vec::new(),
         persistent: Vec::new(),
         commands: Vec::new(),
-    };
-    let version = runs(
+    }
+}
+
+/// The commands of `program`, Go ltk's texts with its name in them, added
+/// in Go's order (cobra adds `help` last).
+fn commands(program: &str) -> Spec<Action> {
+    let version = command(
         "version",
         format!("Print the {program} version"),
-        Action::Version,
+        Kind::Runs(Action::Version),
     );
     let loadout = Spec {
         long: format!(
@@ -148,12 +150,12 @@ prints."
                 default: companion::LOADOUT_FORMAT,
             },
         }],
-        ..runs(
+        ..command(
             "loadout",
             format!(
                 "Print the context, commands, hooks and MCP servers {program} contributes to a session"
             ),
-            Action::Loadout,
+            Kind::Runs(Action::Loadout),
         )
     };
     let help = Spec {
@@ -161,16 +163,13 @@ prints."
             "Help provides help for any command in the application.\nSimply type {program} help \
              [path to command] for full details."
         ),
-        kind: Kind::Help,
-        ..runs(
+        ..command(
             "help [command]",
             "Help about any command".to_string(),
-            Action::Version,
+            Kind::Help,
         )
     };
     Spec {
-        usage: program.to_string(),
-        short: "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
         long: format!(
             "{program} is a pre-tool hook for LLM coding agents. It gates two kinds of action:
 
@@ -188,15 +187,17 @@ path in .gitmodules, so one rule blocks edits inside all git submodules.
 On a denial the agent is handed your message and suggested alternative so it can
 retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model."
         ),
-        example: String::new(),
-        kind: Kind::Group,
-        local: Vec::new(),
         persistent: vec![Flag {
             name: FORMAT,
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
         commands: vec![version, loadout, help],
+        ..command(
+            program,
+            "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
+            Kind::Group,
+        )
     }
 }
 

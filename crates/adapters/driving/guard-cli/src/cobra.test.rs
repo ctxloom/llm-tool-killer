@@ -47,15 +47,11 @@ fn words(words: &[&str]) -> Vec<String> {
     words.iter().map(|w| w.to_string()).collect()
 }
 
-/// The action, flags and words `args` run with.
-fn ran(args: &[&str]) -> (&'static str, Values, Vec<String>) {
+/// The action and flags `args` run with.
+fn ran(args: &[&str]) -> (&'static str, Values) {
     let tree = Box::leak(Box::new(tree()));
     match read(tree, &words(args)) {
-        Reading::Run {
-            action,
-            values,
-            args,
-        } => (*action, values, args),
+        Reading::Run { action, values } => (*action, values),
         other => panic!("{args:?} does not run: {other:?}"),
     }
 }
@@ -78,12 +74,12 @@ fn helped(args: &[&str]) -> Vec<String> {
 
 #[test]
 fn test_a_command_runs_with_its_flags_and_its_words() {
-    let (action, values, args) = ran(&["--format", "j", "list", "a", "--", "-b"]);
+    // Words after `--` are no flags, whatever they look like.
+    let (action, values) = ran(&["--format", "j", "list", "a", "--", "--bogus", "-z"]);
     assert_eq!(action, "list");
     assert_eq!(values.on_root("format"), Some("j"));
     assert_eq!(values.text("format"), Some("j"));
-    assert_eq!(args, words(&["a", "-b"]));
-    let (_, values, _) = ran(&["list"]);
+    let (_, values) = ran(&["list"]);
     assert_eq!(values.on_root("format"), None);
     assert_eq!(values.text("format"), Some(""));
     assert_eq!(values.text("bogus"), None);
@@ -91,9 +87,9 @@ fn test_a_command_runs_with_its_flags_and_its_words() {
 
 #[test]
 fn test_the_last_value_wins_in_either_spelling() {
-    let (_, values, _) = ran(&["list", "--format=a", "--format", "b"]);
+    let (_, values) = ran(&["list", "--format=a", "--format", "b"]);
     assert_eq!(values.on_root("format"), Some("b"));
-    let (_, values, _) = ran(&["list", "--format", "a", "--format="]);
+    let (_, values) = ran(&["list", "--format", "a", "--format="]);
     assert_eq!(values.on_root("format"), Some(""));
 }
 
@@ -101,11 +97,11 @@ fn test_the_last_value_wins_in_either_spelling() {
 // root's is never set.
 #[test]
 fn test_a_commands_own_flag_shadows_the_roots() {
-    let (action, values, _) = ran(&["--format", "j", "show"]);
+    let (action, values) = ran(&["--format", "j", "show"]);
     assert_eq!(action, "show");
     assert_eq!(values.text("format"), Some("j"));
     assert_eq!(values.on_root("format"), None);
-    let (_, values, _) = ran(&["show"]);
+    let (_, values) = ran(&["show"]);
     assert_eq!(values.text("format"), Some("x"));
 }
 
@@ -129,7 +125,7 @@ fn test_the_command_is_found_past_flags_and_their_values() {
 
 #[test]
 fn test_switches_take_bools_and_clusters() {
-    let (_, values, _) = ran(&["list", "-ll", "--loud=false"]);
+    let (_, values) = ran(&["list", "-ll", "--loud=false"]);
     assert_eq!(values.on_root("format"), None);
     assert_eq!(
         failed(&["list", "--loud=maybe"]).0,
@@ -188,6 +184,14 @@ fn test_an_error_keeps_the_flags_set_before_it() {
         failed(&["list", "--=x"]).0,
         Usage::BadSyntax {
             word: "--=x".to_string()
+        }
+    );
+    // `-l=` is `-l`, then a shorthand `=`.
+    assert_eq!(
+        failed(&["list", "-l="]).0,
+        Usage::UnknownShorthand {
+            shorthand: b'=',
+            cluster: "=".to_string()
         }
     );
     assert_eq!(

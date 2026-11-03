@@ -245,3 +245,25 @@ fn test_each_command_reads_its_own_flags() {
     assert_eq!(parsed(&["--help"]), Err(0));
     assert_eq!(parsed(&["--bogus"]), Err(1));
 }
+
+// A case is matched to the divergences listing it, and to no other: the
+// help to the three that change it, `version` to none.
+#[test]
+fn test_a_case_is_matched_to_the_divergences_listing_it() {
+    assert_eq!(
+        surface_divergences(&words(&["--help"])),
+        words(&[
+            "no-completion-command",
+            "no-write-upgrades-flag",
+            "commands-not-yet-ported"
+        ])
+    );
+    assert_eq!(
+        surface_divergences(&words(&["version", "--help"])),
+        words(&["no-write-upgrades-flag"])
+    );
+    assert_eq!(
+        surface_divergences(&words(&["version"])),
+        Vec::<String>::new()
+    );
+}

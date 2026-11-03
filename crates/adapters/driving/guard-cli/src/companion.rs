@@ -10,7 +10,7 @@ use std::str::FromStr;
 
 use serde::Serialize;
 
-use crate::{CliError, Context, Stdout};
+use crate::{go_text, CliError, Context, Stdout};
 
 /// The loadout document (`fixtures/go/loadout.yaml`) with the owner's
 /// reviewed corrections (`fixtures/reviewed.rs`): a parity test holds it
@@ -37,6 +37,7 @@ impl Format {
     /// text.
     pub fn chosen(asked: Option<&str>, stdout: Stdout) -> Result<Format, CliError> {
         match (asked, stdout) {
+            (Some(""), _) => Ok(Format::Text),
             (Some(asked), _) => asked.parse(),
             (None, Stdout::Terminal) => Ok(Format::Text),
             (None, Stdout::Redirected) => Ok(Format::Json),
@@ -47,8 +48,15 @@ impl Format {
     /// cobrafmt's Report writes it on stderr; none for text and markdown,
     /// which say the error on one line instead.
     pub fn envelope(self, message: &str) -> Option<String> {
-        let _ = message;
-        todo!("guard-cli: clifmt's error envelope")
+        match self {
+            Format::Json => Some(format!(
+                "{{\n  \"error\": {}\n}}\n",
+                go_text::json_string(message)
+            )),
+            Format::Yaml => Some(format!("error: {}\n", go_text::yaml_message(message))),
+            Format::Toml => Some(format!("error = {}\n", go_text::toml_string(message))),
+            Format::Text | Format::Markdown => None,
+        }
     }
 }
 
@@ -56,13 +64,14 @@ impl FromStr for Format {
     type Err = CliError;
 
     /// A `--format` value as clifmt's ParseFormat reads it: any case,
-    /// spaces around it ignored, `md` for markdown.
+    /// spaces around it ignored, `yml`, `txt` and `md` for yaml, text and
+    /// markdown.
     fn from_str(value: &str) -> Result<Format, CliError> {
         match value.trim().to_lowercase().as_str() {
             "json" => Ok(Format::Json),
-            "yaml" => Ok(Format::Yaml),
+            "yaml" | "yml" => Ok(Format::Yaml),
             "toml" => Ok(Format::Toml),
-            "text" => Ok(Format::Text),
+            "text" | "txt" => Ok(Format::Text),
             "markdown" | "md" => Ok(Format::Markdown),
             _ => Err(CliError::UnsupportedFormat {
                 value: value.to_string(),

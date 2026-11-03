@@ -176,7 +176,10 @@ fn test_every_error_has_a_catalog_message_with_exactly_its_args() {
                 _ => None,
             })
             .collect();
+        // A message may say a variable twice, as Go's not-a-bool says the
+        // value.
         used.sort_unstable();
+        used.dedup();
         let mut args = arg_names(&*sample);
         args.sort_unstable();
         assert_eq!(used, args, "{}", sample.code());

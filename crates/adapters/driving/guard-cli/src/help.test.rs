@@ -184,3 +184,16 @@ fn test_the_roots_help_lists_its_commands_padded() {
          about a command.\n"
     );
 }
+
+// A usage that already says [flags] is not given it twice.
+#[test]
+fn test_a_usage_saying_flags_is_left_as_it_is() {
+    let mut root = under_root(Vec::new());
+    root.commands[0].usage = "run [flags] [file]".to_string();
+    let path = [&root, &root.commands[0]];
+    assert!(
+        help(&path).contains("\n  tool run [flags] [file]\n"),
+        "{}",
+        help(&path)
+    );
+}
