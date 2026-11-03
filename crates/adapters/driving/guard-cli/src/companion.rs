@@ -2,24 +2,121 @@
 //! which its boot probe parses (`name`, `version`, and `lock_protocol`,
 //! which it asks of every running binary before it removes a lock file),
 //! and `loadout --format yaml`, the document of the hooks and context ltk
-//! contributes to a session.
+//! contributes to a session. Both answer as Go ltk 0.7 does: `version` in
+//! every format Go's clifmt speaks, `loadout` in yaml alone.
 
+use std::io::{self, Write};
 use std::str::FromStr;
 
-use angzarr_presentation::{Format, UnknownFormat};
+use serde::Serialize;
 
-/// A `--format` value: one of presentation's formats, or `yaml`, which
-/// only `loadout` speaks.
+use crate::{CliError, Context, Stdout};
+
+/// The loadout document (`fixtures/go/loadout.yaml`) with the owner's
+/// reviewed corrections (`fixtures/reviewed.rs`): a parity test holds it
+/// to the fixture with those applied. Printed as it is, comments and all.
+pub const LOADOUT: &str = include_str!("loadout.yaml");
+
+/// The only format `loadout` prints in, compared as given (Go's loadout
+/// takes `YAML` for no format).
+const LOADOUT_FORMAT: &str = "yaml";
+
+/// A format Go's clifmt speaks, as `version` answers in it.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum Asked {
-    Format(Format),
+pub enum Format {
+    Json,
     Yaml,
+    Toml,
+    Text,
+    Markdown,
 }
 
-impl FromStr for Asked {
-    type Err = UnknownFormat;
-
-    fn from_str(_value: &str) -> Result<Asked, UnknownFormat> {
-        todo!("S0: a --format value")
+impl Format {
+    /// The format `asked` names, else text on a terminal and JSON off one.
+    pub fn chosen(asked: Option<&str>, stdout: Stdout) -> Result<Format, CliError> {
+        match (asked, stdout) {
+            (Some(asked), _) => asked.parse(),
+            (None, Stdout::Terminal) => Ok(Format::Text),
+            (None, Stdout::Redirected) => Ok(Format::Json),
+        }
     }
 }
+
+impl FromStr for Format {
+    type Err = CliError;
+
+    /// A `--format` value as clifmt's ParseFormat reads it: any case,
+    /// spaces around it ignored, `md` for markdown.
+    fn from_str(value: &str) -> Result<Format, CliError> {
+        match value.trim().to_lowercase().as_str() {
+            "json" => Ok(Format::Json),
+            "yaml" => Ok(Format::Yaml),
+            "toml" => Ok(Format::Toml),
+            "text" => Ok(Format::Text),
+            "markdown" | "md" => Ok(Format::Markdown),
+            _ => Err(CliError::UnsupportedFormat {
+                value: value.to_string(),
+            }),
+        }
+    }
+}
+
+/// What `version` reports, its fields in this order.
+#[derive(Serialize)]
+struct VersionJson<'a> {
+    name: &'a str,
+    version: &'a str,
+    lock_protocol: u32,
+}
+
+/// `version` in `format`, as Go's clifmt writes it.
+pub(crate) fn version(context: &Context, format: Format, out: &mut dyn Write) -> io::Result<()> {
+    let Context {
+        program: name,
+        version,
+        lock_protocol,
+        ..
+    } = *context;
+    match format {
+        Format::Json => angzarr_presentation::write_json(
+            out,
+            &VersionJson {
+                name,
+                version,
+                lock_protocol,
+            },
+        ),
+        Format::Yaml => {
+            writeln!(
+                out,
+                "name: {name}\nversion: {version}\nlock_protocol: {lock_protocol}"
+            )
+        }
+        // Go's TOML encoder sorts the keys.
+        Format::Toml => writeln!(
+            out,
+            "lock_protocol = {lock_protocol}\nname = '{name}'\nversion = '{version}'"
+        ),
+        Format::Text => writeln!(out, "{version}"),
+        Format::Markdown => writeln!(
+            out,
+            "**Name:** {name}\n**Version:** {version}\n**Lock Protocol:** {lock_protocol}"
+        ),
+    }
+}
+
+/// Print the loadout, unless `asked` names a format other than yaml.
+pub(crate) fn loadout(asked: Option<&str>, out: &mut dyn Write) -> Result<(), CliError> {
+    match asked {
+        Some(format) if format != LOADOUT_FORMAT => Err(CliError::LoadoutFormat {
+            format: format.to_string(),
+        }),
+        _ => out
+            .write_all(LOADOUT.as_bytes())
+            .map_err(crate::output_failed),
+    }
+}
+
+#[cfg(test)]
+#[path = "companion.test.rs"]
+mod tests;

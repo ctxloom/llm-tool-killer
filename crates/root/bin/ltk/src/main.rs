@@ -33,9 +33,10 @@ fn context() -> Context {
         program: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         lock_protocol: file_lock::LOCK_PROTOCOL,
-        stdout: match io::stdout().is_terminal() {
-            true => Stdout::Terminal,
-            false => Stdout::Redirected,
+        stdout: if io::stdout().is_terminal() {
+            Stdout::Terminal
+        } else {
+            Stdout::Redirected
         },
     }
 }

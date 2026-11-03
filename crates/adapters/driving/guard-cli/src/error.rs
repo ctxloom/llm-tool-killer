@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use angzarr_diagnostic::{Arg, Diagnostic};
+use angzarr_diagnostic::{code, Arg, Diagnostic};
 
 /// Each usage error Go ltk words its own way (cobra's and pflag's words)
 /// is a variant of its own, so the catalog says it as Go does; any other
@@ -31,18 +31,43 @@ pub enum CliError {
 }
 
 impl fmt::Display for CliError {
-    fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!("S0: Display is the code and args")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        angzarr_diagnostic::display(self, f)
     }
 }
 
 impl Diagnostic for CliError {
     fn code(&self) -> &str {
-        todo!("S0: each error's code, by code!")
+        match self {
+            CliError::Usage { .. } => code!("usage"),
+            CliError::UnknownFlag { .. } => code!("unknown-flag"),
+            CliError::UnknownShorthand { .. } => code!("unknown-shorthand"),
+            CliError::UnknownCommand { .. } => code!("unknown-command"),
+            CliError::NeedsArgument { .. } => code!("needs-argument"),
+            CliError::UnsupportedFormat { .. } => code!("unsupported-format"),
+            CliError::LoadoutFormat { .. } => code!("loadout-format"),
+            CliError::Output { .. } => code!("output"),
+        }
     }
 
     fn args(&self) -> Vec<(&str, Arg)> {
-        todo!("S0: each error's args")
+        let text = |value: &String| Arg::Str(value.clone());
+        match self {
+            CliError::Usage { detail } | CliError::Output { detail } => {
+                vec![("ext_err_txt", text(detail))]
+            }
+            CliError::UnknownFlag { flag } | CliError::NeedsArgument { flag } => {
+                vec![("flag", text(flag))]
+            }
+            CliError::UnknownShorthand { shorthand, arg } => {
+                vec![("shorthand", text(shorthand)), ("arg", text(arg))]
+            }
+            CliError::UnknownCommand { command, program } => {
+                vec![("command", text(command)), ("program", text(program))]
+            }
+            CliError::UnsupportedFormat { value } => vec![("value", text(value))],
+            CliError::LoadoutFormat { format } => vec![("format", text(format))],
+        }
     }
 }
 
@@ -56,7 +81,29 @@ pub const EN_US: (&str, &str) = (
 /// One value of every error this crate defines, for the catalog tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
-    todo!("S0: one sample of each error")
+    let s = |value: &str| value.to_string();
+    vec![
+        Box::new(CliError::Usage {
+            detail: s("error: unexpected argument 'x' found\n"),
+        }),
+        Box::new(CliError::UnknownFlag { flag: s("--json") }),
+        Box::new(CliError::UnknownShorthand {
+            shorthand: s("z"),
+            arg: s("-z"),
+        }),
+        Box::new(CliError::UnknownCommand {
+            command: s("bogus"),
+            program: s("ltk"),
+        }),
+        Box::new(CliError::NeedsArgument {
+            flag: s("--format"),
+        }),
+        Box::new(CliError::UnsupportedFormat { value: s("bogus") }),
+        Box::new(CliError::LoadoutFormat { format: s("json") }),
+        Box::new(CliError::Output {
+            detail: s("broken pipe"),
+        }),
+    ]
 }
 
 #[cfg(test)]

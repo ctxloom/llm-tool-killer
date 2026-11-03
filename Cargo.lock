@@ -332,6 +332,8 @@ dependencies = [
  "angzarr-yaml",
  "clap",
  "fluent-syntax",
+ "serde",
+ "serde_json",
  "sha2",
 ]
 
