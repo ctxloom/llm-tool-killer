@@ -1,0 +1,5 @@
+schema_version: 1
+rules:
+  - id: a
+    match: {args_any: ['-f'], align: subsequence}
+    message: no

@@ -1,6 +1,8 @@
 //! Text as Go writes it, where Go ltk's answers carry it: `%q` and `%#q`
-//! quoting (strconv), and one string in each structured format clifmt
-//! renders its error envelope in (encoding/json, yaml.v3, go-toml v2).
+//! quoting (strconv), which every error naming a value uses (the command
+//! line's, the rule language's), and one string in each structured format
+//! clifmt renders its error envelope in (encoding/json, yaml.v3, go-toml
+//! v2). Parity with Go ltk 0.7 is the owner's ruling (2026-11-02).
 //!
 //! Go reads a word as bytes and Rust as UTF-8, so a command line that is
 //! not UTF-8 never reaches these (the binary reads it lossily).
@@ -9,7 +11,7 @@
 /// escaped; `\a \b \f \n \r \t \v`; other C0 controls and DEL as `\xNN`;
 /// any other character that is not printable as `\uNNNN` or
 /// `\UNNNNNNNN`; everything else as it is.
-pub(crate) fn quote(s: &str) -> String {
+pub fn quote(s: &str) -> String {
     let mut out = String::from('"');
     for c in s.chars() {
         escaped(c, '"', &mut out);
@@ -22,7 +24,7 @@ pub(crate) fn quote(s: &str) -> String {
 /// code point, in single quotes, escaped as strconv.QuoteRune does. pflag
 /// names an unknown shorthand this way, a byte at a time, so the first
 /// byte of `é` is `'Ã'`.
-pub(crate) fn quote_byte(b: u8) -> String {
+pub fn quote_byte(b: u8) -> String {
     let mut out = String::from('\'');
     escaped(char::from(b), '\'', &mut out);
     out.push('\'');
@@ -32,7 +34,7 @@ pub(crate) fn quote_byte(b: u8) -> String {
 /// Words as Go's `%#q` writes a `[]string`: in brackets, space-separated,
 /// each backquoted when strconv.CanBackquote allows and `%q`-quoted
 /// otherwise.
-pub(crate) fn quote_words(words: &[String]) -> String {
+pub fn quote_words(words: &[String]) -> String {
     let quoted: Vec<String> = words
         .iter()
         .map(|word| match can_backquote(word) {
@@ -128,7 +130,7 @@ fn printable(c: char) -> bool {
 
 /// `s` as a JSON string, as encoding/json writes it: `<`, `>`, `&`,
 /// U+2028 and U+2029 escaped too.
-pub(crate) fn json_string(s: &str) -> String {
+pub fn json_string(s: &str) -> String {
     let mut out = String::from('"');
     for c in s.chars() {
         match c {
@@ -156,7 +158,7 @@ pub(crate) fn json_string(s: &str) -> String {
 /// reads back the same. Only for an error's message: text that would
 /// read back as another YAML type (`true`, `1.5`, `null`) is not told
 /// apart. The value's last line break is the envelope's to write.
-pub(crate) fn yaml_message(message: &str) -> String {
+pub fn yaml_message(message: &str) -> String {
     let allowed = Scalar::analyze(message);
     let style = match (message.contains('\n'), allowed) {
         (true, Scalar { block: true, .. }) => Style::Literal,
@@ -359,7 +361,7 @@ fn literal(value: &str) -> String {
 
 /// `s` as a TOML string, as go-toml v2 writes it: literal (`'...'`) when
 /// it can be, else basic (`"..."`) with escapes.
-pub(crate) fn toml_string(s: &str) -> String {
+pub fn toml_string(s: &str) -> String {
     if !s.chars().any(|c| c == '\'' || c == '\u{7f}' || c < ' ') {
         return format!("'{s}'");
     }
@@ -382,5 +384,5 @@ pub(crate) fn toml_string(s: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "go_text.test.rs"]
+#[path = "lib.test.rs"]
 mod tests;

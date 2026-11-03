@@ -1,0 +1,11 @@
+[package]
+name = "go-text"
+version = "0.1.0"
+description = "Text as Go writes it where Go ltk's answers carry it: strconv's quoting, and one string as encoding/json, yaml.v3 and go-toml write it"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

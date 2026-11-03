@@ -22,7 +22,6 @@
 mod cobra;
 mod companion;
 mod error;
-mod go_text;
 mod help;
 
 use std::ffi::OsString;

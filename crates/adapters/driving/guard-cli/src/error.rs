@@ -4,13 +4,13 @@
 //! words) is a variant of its own, so the catalog says it as Go does. An
 //! error holds what it names as read; its args are those values as Go's
 //! message writes them, `%q`-quoted where Go quotes them
-//! ([`crate::go_text`]), since Go's quoting is not a catalog's to do.
+//! (the go-text crate), since Go's quoting is not a catalog's to do.
 
 use std::fmt;
 
 use angzarr_diagnostic::{code, Arg, Diagnostic};
 
-use crate::go_text::{quote, quote_byte};
+use go_text::{quote, quote_byte};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CliError {

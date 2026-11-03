@@ -7,5 +7,33 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+angzarr-diagnostic.workspace = true
+# The one reader for every Rust config (owner ruling, 2026-10-31): strict,
+# versioned by the config-versioning rule.
+angzarr-yaml.workspace = true
+command-rules.workspace = true
+# Every file read goes through the seam.
+file-system.workspace = true
+
+[dev-dependencies]
+angzarr-presentation = { workspace = true, features = ["test-support"] }
+command-rules = { workspace = true, features = ["test-support"] }
+file-system = { workspace = true, features = ["test-support"] }
+fluent-syntax.workspace = true
+# The host the test trees are made on.
+os.workspace = true
+# Go's recorded verdicts read back, and a config's meaning written in their
+# shape.
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+angzarr-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
+
 [lints]
 workspace = true

@@ -1,0 +1,7 @@
+schema_version: 1
+rules:
+  - id: a
+    match:
+      bogus: 1
+      min_operands: 1
+    message: no

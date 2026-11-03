@@ -1,0 +1,6 @@
+schema_version: 1
+rules:
+  - id: a
+    match: {command: [git]}
+    message:
+    suggest: x

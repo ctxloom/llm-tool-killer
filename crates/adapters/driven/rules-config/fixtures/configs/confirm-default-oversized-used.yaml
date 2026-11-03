@@ -1,0 +1,8 @@
+schema_version: 1
+defaults:
+  repeat_window_seconds: 60
+rules:
+  - id: a
+    mode: confirm
+    match: {command: [git]}
+    message: no

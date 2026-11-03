@@ -1,0 +1,7 @@
+schema_version: 1
+rules:
+  - id: a
+    match: {command: [git]}
+    message: |
+      line one
+      line two

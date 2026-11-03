@@ -40,6 +40,7 @@ file-lock = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656
 # This workspace's crates (ltk-rs-port.plan.md §3.2; the names are the
 # plan's proposals).
 command-graph = { path = "crates/core/domain/command-graph" }
+go-text = { path = "crates/core/domain/go-text" }
 command-rules = { path = "crates/core/domain/command-rules" }
 confirm-policy = { path = "crates/core/domain/confirm-policy" }
 guard-ports = { path = "crates/core/ports/guard-ports" }
@@ -59,6 +60,11 @@ guard-lib = { path = "crates/root/lib/guard-lib" }
 # Third-party.
 # The catalogs' tests read each catalog's messages and variables.
 fluent-syntax = "0.11"
+# Rule patterns (plan §3.3): RE2 expressions, translated from RE2's
+# surface syntax onto regex's, which is linear-time like RE2; regex-syntax
+# reads the translated pattern's structure for Go's literal-prefix check.
+regex = "1.12"
+regex-syntax = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The loadout fragment's content_hash, as ctxloom computes it.

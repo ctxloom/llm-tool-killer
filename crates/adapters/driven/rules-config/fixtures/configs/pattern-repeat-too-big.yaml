@@ -1,0 +1,5 @@
+schema_version: 1
+rules:
+  - id: a
+    match: {command: [x, 'a{1001}']}
+    message: no

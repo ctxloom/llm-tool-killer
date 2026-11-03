@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 angzarr-diagnostic.workspace = true
 angzarr-presentation.workspace = true
+# Go's quoting and encoders, as Go ltk's answers carry them.
+go-text.workspace = true
 serde.workspace = true
 # The parity module (`test-support`): Go's recorded surface and the
 # workspace's divergences file, read back.

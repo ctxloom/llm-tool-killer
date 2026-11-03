@@ -1,0 +1,5 @@
+schema_version: 1
+path_rules:
+  - id: a
+    match: {path: ['*.lock', 'vendor/', '@submodules', 'src/**/*.go', '{a,b}.txt', '[!x]y']}
+    message: no

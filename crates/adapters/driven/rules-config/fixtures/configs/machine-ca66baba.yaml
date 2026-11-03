@@ -1,0 +1,26 @@
+schema_version: 1
+defaults:
+  on_parse_error: allow
+  repeat_window_seconds: 30
+rules:
+  - id: cargo-test-via-just
+    match: { command: [cargo, test] }
+    mode: confirm
+    message: "Run tests through `just test`, not `cargo test` directly, so the suite matches CI."
+    suggest: "just test"
+  - id: cargo-clippy-via-just
+    match: { command: [cargo, clippy] }
+    mode: confirm
+    message: "Lint through `just lint`, not `cargo clippy` directly, so flags (-D warnings, all targets) match CI."
+    suggest: "just lint"
+  - id: cargo-fmt-via-just
+    match: { command: [cargo, fmt] }
+    mode: confirm
+    message: "Format through `just fmt` (or check with `just fmt-check`), not `cargo fmt` directly."
+    suggest: "just fmt"
+  - id: cargo-mutants-via-just
+    # `unless` exempts the read-only forms: `--help` and `--version` run nothing.
+    match: { command: [cargo, mutants], unless: ['--help|-h|--version|-V'] }
+    mode: confirm
+    message: "Mutation-test through `just mutants` (or `just mutants <crate>`), not `cargo mutants` directly, so the package selection matches the recipe (`just mutants-diff [base]` mutates only the lines changed since base)."
+    suggest: "just mutants"

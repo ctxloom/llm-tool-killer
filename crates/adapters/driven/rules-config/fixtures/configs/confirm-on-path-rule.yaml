@@ -1,0 +1,7 @@
+schema_version: 1
+path_rules:
+  - id: a
+    mode: confirm
+    window_seconds: 5
+    match: {path: ['*.lock']}
+    message: no

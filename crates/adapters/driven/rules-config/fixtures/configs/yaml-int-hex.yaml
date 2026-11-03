@@ -1,0 +1,7 @@
+schema_version: 1
+rules:
+  - id: a
+    mode: confirm
+    window_seconds: 0x1e
+    match: {command: [git]}
+    message: no

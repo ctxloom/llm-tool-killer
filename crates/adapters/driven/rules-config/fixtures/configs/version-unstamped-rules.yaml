@@ -1,0 +1,4 @@
+rules:
+  - id: a
+    match: {command: [git, push]}
+    message: no

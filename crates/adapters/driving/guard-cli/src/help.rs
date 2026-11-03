@@ -19,7 +19,7 @@
 //!   unknown help topic lists neither: the root never ran.
 
 use crate::cobra::{flags, Defaults, Entry, FlagKind, Spec};
-use crate::go_text::{quote, quote_words};
+use go_text::{quote, quote_words};
 
 /// The help of the command at the end of `path` (the root first).
 pub(crate) fn help<A>(path: &[&Spec<A>]) -> String {

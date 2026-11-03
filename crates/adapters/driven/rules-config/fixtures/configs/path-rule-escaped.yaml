@@ -1,0 +1,5 @@
+schema_version: 1
+path_rules:
+  - id: a
+    match: {path: ['a\*b', '[a\]]']}
+    message: no

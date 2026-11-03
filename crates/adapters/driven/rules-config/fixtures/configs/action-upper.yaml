@@ -1,0 +1,6 @@
+schema_version: 1
+rules:
+  - id: a
+    action: Deny
+    match: {command: [git]}
+    message: no

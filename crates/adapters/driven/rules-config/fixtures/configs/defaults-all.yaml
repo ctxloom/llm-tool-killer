@@ -1,0 +1,6 @@
+schema_version: 1
+defaults:
+  shell: bash
+  on_parse_error: deny
+  repeat_window_seconds: 10
+  repeat_delay_seconds: 2

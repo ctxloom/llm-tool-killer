@@ -1,0 +1,6 @@
+schema_version: 1
+rules:
+  - id: a
+    match:
+      path: ['*.lock']
+    message: no

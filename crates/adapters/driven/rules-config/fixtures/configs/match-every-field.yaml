@@ -1,0 +1,11 @@
+schema_version: 1
+rules:
+  - id: a
+    match:
+      command: [git, push]
+      args_any: ['--force', '-f']
+      args_all: ['.*']
+      unless: ['--dry-run']
+      backgrounded: true
+      shells: [bash, zsh]
+    message: no

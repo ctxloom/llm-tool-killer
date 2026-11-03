@@ -10,7 +10,7 @@ use std::str::FromStr;
 
 use serde::Serialize;
 
-use crate::{go_text, CliError, Context, Stdout};
+use crate::{CliError, Context, Stdout};
 
 /// The loadout document (`fixtures/go/loadout.yaml`) with the owner's
 /// reviewed corrections (`fixtures/reviewed.rs`): a parity test holds it

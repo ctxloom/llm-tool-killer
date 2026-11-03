@@ -6,6 +6,16 @@
 #       `ltk loadout --format yaml`, the loadout document
 #   crates/adapters/driving/guard-cli/fixtures/go/version.json
 #       `ltk version --format json`, the boot probe's answer
+#   crates/adapters/driven/rules-config/fixtures/go/configs.jsonl
+#       Go's verdict on each config case of rules-config's fixtures/configs:
+#       accepted, with what every field resolves to, or refused, with the
+#       RuleError's list, index, id and field and the sentinel (S1)
+#   crates/adapters/driven/rules-config/fixtures/go/no-config-note.txt
+#       the note on stderr when no config is found
+#   crates/core/domain/command-rules/fixtures/go/patterns.jsonl
+#       Go's verdict on each pattern of command-rules' fixtures/patterns.json
+#       and of every accepted config case: refused (the sentinel), or its
+#       literal-prefix option check and the elements it matches
 #   crates/adapters/driving/guard-cli/fixtures/go/surface.jsonl
 #       the S0 surface Rust ltk keeps parity with (the owner's ruling,
 #       2026-11-02: "parity with golang version"): one line per case, its
@@ -17,6 +27,12 @@
 # Go ltk runs in a temporary directory that is its HOME and its working
 # directory, so no config of this machine's is read and nothing is written
 # outside it.
+# The rule-language fixtures come from Go's own code:
+# scripts/go-rules/rules_dump_test.go, laid into the Go checkout's
+# internal/ltk/rules with `go test -overlay`, so the checkout is not
+# written. GO_CTXLOOM names that checkout (default ~/workspace/ctxloom/
+# ctxloom/main); Go's build cache and temporary files go under TMPDIR, and
+# the module cache is only read (GOFLAGS=-mod=readonly, GOPROXY=off).
 set -euo pipefail
 
 top=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -34,6 +50,8 @@ trap 'rm -rf "$work"' EXIT
 run() { (cd "$work" && env -i PATH="$PATH" HOME="$work" "$go_ltk" "$@"); }
 run loadout --format yaml > "$work/loadout.yaml.out"
 run version --format json > "$work/version.json.out"
+# The note when no config is found (in the empty working directory).
+run check --command true --format text > /dev/null 2> "$work/no-config-note.txt"
 
 # Each case's words, one JSON array a line, so a word may hold anything:
 # a quote, a tab, a newline. The help is recorded too: it is cobra's
@@ -224,8 +242,29 @@ done <<'CASES'
 ["","version"]
 ["version",""]
 CASES
+go_checkout=${GO_CTXLOOM:-$HOME/workspace/ctxloom/ctxloom/main}
+rules_fixtures=$top/crates/adapters/driven/rules-config/fixtures
+patterns_fixtures=$top/crates/core/domain/command-rules/fixtures
+if [ ! -d "$go_checkout/internal/ltk/rules" ]; then
+    echo "go-ltk-fixtures: no Go ctxloom checkout at $go_checkout (set GO_CTXLOOM)" >&2
+    exit 1
+fi
+printf '{"Replace":{"%s/internal/ltk/rules/zz_rules_dump_test.go":"%s"}}' \
+    "$go_checkout" "$top/scripts/go-rules/rules_dump_test.go" > "$work/overlay.json"
+mkdir "$work/rules" "$work/gocache"
+(cd "$go_checkout" && GOCACHE=$work/gocache GOTMPDIR=$work GOFLAGS=-mod=readonly GOPROXY=off \
+    GO_RULES_CONFIGS=$rules_fixtures/configs GO_RULES_PATTERNS=$patterns_fixtures/patterns.json \
+    GO_RULES_OUT=$work/rules \
+    go test -count=1 -overlay "$work/overlay.json" -run '^TestDumpRules$' ./internal/ltk/rules/ \
+    > "$work/go-test.log" 2>&1) || { cat "$work/go-test.log" >&2; exit 1; }
+mkdir -p "$rules_fixtures/go" "$patterns_fixtures/go"
+cp "$work/rules/configs.jsonl" "$rules_fixtures/go/configs.jsonl"
+cp "$work/rules/patterns.jsonl" "$patterns_fixtures/go/patterns.jsonl"
+cp "$work/no-config-note.txt" "$rules_fixtures/go/no-config-note.txt"
+
 mkdir -p "$fixtures"
 cp "$work/loadout.yaml.out" "$fixtures/loadout.yaml"
 cp "$work/version.json.out" "$fixtures/version.json"
 cp "$work/surface.jsonl" "$fixtures/surface.jsonl"
 echo "go-ltk-fixtures: wrote $fixtures from $go_ltk ($(run version --format text))"
+echo "go-ltk-fixtures: wrote $rules_fixtures/go and $patterns_fixtures/go from $go_checkout ($(git -C "$go_checkout" rev-parse --short HEAD))"

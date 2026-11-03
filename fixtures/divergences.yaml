@@ -10,8 +10,10 @@
 # byte for byte. The lists name cases by what identifies them in their
 # fixture:
 #
-#   surface: the words of a case in guard-cli's fixtures/go/surface.jsonl
-#   configs: the name of a case in rules-config's fixtures/go/configs.jsonl
+#   surface:  the words of a case in guard-cli's fixtures/go/surface.jsonl
+#   configs:  the name of a case in rules-config's fixtures/configs (Go's
+#             verdicts: fixtures/go/configs.jsonl)
+#   patterns: a pattern in command-rules' fixtures/go/patterns.jsonl
 #
 # An entry with no list is a difference no recorded case reaches yet (a
 # slice still to come, or something no fixture can show); its slice adds
@@ -113,3 +115,44 @@ divergences:
     ruling: L10
     go: "The loadout document as cmd/ltk/loadout.yaml has it."
     rust: "Go's document with the owner's seven approved factual corrections (guard-cli's fixtures/reviewed.rs), which the loadout tests apply to Go's recorded bytes."
+  - id: unstamped-config-reads-as-current
+    ruling: "the config-versioning rule (owner; taskloom cd0c654; plan §4.1): an unstamped file is the oldest generation, and a kind with no steps reads it as current"
+    go: "A config with no schema_version (an empty file, a comment-only one, `--config /dev/null`, a hand-written one with no stamp) is refused: schema_version 0, older than the oldest format, so the hook denies every guarded call."
+    rust: "It reads as generation 1. schema_version 0, anything above 1 and a stamp that is no integer are still refused. A file stamped with the old `version: 1` is still refused (L13: no legacy key), for its unknown key `version` rather than as too old."
+    configs:
+      - version-unstamped-empty
+      - version-unstamped-comment-only
+      - version-unstamped-rules
+  - id: yaml-go-reads-and-angzarr-refuses
+    ruling: "L5 (a): refused with a coded diagnostic naming the construct, not widened upstream; none of the configs on this machine uses one"
+    go: "yaml.v3 reads YAML 1.1 bools (yes, on, True, TRUE) into a typed bool; integers in other radixes and spellings (0x1e, +10, 1_0, 010 as octal 8, 10.0); anchors and aliases; tags (!!str); a `---` document start; a UTF-16 file with a byte-order mark."
+    rust: "angzarr-yaml refuses each: a bool is true or false; seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8); anchors, aliases, tags and document markers are YAML it does not read; a file must be UTF-8."
+    configs:
+      - yaml-bool-yes
+      - yaml-bool-on
+      - yaml-bool-capitalised
+      - yaml-bool-upper
+      - yaml-int-hex
+      - yaml-int-plus
+      - yaml-int-underscore
+      - yaml-int-leading-zero
+      - yaml-int-float
+      - yaml-anchor-alias
+      - yaml-tag
+      - yaml-document-start
+  - id: quoted-scalars-read-as-their-type
+    ruling: "the one strict reader (owner, 2026-10-31): every scalar is its text, read as the field's type asks, quoted or not. ESCALATED (S1): this widens what Go accepts, which no ruling names"
+    go: "A quoted scalar is a string, so `schema_version: \"1\"`, `backgrounded: 'true'` and `window_seconds: '10'` do not decode into the int or bool field, and the config is refused (the hook denies every guarded call)."
+    rust: "angzarr-yaml keeps no quoting, so each reads as the 1, true or 10 it spells, and the config loads."
+    configs:
+      - version-quoted
+      - yaml-bool-quoted
+      - yaml-int-quoted
+  - id: load-refusals-in-angzarr-yamls-words
+    ruling: "the one strict reader (owner, 2026-10-31); parity is by code and args (plan §4.1)"
+    go: "A config refused before the rule language (its version, its YAML, its decode) is worded by Go's schemaver and yaml.v3 (`ltk config: schema_version 0: older than ...`, `yaml: unmarshal errors: line 3: field bogus not found in type rules.Defaults`)."
+    rust: "The same configs are refused, by angzarr-yaml's versioned loader and strict decode, with its codes and words. A refusal by the rule language itself (Go's RuleError) is Go's, word for word."
+  - id: invalid-pattern-detail-in-regexs-words
+    ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the regex engine's. ESCALATED (S1): confirm the reading"
+    go: "A pattern that does not compile is refused with Go regexp's account: `invalid pattern \"(push\": error parsing regexp: missing closing ): ...`."
+    rust: "The same rule, field, pattern and hint, with regex's account (or the RE2 translation's) in place of Go regexp's."
