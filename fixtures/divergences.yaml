@@ -1,0 +1,115 @@
+# Every deliberate difference between the Rust ltk and Go ltk 0.7
+# (v0.7.0-fbe71ce, the reference: the owner's ruling, 2026-11-02, "parity
+# with golang version"), each with the ruling that makes it one
+# (ltk-rs-port.plan.md, §8 and "Owner decisions answered"). Nothing else may
+# differ. The owner reviews this file at each red review that adds to it.
+#
+# The parity tests apply it before they compare: a recorded Go case listed
+# under an entry must answer differently from Go (else the entry is stale
+# and the test says so), and every case not listed must answer as Go does,
+# byte for byte. The lists name cases by what identifies them in their
+# fixture:
+#
+#   surface: the words of a case in guard-cli's fixtures/go/surface.jsonl
+#   configs: the name of a case in rules-config's fixtures/go/configs.jsonl
+#
+# An entry with no list is a difference no recorded case reaches yet (a
+# slice still to come, or something no fixture can show); its slice adds
+# the cases when it records them.
+divergences:
+  - id: no-completion-command
+    ruling: L9
+    go: "`ltk completion bash|zsh|fish|powershell` prints cobra's completion scripts, and the root's help lists `completion`."
+    rust: "No `completion` command: `ltk completion` is an unknown command, and the help does not list it."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
+  - id: no-write-upgrades-flag
+    ruling: L9
+    go: "A root `--write-upgrades` switch every command inherits, which can never fire (one generation, no migration steps); the help lists it under every command."
+    rust: "No `--write-upgrades`: it is an unknown flag, and no help lists it, so the flag columns align without it and `loadout`'s help has no Global Flags section."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "version"]
+      - ["help", "loadout"]
+      - ["help", "help"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["version", "--help"]
+      - ["version", "-h", "extra"]
+      - ["loadout", "-h"]
+      - ["loadout", "--help"]
+      - ["help", "version", "extra"]
+      - ["help", "-h"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
+  - id: commands-not-yet-ported
+    ruling: "plan §6, slices S5 (check), S6 (evaluate), S7 (manage); until each lands"
+    go: "The root's help lists `check`, `evaluate` and `manage`."
+    rust: "Until its slice lands, each is an unknown command and the help does not list it."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
+  - id: no-gendocs-log-sink-or-defaults-generator
+    ruling: L9
+    go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."
+    rust: "None of the three: nothing generates the website's CLI reference, a lock failure is a returned diagnostic, and a test holds the committed sample.ltk.yaml to DEFAULTS.md."
+  - id: version-number
+    ruling: L11
+    go: "`version` reports v0.7.0-fbe71ce-20261028T201156."
+    rust: "`version` reports 0.1.0, a fresh start. The parity tests read Go's version string as the binary's own."
+  - id: loadout-corrections
+    ruling: L10
+    go: "The loadout document as cmd/ltk/loadout.yaml has it."
+    rust: "Go's document with the owner's seven approved factual corrections (guard-cli's fixtures/reviewed.rs), which the loadout tests apply to Go's recorded bytes."

@@ -1,26 +1,38 @@
 //! Why a command did not complete.
+//!
+//! Each error Go ltk words its own way (cobra's, pflag's and clifmt's
+//! words) is a variant of its own, so the catalog says it as Go does. An
+//! error holds what it names as read; its args are those values as Go's
+//! message writes them, `%q`-quoted where Go quotes them
+//! ([`crate::go_text`]), since Go's quoting is not a catalog's to do.
 
 use std::fmt;
 
 use angzarr_diagnostic::{code, Arg, Diagnostic};
 
-/// Each usage error Go ltk words its own way (cobra's and pflag's words)
-/// is a variant of its own, so the catalog says it as Go does; any other
-/// is clap's words, [`CliError::Usage`].
+use crate::go_text::{quote, quote_byte};
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CliError {
-    /// The command line could not be parsed, for a reason Go words no way
-    /// of its own: clap's account of why.
-    Usage { detail: String },
-    /// A flag no command takes (`--json`).
-    UnknownFlag { flag: String },
-    /// A one-letter flag no command takes: the letter, and the word it was
-    /// in (`-z`).
-    UnknownShorthand { shorthand: String, arg: String },
-    /// A command the program has none of.
-    UnknownCommand { command: String, program: String },
-    /// A flag given no value (`--format` last).
-    NeedsArgument { flag: String },
+    /// A flag the command does not take (`--json`): its name.
+    UnknownFlag { name: String },
+    /// A shorthand the command does not take: its byte, and the cluster
+    /// from it on (`-zq` names `z` in `-zq`).
+    UnknownShorthand { shorthand: u8, cluster: String },
+    /// A command the program has none of, and the commands it may have
+    /// meant (none, or cobra's suggestions).
+    UnknownCommand {
+        command: String,
+        program: String,
+        suggestions: Vec<String>,
+    },
+    /// A flag given no value (`--format` last): the word.
+    NeedsArgument { word: String },
+    /// A word pflag cannot read as a flag (`---x`, `--=x`).
+    BadFlagSyntax { word: String },
+    /// A switch given a value that is no bool: the value, and the flag as
+    /// pflag names it (`-h, --help`).
+    NotABool { value: String, flag: String },
     /// A `--format` naming no format Go's clifmt knows (json, yaml, toml,
     /// text, markdown).
     UnsupportedFormat { value: String },
@@ -39,11 +51,15 @@ impl fmt::Display for CliError {
 impl Diagnostic for CliError {
     fn code(&self) -> &str {
         match self {
-            CliError::Usage { .. } => code!("usage"),
             CliError::UnknownFlag { .. } => code!("unknown-flag"),
             CliError::UnknownShorthand { .. } => code!("unknown-shorthand"),
-            CliError::UnknownCommand { .. } => code!("unknown-command"),
+            CliError::UnknownCommand { suggestions, .. } if suggestions.is_empty() => {
+                code!("unknown-command")
+            }
+            CliError::UnknownCommand { .. } => code!("unknown-command-suggesting"),
             CliError::NeedsArgument { .. } => code!("needs-argument"),
+            CliError::BadFlagSyntax { .. } => code!("bad-flag-syntax"),
+            CliError::NotABool { .. } => code!("not-a-bool"),
             CliError::UnsupportedFormat { .. } => code!("unsupported-format"),
             CliError::LoadoutFormat { .. } => code!("loadout-format"),
             CliError::Output { .. } => code!("output"),
@@ -51,22 +67,35 @@ impl Diagnostic for CliError {
     }
 
     fn args(&self) -> Vec<(&str, Arg)> {
-        let text = |value: &String| Arg::Str(value.clone());
+        let text = |value: &str| Arg::Str(value.to_string());
+        let quoted = |value: &str| Arg::Str(quote(value));
         match self {
-            CliError::Usage { detail } | CliError::Output { detail } => {
-                vec![("ext_err_txt", text(detail))]
+            CliError::UnknownFlag { name } => vec![("flag", text(&format!("--{name}")))],
+            CliError::UnknownShorthand { shorthand, cluster } => vec![
+                ("shorthand", Arg::Str(quote_byte(*shorthand))),
+                ("arg", text(&format!("-{cluster}"))),
+            ],
+            CliError::UnknownCommand {
+                command,
+                program,
+                suggestions,
+            } => {
+                let mut args = vec![("command", quoted(command)), ("program", quoted(program))];
+                if !suggestions.is_empty() {
+                    let listed: String = suggestions.iter().map(|s| format!("\t{s}\n")).collect();
+                    args.push(("suggestions", text(&listed)));
+                }
+                args
             }
-            CliError::UnknownFlag { flag } | CliError::NeedsArgument { flag } => {
-                vec![("flag", text(flag))]
+            CliError::NeedsArgument { word } | CliError::BadFlagSyntax { word } => {
+                vec![("word", text(word))]
             }
-            CliError::UnknownShorthand { shorthand, arg } => {
-                vec![("shorthand", text(shorthand)), ("arg", text(arg))]
+            CliError::NotABool { value, flag } => {
+                vec![("value", quoted(value)), ("flag", quoted(flag))]
             }
-            CliError::UnknownCommand { command, program } => {
-                vec![("command", text(command)), ("program", text(program))]
-            }
-            CliError::UnsupportedFormat { value } => vec![("value", text(value))],
-            CliError::LoadoutFormat { format } => vec![("format", text(format))],
+            CliError::UnsupportedFormat { value } => vec![("value", quoted(value))],
+            CliError::LoadoutFormat { format } => vec![("format", quoted(format))],
+            CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
         }
     }
 }
@@ -83,20 +112,28 @@ pub const EN_US: (&str, &str) = (
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
     let s = |value: &str| value.to_string();
     vec![
-        Box::new(CliError::Usage {
-            detail: s("error: unexpected argument 'x' found\n"),
-        }),
-        Box::new(CliError::UnknownFlag { flag: s("--json") }),
+        Box::new(CliError::UnknownFlag { name: s("json") }),
         Box::new(CliError::UnknownShorthand {
-            shorthand: s("z"),
-            arg: s("-z"),
+            shorthand: b'z',
+            cluster: s("zq"),
         }),
         Box::new(CliError::UnknownCommand {
             command: s("bogus"),
             program: s("ltk"),
+            suggestions: Vec::new(),
+        }),
+        Box::new(CliError::UnknownCommand {
+            command: s("verson"),
+            program: s("ltk"),
+            suggestions: vec![s("version")],
         }),
         Box::new(CliError::NeedsArgument {
-            flag: s("--format"),
+            word: s("--format"),
+        }),
+        Box::new(CliError::BadFlagSyntax { word: s("---x") }),
+        Box::new(CliError::NotABool {
+            value: s("x"),
+            flag: s("-h, --help"),
         }),
         Box::new(CliError::UnsupportedFormat { value: s("bogus") }),
         Box::new(CliError::LoadoutFormat { format: s("json") }),

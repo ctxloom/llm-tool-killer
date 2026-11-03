@@ -61,30 +61,11 @@ fn run(args: &[&str]) -> Ran {
     run_in(home.path(), args)
 }
 
-/// One case of Go ltk's recorded surface.
-#[derive(Deserialize, Debug)]
-struct GoCase {
-    args: Vec<String>,
-    code: i32,
-    stdout: String,
-    stderr: String,
-}
-
-/// Go's recorded surface (`scripts/go-ltk-fixtures.sh`).
-fn go_surface() -> Vec<GoCase> {
-    include_str!("../../../../adapters/driving/guard-cli/fixtures/go/surface.jsonl")
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a recorded case"))
-        .collect()
-}
+use guard_cli::parity::{go_surface, go_version, surface_divergences, GoCase};
 
 /// `text` with the recorded Go ltk's version string read as this binary's.
 fn as_ours(text: &str) -> String {
-    let go: Info = serde_json::from_str(include_str!(
-        "../../../../adapters/driving/guard-cli/fixtures/go/version.json"
-    ))
-    .expect("Go's recorded version");
-    text.replace(&go.version, env!("CARGO_PKG_VERSION"))
+    text.replace(&go_version(), env!("CARGO_PKG_VERSION"))
 }
 
 /// `ltk args` answers as Go's recorded case: the same exit code, stdout
@@ -100,7 +81,12 @@ fn assert_answers_as_go(args: &[&str]) {
 fn assert_answers_as(case: &GoCase) {
     let args: Vec<&str> = case.args.iter().map(String::as_str).collect();
     let ran = run(&args);
-    assert_eq!(ran.code, case.code, "{args:?}: exit code: {}", ran.stderr);
+    assert_eq!(
+        ran.code,
+        i32::from(case.code),
+        "{args:?}: exit code: {}",
+        ran.stderr
+    );
     assert_eq!(ran.stdout, as_ours(&case.stdout), "{args:?}: stdout");
     assert_eq!(ran.stderr, as_ours(&case.stderr), "{args:?}: stderr");
 }
@@ -224,14 +210,29 @@ fn test_the_version_flag_prints_gos_line() {
 }
 
 // Every recorded case of Go's S0 surface: each format of `version`, Go's
-// format names (case and spaces ignored, `md`), the last --format winning,
-// words after a command ignored, and the usage errors' words.
+// format names (case and spaces ignored, `md`, `yml`, `txt`), the last
+// --format winning, words after a command ignored, the usage errors'
+// words, Go's quoting, the error envelope a structured --format given
+// before the error asks for, and the help, all as Go answers them, but
+// for the cases fixtures/divergences.yaml lists, which must answer
+// otherwise (the help, which lists only the commands and flags this
+// binary has).
 #[test]
-fn test_every_recorded_go_case_answers_as_go_does() {
+fn test_every_recorded_go_case_answers_as_go_does_but_the_divergences() {
     let cases = go_surface();
-    assert!(cases.len() > 30, "the recorded surface is there");
+    assert!(cases.len() > 150, "the recorded surface is there");
     for case in &cases {
-        assert_answers_as(case);
+        if surface_divergences(&case.args).is_empty() {
+            assert_answers_as(case);
+        } else {
+            let args: Vec<&str> = case.args.iter().map(String::as_str).collect();
+            let ran = run(&args);
+            assert_eq!(ran.code, i32::from(case.code), "{args:?}: exit code");
+            assert!(
+                (as_ours(&case.stdout), as_ours(&case.stderr)) != (ran.stdout, ran.stderr),
+                "{args:?} is listed as a divergence but answers as Go does"
+            );
+        }
     }
 }
 

@@ -17,9 +17,9 @@ use crate::{CliError, Context, Stdout};
 /// to the fixture with those applied. Printed as it is, comments and all.
 pub const LOADOUT: &str = include_str!("loadout.yaml");
 
-/// The only format `loadout` prints in, compared as given (Go's loadout
-/// takes `YAML` for no format).
-const LOADOUT_FORMAT: &str = "yaml";
+/// The only format `loadout` prints in, and its `--format`'s default,
+/// compared as given (Go's loadout refuses `YAML`).
+pub(crate) const LOADOUT_FORMAT: &str = "yaml";
 
 /// A format Go's clifmt speaks, as `version` answers in it.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -32,13 +32,23 @@ pub enum Format {
 }
 
 impl Format {
-    /// The format `asked` names, else text on a terminal and JSON off one.
+    /// The format `asked` names, else text on a terminal and JSON off one:
+    /// clifmt's ResolveFormat, for which an explicit empty `--format` is
+    /// text.
     pub fn chosen(asked: Option<&str>, stdout: Stdout) -> Result<Format, CliError> {
         match (asked, stdout) {
             (Some(asked), _) => asked.parse(),
             (None, Stdout::Terminal) => Ok(Format::Text),
             (None, Stdout::Redirected) => Ok(Format::Json),
         }
+    }
+
+    /// clifmt's error envelope (`{"error": message}`) in this format, as
+    /// cobrafmt's Report writes it on stderr; none for text and markdown,
+    /// which say the error on one line instead.
+    pub fn envelope(self, message: &str) -> Option<String> {
+        let _ = message;
+        todo!("guard-cli: clifmt's error envelope")
     }
 }
 
@@ -105,16 +115,15 @@ pub(crate) fn version(context: &Context, format: Format, out: &mut dyn Write) ->
     }
 }
 
-/// Print the loadout, unless `asked` names a format other than yaml.
-pub(crate) fn loadout(asked: Option<&str>, out: &mut dyn Write) -> Result<(), CliError> {
-    match asked {
-        Some(format) if format != LOADOUT_FORMAT => Err(CliError::LoadoutFormat {
+/// Print the loadout, unless `format` is other than yaml.
+pub(crate) fn loadout(format: &str, out: &mut dyn Write) -> Result<(), CliError> {
+    if format != LOADOUT_FORMAT {
+        return Err(CliError::LoadoutFormat {
             format: format.to_string(),
-        }),
-        _ => out
-            .write_all(LOADOUT.as_bytes())
-            .map_err(crate::output_failed),
+        });
     }
+    out.write_all(LOADOUT.as_bytes())
+        .map_err(crate::output_failed)
 }
 
 #[cfg(test)]

@@ -6,27 +6,35 @@
 //! `manage` come in their slices.
 //!
 //! The surface answers as Go ltk 0.7's does (the owner's ruling,
-//! 2026-11-02), as `fixtures/go/surface.jsonl` records it: `version` in each
-//! format Go's clifmt speaks, words after a command ignored, the last
-//! `--format` winning, `--version` and `-v` printing cobra's line, and
-//! every error `<program>: <catalog message>` on stderr in Go's words,
-//! exit 1 (Go's exit ladder is 0 and 1 only, so clap's usage exit of 2 is
-//! not used).
+//! 2026-11-02), as `fixtures/go/surface.jsonl` records it, apart from what
+//! the workspace's `fixtures/divergences.yaml` lists:
 //!
-//! A binary owns the parser: it flattens [`Globals`] and [`Command`] into
-//! its own, beside whatever else it mounts (the hook's `evaluate`), and
-//! [`parse`] answers help and usage errors.
+//! - the words are read as cobra and pflag read them ([`cobra`]), and help
+//!   is laid out as cobra lays it out ([`help`]), over this binary's
+//!   commands;
+//! - `version` answers in each format Go's clifmt speaks;
+//! - every error is `<program>: <catalog message>` on stderr in Go's
+//!   words, exit 1 (Go's exit ladder is 0 and 1 only), or, when the
+//!   root's `--format` was given before the error and names json, yaml or
+//!   toml, clifmt's `{"error": ...}` envelope in that format, as cobrafmt's
+//!   `Report` writes it.
 
+// RED (S0 parity gaps): the reader and Go's text are stubs until the
+// implementation commit, which constructs what they declare.
+#[allow(dead_code)]
+mod cobra;
 mod companion;
 mod error;
+#[allow(dead_code)]
+mod go_text;
+mod help;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
 
 use angzarr_presentation::{Catalog, CatalogError, Source};
-use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{Args, Parser, Subcommand};
 
+use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
 pub use companion::{Format, LOADOUT};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
@@ -64,151 +72,248 @@ pub fn catalog(adapters: &[Source]) -> Result<Catalog, CatalogError> {
     Catalog::en_us(&sources)
 }
 
-/// The global flags, every command's: a binary flattens them into its
-/// parser.
-#[derive(Args, Clone, PartialEq, Eq, Debug, Default)]
+/// A command line that reads: the command and the root's flags.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Invocation {
+    pub command: Command,
+    pub globals: Globals,
+}
+
+/// The root's flags, every command's that does not shadow them.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Globals {
-    /// Output format: json, yaml, toml, text or markdown (the default:
-    /// text on a terminal, else json); yaml alone for loadout.
-    #[arg(long, global = true)]
+    /// `--format`, if a word gave it: json, yaml, toml, text or markdown
+    /// (the default: text on a terminal, else json).
     pub format: Option<String>,
 }
 
-/// The companion contract's commands. Words after a command are taken and
-/// ignored, as Go's cobra commands take them.
-#[derive(Subcommand, Clone, PartialEq, Eq, Debug)]
+/// The companion contract's commands. Words after a command that are no
+/// flag's are taken and ignored, as Go's cobra commands take them.
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
     /// Print the ltk version.
-    Version {
-        #[arg(hide = true)]
-        ignored: Vec<String>,
-    },
-    /// Print the context, commands and hooks ltk contributes to a session:
-    /// the loadout document ctxloom reads (`ltk loadout --format yaml`).
-    Loadout {
-        #[arg(hide = true)]
-        ignored: Vec<String>,
-    },
+    Version,
+    /// Print the loadout document ctxloom reads, in `format` (its own
+    /// `--format`, which shadows the root's: yaml, the only one it
+    /// prints, unless given).
+    Loadout { format: String },
 }
 
-/// The command line `args` (the program name first) parsed as `P`, or the
-/// exit code of answering it without a command: help on `out` (also when
-/// no command is given, as Go answers), cobra's version line for
-/// `--version` or `-v`, a usage error on `err` in Go's words, exit 1.
-pub fn parse<P: Parser>(
+/// What a command found runs: the tree's actions.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Action {
+    Version,
+    Loadout,
+}
+
+/// The name of the root's `--format`, and of `loadout`'s own.
+const FORMAT: &str = "format";
+
+/// The root's `--format` usage: clifmt's FormatUsage.
+const FORMAT_USAGE: &str = "Output format: json, yaml, toml, text, or markdown (default: text \
+on a terminal, json when output is piped or redirected)";
+
+/// The commands of `program`, Go ltk's texts with its name in them.
+fn commands(program: &str) -> Spec<Action> {
+    let runs = |usage: &str, short: String, action| Spec {
+        usage: usage.to_string(),
+        short,
+        long: String::new(),
+        example: String::new(),
+        kind: Kind::Runs(action),
+        local: Vec::new(),
+        persistent: Vec::new(),
+        commands: Vec::new(),
+    };
+    let version = runs(
+        "version",
+        format!("Print the {program} version"),
+        Action::Version,
+    );
+    let loadout = Spec {
+        long: format!(
+            "loadout prints the ctxloom loadout {program} contributes \u{2014} a document with the RUN
+bundle a session consumes and the typed INIT section setup consumes \u{2014} for
+ctxloom to seed under the source ref ctxloom:companion@{program}, once the companion
+is registered (ctxloom companion add).
+
+ctxloom execs `{program} loadout --format yaml` and parses the document it
+prints."
+        ),
+        example: format!("  {program} loadout"),
+        local: vec![Flag {
+            name: FORMAT,
+            usage: "output format: yaml (the loadout document)".to_string(),
+            kind: FlagKind::Text {
+                default: companion::LOADOUT_FORMAT,
+            },
+        }],
+        ..runs(
+            "loadout",
+            format!(
+                "Print the context, commands, hooks and MCP servers {program} contributes to a session"
+            ),
+            Action::Loadout,
+        )
+    };
+    let help = Spec {
+        long: format!(
+            "Help provides help for any command in the application.\nSimply type {program} help \
+             [path to command] for full details."
+        ),
+        kind: Kind::Help,
+        ..runs(
+            "help [command]",
+            "Help about any command".to_string(),
+            Action::Version,
+        )
+    };
+    Spec {
+        usage: program.to_string(),
+        short: "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
+        long: format!(
+            "{program} is a pre-tool hook for LLM coding agents. It gates two kinds of action:
+
+  \u{2022} shell commands (Bash/PowerShell tools) \u{2014} matched by command rules
+    (rules:), which parse the command and match each argument against an
+    anchored regular expression, across shells.
+  \u{2022} file edits (Edit/Write/MultiEdit/NotebookEdit tools) \u{2014} matched by file
+    rules (path_rules:), which match the target file path against globs.
+
+File rules use full globs (*, ?, [..], {{a,b}}, and ** which spans
+directories). A trailing slash means a whole directory subtree (vendor/ blocks
+everything under vendor). The special pattern \"@submodules\" expands to every
+path in .gitmodules, so one rule blocks edits inside all git submodules.
+
+On a denial the agent is handed your message and suggested alternative so it can
+retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model."
+        ),
+        example: String::new(),
+        kind: Kind::Group,
+        local: Vec::new(),
+        persistent: vec![Flag {
+            name: FORMAT,
+            usage: FORMAT_USAGE.to_string(),
+            kind: FlagKind::Text { default: "" },
+        }],
+        commands: vec![version, loadout, help],
+    }
+}
+
+/// The command line `args` (the program name first) read as Go ltk reads
+/// it, or the exit code of answering it without running a command: help
+/// and the version line on `out`, an unknown help topic on `err` (exit 0,
+/// as cobra), a usage error on `err` (exit 1).
+pub fn parse(
     args: impl IntoIterator<Item = OsString>,
     context: &Context,
     catalog: &Catalog,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<P, u8> {
-    let command = P::command()
-        .version(context.version)
-        .disable_version_flag(true)
-        .args_override_self(true)
-        .arg(
-            clap::Arg::new("version")
-                .short('v')
-                .long("version")
-                .help("Print the ltk version")
-                .action(clap::ArgAction::Version),
-        );
-    let parsed = command
-        .clone()
-        .try_get_matches_from(args)
-        .and_then(|mut matches| P::from_arg_matches_mut(&mut matches));
-    parsed.map_err(|e| match e.kind() {
-        ErrorKind::DisplayVersion => {
+) -> Result<Invocation, u8> {
+    let words: Vec<String> = args
+        .into_iter()
+        .skip(1)
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    let tree = commands(context.program);
+    match cobra::read(&tree, &words) {
+        Reading::Run { action, values, .. } => Ok(Invocation {
+            command: match action {
+                Action::Version => Command::Version,
+                Action::Loadout => Command::Loadout {
+                    format: values.text(FORMAT).unwrap_or_default().to_string(),
+                },
+            },
+            globals: Globals {
+                format: values.on_root(FORMAT).map(str::to_string),
+            },
+        }),
+        Reading::Help(path) => {
+            let _ = out.write_all(help::help(&path).as_bytes());
+            Err(0)
+        }
+        Reading::UnknownTopic(words) => {
+            let _ = err.write_all(help::unknown_topic(&tree, &words).as_bytes());
+            Err(0)
+        }
+        Reading::Version => {
             let _ = writeln!(out, "{} version {}", context.program, context.version);
-            0
+            Err(0)
         }
-        ErrorKind::DisplayHelp => {
-            let _ = write!(out, "{}", e.render());
-            0
-        }
-        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand | ErrorKind::MissingSubcommand => {
-            let _ = write!(out, "{}", command.clone().render_help());
-            0
-        }
-        _ => finish(Err(usage(&e, context)), context, catalog, err),
-    })
+        Reading::Failed { error, values } => Err(report(
+            &usage(error),
+            values.on_root(FORMAT),
+            context,
+            catalog,
+            err,
+        )),
+    }
 }
 
-/// A usage error in Go's words where Go has its own, else clap's.
-fn usage(e: &clap::Error, context: &Context) -> CliError {
-    let said = |kind: ContextKind| match e.get(kind) {
-        Some(ContextValue::String(value)) => Some(value.clone()),
-        _ => None,
-    };
-    match (e.kind(), said(ContextKind::InvalidArg)) {
-        (ErrorKind::UnknownArgument, Some(arg)) => unknown_flag(&arg),
-        (ErrorKind::InvalidValue, Some(arg))
-            if said(ContextKind::InvalidValue).as_deref() == Some("") =>
-        {
-            CliError::NeedsArgument {
-                flag: arg.split(' ').next().unwrap_or_default().to_string(),
-            }
+/// A usage error, coded.
+fn usage(error: Usage) -> CliError {
+    match error {
+        Usage::UnknownFlag { name } => CliError::UnknownFlag { name },
+        Usage::UnknownShorthand { shorthand, cluster } => {
+            CliError::UnknownShorthand { shorthand, cluster }
         }
-        _ => match (e.kind(), said(ContextKind::InvalidSubcommand)) {
-            (ErrorKind::InvalidSubcommand, Some(command)) => CliError::UnknownCommand {
-                command,
-                program: context.program.to_string(),
-            },
-            _ => CliError::Usage {
-                detail: e.render().to_string(),
-            },
+        Usage::NeedsArgument { word } => CliError::NeedsArgument { word },
+        Usage::BadSyntax { word } => CliError::BadFlagSyntax { word },
+        Usage::NotABool { value, flag } => CliError::NotABool { value, flag },
+        Usage::UnknownCommand {
+            command,
+            program,
+            suggestions,
+        } => CliError::UnknownCommand {
+            command,
+            program,
+            suggestions,
         },
     }
 }
 
-/// pflag's two words for a flag nobody takes: a long one by its name
-/// (any `=value` dropped), a short one by its letter and its word.
-fn unknown_flag(arg: &str) -> CliError {
-    match arg.strip_prefix("--") {
-        Some(long) => CliError::UnknownFlag {
-            flag: format!("--{}", long.split('=').next().unwrap_or_default()),
-        },
-        None => CliError::UnknownShorthand {
-            shorthand: arg.trim_start_matches('-').chars().take(1).collect(),
-            arg: arg.to_string(),
-        },
-    }
-}
-
-/// Run `command` under the global flags, writing to `out` and `err` with
-/// messages from `catalog`; the exit code.
+/// Run `invocation`, writing to `out` and `err` with messages from
+/// `catalog`; the exit code.
 pub fn run(
-    command: Command,
-    globals: Globals,
+    invocation: Invocation,
     context: &Context,
     catalog: &Catalog,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
+    let Invocation { command, globals } = invocation;
     let asked = globals.format.as_deref();
     let result = match command {
-        Command::Version { .. } => Format::chosen(asked, context.stdout)
+        Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
-        Command::Loadout { .. } => companion::loadout(asked, out),
+        Command::Loadout { format } => companion::loadout(&format, out),
     };
-    finish(result, context, catalog, err)
+    match result {
+        Ok(()) => 0,
+        Err(error) => report(&error, asked, context, catalog, err),
+    }
 }
 
-/// The exit code of `result`, its error said on `err` after the program's
-/// name.
-fn finish(
-    result: Result<(), CliError>,
+/// Say `error` on `err`, exit 1: in clifmt's envelope when the root's
+/// `--format` was `asked` and names a structured format, else after the
+/// program's name.
+fn report(
+    error: &CliError,
+    asked: Option<&str>,
     context: &Context,
     catalog: &Catalog,
     err: &mut dyn Write,
 ) -> u8 {
-    match result {
-        Ok(()) => 0,
-        Err(error) => {
-            let _ = writeln!(err, "{}: {}", context.program, catalog.message(&error));
-            1
-        }
-    }
+    let message = catalog.message(error);
+    let envelope = asked
+        .and_then(|asked| Format::chosen(Some(asked), context.stdout).ok())
+        .and_then(|format| format.envelope(&message));
+    let _ = match envelope {
+        Some(envelope) => err.write_all(envelope.as_bytes()),
+        None => writeln!(err, "{}: {message}", context.program),
+    };
+    1
 }
 
 pub(crate) fn output_failed(error: io::Error) -> CliError {
@@ -216,6 +321,9 @@ pub(crate) fn output_failed(error: io::Error) -> CliError {
         detail: error.to_string(),
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod parity;
 
 #[cfg(test)]
 #[path = "lib.test.rs"]

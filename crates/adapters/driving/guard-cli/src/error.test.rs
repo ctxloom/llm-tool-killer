@@ -9,61 +9,86 @@ fn arg_names(d: &dyn Diagnostic) -> Vec<&str> {
     d.args().into_iter().map(|(name, _)| name).collect()
 }
 
-// The refusal names the format refused, as a value, never as prose.
+// The refusal names the format refused, as a value (quoted as Go's
+// message quotes it), never as prose.
 #[test]
 fn test_a_loadout_refusal_carries_the_format_refused() {
     let error = CliError::LoadoutFormat {
         format: "json".to_string(),
     };
-    assert!(matches!(&error.args()[..], [("format", Arg::Str(f))] if f == "json"));
+    assert!(matches!(&error.args()[..], [("format", Arg::Str(f))] if f == "\"json\""));
 }
 
-// A usage error carries clap's words whole, as the text it read.
-#[test]
-fn test_a_usage_error_carries_claps_words() {
-    let error = CliError::Usage {
-        detail: "error: unexpected argument '--json' found\n".to_string(),
-    };
-    assert!(matches!(
-        &error.args()[..],
-        [("ext_err_txt", Arg::Str(d))] if d == "error: unexpected argument '--json' found\n"
-    ));
-}
-
-// The usage errors Go words its own way carry what Go's words name, as
-// values: the flag, the shorthand and its word, the command and the
-// program, the format.
+// Each usage error carries what Go's words name, as Go writes it: the
+// flag, the shorthand (`%q` of its byte) and its cluster, the command and
+// the program and cobra's suggestions, the word, the value and the flag
+// (`%q`), the format (`%q`).
 #[test]
 fn test_each_usage_error_carries_what_gos_words_name() {
     let s = |v: &str| v.to_string();
     let cases: Vec<(CliError, Vec<(&str, &str)>)> = vec![
         (
-            CliError::UnknownFlag { flag: s("--json") },
+            CliError::UnknownFlag { name: s("json") },
             vec![("flag", "--json")],
         ),
         (
             CliError::UnknownShorthand {
-                shorthand: s("z"),
-                arg: s("-z"),
+                shorthand: b'z',
+                cluster: s("zq"),
             },
-            vec![("shorthand", "z"), ("arg", "-z")],
+            vec![("shorthand", "'z'"), ("arg", "-zq")],
+        ),
+        (
+            CliError::UnknownShorthand {
+                shorthand: 0xc3,
+                cluster: s("\u{e9}"),
+            },
+            vec![("shorthand", "'\u{c3}'"), ("arg", "-\u{e9}")],
         ),
         (
             CliError::UnknownCommand {
-                command: s("bogus"),
+                command: s("a\"b"),
                 program: s("ltk"),
+                suggestions: Vec::new(),
             },
-            vec![("command", "bogus"), ("program", "ltk")],
+            vec![("command", "\"a\\\"b\""), ("program", "\"ltk\"")],
+        ),
+        (
+            CliError::UnknownCommand {
+                command: s("v"),
+                program: s("ltk"),
+                suggestions: vec![s("version"), s("verify")],
+            },
+            vec![
+                ("command", "\"v\""),
+                ("program", "\"ltk\""),
+                ("suggestions", "\tversion\n\tverify\n"),
+            ],
         ),
         (
             CliError::NeedsArgument {
-                flag: s("--format"),
+                word: s("--format"),
             },
-            vec![("flag", "--format")],
+            vec![("word", "--format")],
         ),
         (
-            CliError::UnsupportedFormat { value: s("bogus") },
-            vec![("value", "bogus")],
+            CliError::BadFlagSyntax { word: s("---x") },
+            vec![("word", "---x")],
+        ),
+        (
+            CliError::NotABool {
+                value: s("x"),
+                flag: s("-h, --help"),
+            },
+            vec![("value", "\"x\""), ("flag", "\"-h, --help\"")],
+        ),
+        (
+            CliError::UnsupportedFormat { value: s("a\tb") },
+            vec![("value", "\"a\\tb\"")],
+        ),
+        (
+            CliError::LoadoutFormat { format: s("") },
+            vec![("format", "\"\"")],
         ),
     ];
     for (error, expected) in cases {
@@ -81,6 +106,28 @@ fn test_each_usage_error_carries_what_gos_words_name() {
             .collect();
         assert_eq!(args, expected, "{error:?}");
     }
+}
+
+// An unknown command with suggestions is a code of its own, its message
+// cobra's: the question after a blank line, each suggestion on a line.
+#[test]
+fn test_an_unknown_command_with_suggestions_says_them_as_cobra() {
+    let catalog = crate::catalog(&[]).expect("the catalog");
+    let error = CliError::UnknownCommand {
+        command: "verson".to_string(),
+        program: "ltk".to_string(),
+        suggestions: vec!["version".to_string()],
+    };
+    let without = CliError::UnknownCommand {
+        command: "verson".to_string(),
+        program: "ltk".to_string(),
+        suggestions: Vec::new(),
+    };
+    assert_ne!(error.code(), without.code());
+    assert_eq!(
+        catalog.message(&error),
+        "unknown command \"verson\" for \"ltk\"\n\nDid you mean this?\n\tversion\n"
+    );
 }
 
 #[test]

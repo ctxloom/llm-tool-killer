@@ -59,78 +59,85 @@ fn test_the_reviewed_fragments_content_hash_is_its_contents() {
 
 // ------------------------------------------------------------ Go's surface
 
-/// The command line a binary builds from this crate: its globals and
-/// commands, as crates/root/bin/ltk's.
-#[derive(clap::Parser, Debug)]
-#[command(name = "ltk")]
-struct Cli {
-    #[command(flatten)]
-    globals: super::Globals,
-    #[command(subcommand)]
-    command: super::Command,
-}
-
-/// One case of Go ltk's recorded surface.
-#[derive(serde::Deserialize, Debug)]
-struct GoCase {
-    args: Vec<String>,
-    code: u8,
-    stdout: String,
-    stderr: String,
-}
-
-#[derive(serde::Deserialize)]
-struct GoVersion {
-    version: String,
-    lock_protocol: u32,
-}
-
-fn go_version() -> GoVersion {
-    serde_json::from_str(include_str!("../fixtures/go/version.json")).expect("Go's version")
-}
+use crate::parity::{go_surface, go_version, surface_divergences};
 
 /// The context of the Go ltk the surface was recorded from, off a
 /// terminal, as it was recorded.
 fn go_context() -> super::Context {
-    let go = go_version();
     super::Context {
         program: "ltk",
-        version: Box::leak(go.version.into_boxed_str()),
-        lock_protocol: go.lock_protocol,
+        version: Box::leak(go_version().into_boxed_str()),
+        lock_protocol: 2,
         stdout: super::Stdout::Redirected,
     }
 }
 
 /// `args` parsed and run as a binary does: the exit code, stdout and
 /// stderr.
-fn answer(args: &[String], context: &super::Context) -> (u8, String, String) {
+fn answer_with(
+    args: &[String],
+    context: &super::Context,
+    out: &mut dyn std::io::Write,
+) -> (u8, String) {
     let catalog = super::catalog(&[]).expect("the catalog");
-    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut err = Vec::new();
     let words = std::iter::once("ltk".into()).chain(args.iter().map(Into::into));
-    let code = match super::parse::<Cli>(words, context, &catalog, &mut out, &mut err) {
-        Ok(Cli { globals, command }) => {
-            super::run(command, globals, context, &catalog, &mut out, &mut err)
-        }
+    let code = match super::parse(words, context, &catalog, out, &mut err) {
+        Ok(invocation) => super::run(invocation, context, &catalog, out, &mut err),
         Err(code) => code,
     };
-    let text = |bytes: Vec<u8>| String::from_utf8(bytes).expect("UTF-8");
-    (code, text(out), text(err))
+    (code, String::from_utf8(err).expect("UTF-8"))
 }
 
-// The library answers every recorded case as Go does, byte for byte.
+fn answer(args: &[String], context: &super::Context) -> (u8, String, String) {
+    let mut out = Vec::new();
+    let (code, err) = answer_with(args, context, &mut out);
+    (code, String::from_utf8(out).expect("UTF-8"), err)
+}
+
+fn words(args: &[&str]) -> Vec<String> {
+    args.iter().map(|a| a.to_string()).collect()
+}
+
+// The library answers every recorded case as Go does, byte for byte, but
+// the cases fixtures/divergences.yaml lists.
 #[test]
-fn test_every_recorded_go_case_answers_as_go_does() {
+fn test_every_recorded_go_case_answers_as_go_does_but_the_divergences() {
     let context = go_context();
-    let cases: Vec<GoCase> = include_str!("../fixtures/go/surface.jsonl")
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a recorded case"))
-        .collect();
-    assert!(cases.len() > 30, "the recorded surface is there");
-    for case in cases {
+    let cases = go_surface();
+    assert!(cases.len() > 150, "the recorded surface is there");
+    for case in cases
+        .iter()
+        .filter(|c| surface_divergences(&c.args).is_empty())
+    {
         let (code, stdout, stderr) = answer(&case.args, &context);
         assert_eq!(code, case.code, "{:?}: exit code: {stderr}", case.args);
         assert_eq!(stdout, case.stdout, "{:?}: stdout", case.args);
         assert_eq!(stderr, case.stderr, "{:?}: stderr", case.args);
+    }
+}
+
+// A case listed as a divergence is one: recorded, and answered with Go's
+// exit code but other output. A listing that no longer diverges is stale.
+#[test]
+fn test_every_listed_divergence_is_one() {
+    let context = go_context();
+    let cases = go_surface();
+    for divergence in crate::parity::divergences() {
+        assert!(!divergence.ruling.is_empty(), "{}: a ruling", divergence.id);
+        for args in &divergence.surface {
+            let case = cases
+                .iter()
+                .find(|case| &case.args == args)
+                .unwrap_or_else(|| panic!("{}: {args:?} is not recorded", divergence.id));
+            let (code, stdout, stderr) = answer(args, &context);
+            assert_eq!(code, case.code, "{}: {args:?}: exit code", divergence.id);
+            assert!(
+                (stdout, stderr) != (case.stdout.clone(), case.stderr.clone()),
+                "{}: {args:?} answers as Go does",
+                divergence.id
+            );
+        }
     }
 }
 
@@ -139,26 +146,10 @@ fn test_every_recorded_go_case_answers_as_go_does() {
 fn test_the_loadout_is_gos_reviewed() {
     assert_eq!(super::LOADOUT, reviewed::loadout());
     for args in [&["loadout"][..], &["loadout", "--format", "yaml"]] {
-        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-        let (code, stdout, stderr) = answer(&args, &go_context());
+        let (code, stdout, stderr) = answer(&words(args), &go_context());
         assert_eq!((code, stderr.as_str()), (0, ""), "{args:?}");
         assert!(stdout == super::LOADOUT, "{args:?}");
     }
-}
-
-// No command at all is answered with the help, exit 0, as Go answers.
-#[test]
-fn test_no_command_is_answered_with_the_help() {
-    for args in [&[][..], &["--format", "json"]] {
-        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-        let (code, stdout, stderr) = answer(&args, &go_context());
-        assert_eq!((code, stderr.as_str()), (0, ""), "{args:?}");
-        assert!(stdout.contains("Usage:"), "{args:?}: {stdout}");
-        assert!(stdout.contains("loadout"), "{args:?}: {stdout}");
-    }
-    let (code, stdout, _) = answer(&["--help".to_string()], &go_context());
-    assert_eq!(code, 0);
-    assert!(stdout.contains("Usage:"), "{stdout}");
 }
 
 // On a terminal `version` answers in text, off one in JSON.
@@ -168,7 +159,7 @@ fn test_version_answers_in_text_on_a_terminal() {
         stdout: super::Stdout::Terminal,
         ..go_context()
     };
-    let (code, stdout, _) = answer(&["version".to_string()], &context);
+    let (code, stdout, _) = answer(&words(&["version"]), &context);
     assert_eq!(code, 0);
     assert_eq!(stdout, format!("{}\n", context.version));
 }
@@ -189,73 +180,68 @@ impl std::io::Write for Broken {
     }
 }
 
-// An answer that cannot be written is the output error, exit 1.
+// An answer that cannot be written is the output error, exit 1: on one
+// line, or in the envelope of the structured format the root's --format
+// asked for.
 #[test]
 fn test_an_unwritable_answer_is_the_output_error() {
-    let catalog = super::catalog(&[]).expect("the catalog");
-    let context = go_context();
-    for command in [
-        super::Command::Version { ignored: vec![] },
-        super::Command::Loadout { ignored: vec![] },
-    ] {
-        let mut err = Vec::new();
-        let code = super::run(
-            command.clone(),
-            super::Globals::default(),
-            &context,
-            &catalog,
-            &mut Broken,
-            &mut err,
-        );
-        assert_eq!(code, 1, "{command:?}");
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
+    for (args, said) in [
+        (
+            &["version", "--format", "text"][..],
             "ltk: cannot write the output: broken pipe\n",
-            "{command:?}"
-        );
+        ),
+        (&["loadout"], "ltk: cannot write the output: broken pipe\n"),
+        (
+            &["--format", "json", "version"],
+            "{\n  \"error\": \"cannot write the output: broken pipe\"\n}\n",
+        ),
+        (
+            &["version", "--format", "yaml"],
+            "error: 'cannot write the output: broken pipe'\n",
+        ),
+        (
+            &["--format", "toml", "version"],
+            "error = 'cannot write the output: broken pipe'\n",
+        ),
+    ] {
+        let (code, err) = answer_with(&words(args), &go_context(), &mut Broken);
+        assert_eq!((code, err.as_str()), (1, said), "{args:?}");
     }
 }
 
-// A usage error Go has no words of its own for (clap's other kinds: none
-// a UTF-8 command line of S0's reaches) is clap's words whole.
+// A command's words that are no flag's reach it, and are ignored; the root's
+// --format reaches every command that does not shadow it, and `loadout`'s
+// own is its, defaulting to yaml.
 #[test]
-fn test_another_usage_error_is_claps_words() {
-    let e = clap::Error::raw(clap::error::ErrorKind::ArgumentConflict, "they clash\n");
-    assert_eq!(
-        super::usage(&e, &go_context()),
-        super::CliError::Usage {
-            detail: e.render().to_string()
-        }
-    );
-}
-
-// A flag's value missing is pflag's "needs an argument"; a value clap
-// refused is not (none of S0's does: --format takes any word).
-#[test]
-fn test_only_a_missing_value_needs_an_argument() {
-    use clap::error::{ContextKind, ContextValue, ErrorKind};
-
-    let refused = |value: &str| {
-        let mut e = clap::Error::new(ErrorKind::InvalidValue);
-        e.insert(
-            ContextKind::InvalidArg,
-            ContextValue::String("--format <FORMAT>".to_string()),
-        );
-        e.insert(
-            ContextKind::InvalidValue,
-            ContextValue::String(value.to_string()),
-        );
-        super::usage(&e, &go_context())
+fn test_each_command_reads_its_own_flags() {
+    let context = go_context();
+    let catalog = super::catalog(&[]).expect("the catalog");
+    let parsed = |args: &[&str]| {
+        let words = std::iter::once("ltk".into()).chain(args.iter().map(Into::into));
+        super::parse(words, &context, &catalog, &mut Vec::new(), &mut Vec::new())
+    };
+    let invocation = |command, format: Option<&str>| super::Invocation {
+        command,
+        globals: super::Globals {
+            format: format.map(str::to_string),
+        },
     };
     assert_eq!(
-        refused(""),
-        super::CliError::NeedsArgument {
-            flag: "--format".to_string()
-        }
+        parsed(&["--format", "toml", "version", "x"]),
+        Ok(invocation(super::Command::Version, Some("toml")))
     );
-    assert!(
-        matches!(refused("bogus"), super::CliError::Usage { .. }),
-        "{:?}",
-        refused("bogus")
+    assert_eq!(
+        parsed(&["version"]),
+        Ok(invocation(super::Command::Version, None))
     );
+    let loadout = |format: &str| super::Command::Loadout {
+        format: format.to_string(),
+    };
+    assert_eq!(parsed(&["loadout"]), Ok(invocation(loadout("yaml"), None)));
+    assert_eq!(
+        parsed(&["--format", "json", "loadout"]),
+        Ok(invocation(loadout("json"), None))
+    );
+    assert_eq!(parsed(&["--help"]), Err(0));
+    assert_eq!(parsed(&["--bogus"]), Err(1));
 }

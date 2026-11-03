@@ -10,7 +10,6 @@ publish.workspace = true
 
 [dependencies]
 angzarr-presentation.workspace = true
-clap.workspace = true
 # Its LOCK_PROTOCOL, which `version` reports.
 file-lock.workspace = true
 guard-cli.workspace = true

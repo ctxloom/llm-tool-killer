@@ -1,0 +1,97 @@
+//! Go ltk 0.7's recorded surface (`fixtures/go/surface.jsonl`, written by
+//! `scripts/go-ltk-fixtures.sh`) and the workspace's list of deliberate
+//! divergences from it (`fixtures/divergences.yaml`), for the parity tests
+//! here and in the binary: a case a divergence lists must answer otherwise
+//! than Go, and every other case as Go does.
+
+/// One case of Go ltk's recorded surface: the words after the program's
+/// name, and Go's exit code, stdout and stderr.
+#[derive(serde::Deserialize, Clone, Debug)]
+pub struct GoCase {
+    pub args: Vec<String>,
+    pub code: u8,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Every recorded case, in the order recorded.
+pub fn go_surface() -> Vec<GoCase> {
+    include_str!("../fixtures/go/surface.jsonl")
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a recorded case"))
+        .collect()
+}
+
+/// The version string of the Go ltk the surface was recorded from.
+pub fn go_version() -> String {
+    #[derive(serde::Deserialize)]
+    struct Version {
+        version: String,
+    }
+    let version: Version =
+        serde_json::from_str(include_str!("../fixtures/go/version.json")).expect("Go's version");
+    version.version
+}
+
+/// One deliberate divergence from Go.
+#[derive(Clone, Debug)]
+pub struct Divergence {
+    pub id: String,
+    /// The ruling that makes it one.
+    pub ruling: String,
+    /// The surface cases it accounts for, by their words.
+    pub surface: Vec<Vec<String>>,
+    /// The config cases it accounts for, by their names.
+    pub configs: Vec<String>,
+}
+
+/// The workspace's divergences file, as written.
+pub const DIVERGENCES: &str = include_str!("../../../../../fixtures/divergences.yaml");
+
+/// Every divergence `DIVERGENCES` lists.
+pub fn divergences() -> Vec<Divergence> {
+    let doc = angzarr_yaml::parse(DIVERGENCES).expect("fixtures/divergences.yaml parses");
+    let words = |value: &angzarr_yaml::Value| -> Vec<String> {
+        value
+            .as_seq()
+            .unwrap_or_default()
+            .iter()
+            .map(|word| word.as_str().expect("a word").to_string())
+            .collect()
+    };
+    doc.get("divergences")
+        .and_then(angzarr_yaml::Value::as_seq)
+        .expect("a divergences list")
+        .iter()
+        .map(|entry| {
+            let field = |name: &str| {
+                entry
+                    .get(name)
+                    .and_then(angzarr_yaml::Value::as_str)
+                    .unwrap_or_else(|| panic!("a divergence's {name}"))
+                    .to_string()
+            };
+            Divergence {
+                id: field("id"),
+                ruling: field("ruling"),
+                surface: entry
+                    .get("surface")
+                    .and_then(angzarr_yaml::Value::as_seq)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(words)
+                    .collect(),
+                configs: entry.get("configs").map(words).unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
+/// The ids of the divergences that list the surface case `args`.
+pub fn surface_divergences(args: &[String]) -> Vec<String> {
+    divergences()
+        .into_iter()
+        .filter(|d| d.surface.iter().any(|listed| listed == args))
+        .map(|d| d.id)
+        .collect()
+}

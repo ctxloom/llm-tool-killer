@@ -1,7 +1,7 @@
 [package]
 name = "guard-cli"
 version = "0.1.0"
-description = "The guard's command line: the companion contract (version, loadout) now, check and manage in their slices, rendered as text or JSON"
+description = "The guard's command line, read and answered as Go ltk's cobra reads and answers it: the companion contract (version, loadout) now, check and manage in their slices"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,8 +10,11 @@ publish.workspace = true
 [dependencies]
 angzarr-diagnostic.workspace = true
 angzarr-presentation.workspace = true
-clap.workspace = true
 serde.workspace = true
+# The parity module (`test-support`): Go's recorded surface and the
+# workspace's divergences file, read back.
+angzarr-yaml = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Rendering the catalog's English (`english_for!`), for the tests that hold
@@ -31,9 +34,10 @@ sha2.workspace = true
 angzarr-diagnostic = { workspace = true, features = ["build"] }
 
 [features]
-# `diagnostic_samples`, for other crates' catalog tests: their
+# `diagnostic_samples`, for other crates' catalog tests, and `parity`, Go's
+# recorded surface with the divergences from it, for the binary's: their
 # dev-dependency turns it on, and no build of a binary does.
-test-support = []
+test-support = ["dep:angzarr-yaml", "dep:serde_json"]
 
 [lints]
 workspace = true

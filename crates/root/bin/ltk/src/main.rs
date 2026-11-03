@@ -1,7 +1,7 @@
 //! ltk: a pre-tool hook that inspects each shell command or file edit an
 //! agent is about to run and redirects it when a rule matches. The
-//! composition root: it parses the command line (guard-cli's commands, the
-//! hook's `evaluate` in its slice), hands the frontend the command parsed,
+//! composition root: it hands guard-cli the command line (the hook's
+//! `evaluate` joins it in its slice), runs the command it reads,
 //! and reports what the frontend reports: the program's name and version
 //! by reflection (its package's), and file-lock's lock protocol. It holds
 //! no logic of its own.
@@ -15,16 +15,6 @@ use guard_cli::{Context, Stdout};
 /// raise.
 fn catalog() -> Result<angzarr_presentation::Catalog, angzarr_presentation::CatalogError> {
     guard_cli::catalog(&[])
-}
-
-/// The command line.
-#[derive(clap::Parser, Debug)]
-#[command(name = env!("CARGO_PKG_NAME"), about = "Guide the commands an agent runs")]
-struct Cli {
-    #[command(flatten)]
-    globals: guard_cli::Globals,
-    #[command(subcommand)]
-    command: guard_cli::Command,
 }
 
 /// What the command line reads from the process besides its arguments.
@@ -59,13 +49,12 @@ fn main() -> ExitCode {
         &mut stdout.lock(),
         &mut stderr.lock(),
     );
-    let Cli { globals, command } = match parsed {
-        Ok(cli) => cli,
+    let invocation = match parsed {
+        Ok(invocation) => invocation,
         Err(code) => return ExitCode::from(code),
     };
     ExitCode::from(guard_cli::run(
-        command,
-        globals,
+        invocation,
         &context,
         &catalog,
         &mut stdout.lock(),

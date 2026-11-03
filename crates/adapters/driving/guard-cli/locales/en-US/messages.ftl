@@ -1,13 +1,17 @@
 # Messages for the crate's errors. Each id is an error's code without the
 # crate's name, which the build prefixes (angzarr_diagnostic::build); the
-# variables are its args. The usage errors are Go ltk 0.7's words (cobra's,
-# pflag's and clifmt's), which the binary's tests hold them to.
+# variables are its args, already quoted where Go quotes them. The words are
+# Go ltk 0.7's (cobra's, pflag's and clifmt's), which the tests hold them to.
 
-usage = { $ext_err_txt }
 unknown-flag = unknown flag: { $flag }
-unknown-shorthand = unknown shorthand flag: '{ $shorthand }' in { $arg }
-unknown-command = unknown command "{ $command }" for "{ $program }"
-needs-argument = flag needs an argument: { $flag }
-unsupported-format = clifmt: unsupported format: "{ $value }" (supported: json, yaml, toml, text, markdown)
-loadout-format = unknown format "{ $format }" (supported: yaml)
+unknown-shorthand = unknown shorthand flag: { $shorthand } in { $arg }
+unknown-command = unknown command { $command } for { $program }
+# cobra's suggestions: a blank line, the question, then each command meant
+# on a line of its own after a tab (the arg holds those lines).
+unknown-command-suggesting = unknown command { $command } for { $program }{"\u000A"}{"\u000A"}Did you mean this?{"\u000A"}{ $suggestions }
+needs-argument = flag needs an argument: { $word }
+bad-flag-syntax = bad flag syntax: { $word }
+not-a-bool = invalid argument { $value } for { $flag } flag: strconv.ParseBool: parsing { $value }: invalid syntax
+unsupported-format = clifmt: unsupported format: { $value } (supported: json, yaml, toml, text, markdown)
+loadout-format = unknown format { $format } (supported: yaml)
 output = cannot write the output: { $ext_err_txt }
