@@ -1,0 +1,11 @@
+[package]
+name = "confirm-policy"
+version = "0.1.0"
+description = "Confirm-by-repeat: the band a repeat must land in, from state in to state out"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "command-graph"
+version = "0.1.0"
+description = "The command graph: the IR every frontend lowers to, its walk, and the wrapper recognition tables"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

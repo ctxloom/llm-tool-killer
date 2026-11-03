@@ -1,0 +1,11 @@
+[package]
+name = "pwsh-frontend"
+version = "0.1.0"
+description = "The PowerShell frontend: PowerShell's own parser over a child process"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "command-rules"
+version = "0.1.0"
+description = "The rule language: the config's rules, their validation, and their evaluation over the command graph"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

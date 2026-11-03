@@ -1,0 +1,11 @@
+[package]
+name = "guard-application"
+version = "0.1.0"
+description = "The guard's use cases: Decide, Check, Gate, Install and Uninstall"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

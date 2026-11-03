@@ -1,0 +1,11 @@
+[package]
+name = "system"
+version = "0.1.0"
+description = "The clock and the environment, from the process"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

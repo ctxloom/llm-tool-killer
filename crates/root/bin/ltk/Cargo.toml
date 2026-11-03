@@ -1,0 +1,30 @@
+[package]
+name = "ltk"
+# The Rust ltk's first version (ruling L11): a fresh start, not 0.7's line.
+version = "0.1.0"
+description = "The ltk binary: the composition root that wires the guard to its adapters"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+angzarr-presentation.workspace = true
+clap.workspace = true
+# Its LOCK_PROTOCOL, which `version` reports.
+file-lock.workspace = true
+guard-cli.workspace = true
+
+[dev-dependencies]
+angzarr-diagnostic.workspace = true
+file-system = { workspace = true, features = ["test-support"] }
+os = { workspace = true, features = ["test-support"] }
+serde.workspace = true
+serde_json.workspace = true
+# Dependencies already, here again for their test-support: every crate's
+# diagnostic_samples for the catalog test.
+angzarr-presentation = { workspace = true, features = ["test-support"] }
+guard-cli = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

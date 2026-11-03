@@ -1,0 +1,76 @@
+[workspace]
+resolver = "2"
+members = ["crates/*/*/*"]
+# The shell-parser spike (spike/README.md) is a workspace of its own, kept
+# as it was: the reference the frontends are ported from, and the oracle's
+# home.
+exclude = ["spike"]
+
+[workspace.package]
+edition = "2021"
+# The toolchain's (rust-toolchain.toml): nothing older is built or tested.
+rust-version = "1.96"
+# The owner's ruling L1 (ltk-rs-port.plan.md): the linked shared crates'
+# dual licence, either at the user's option (LICENSE-APACHE, LICENSE-BSD).
+license = "Apache-2.0 OR BSD-3-Clause"
+publish = false
+
+[workspace.dependencies]
+# angzarr core's shared crates, pinned by full commit at Rust taskloom's
+# pin (origin/main fbcdc06), so a fresh clone builds with no sibling
+# checkouts; bumps are deliberate commits. angzarr-diagnostic is the coded
+# error trait every error here implements; with its `build` feature, the
+# build dependency that writes each crate's catalog under its name.
+angzarr-diagnostic = { git = "https://github.com/angzarr-io/angzarr", rev = "4d7ef3573aad114d789a9c30f9cd702d7bb5c213" }
+# angzarr-yaml, the one reader for every Rust config (owner ruling,
+# 2026-10-31). S0 reads only the loadout fixture with it, in a test.
+angzarr-yaml = { git = "https://github.com/angzarr-io/angzarr", rev = "4d7ef3573aad114d789a9c30f9cd702d7bb5c213" }
+# angzarr-presentation: JSON or UTF-8 text at the driving edge, and
+# diagnostics rendered from the crates' catalogs. Its `test-support`
+# feature renders a diagnostic's English (`english_for!`).
+angzarr-presentation = { git = "https://github.com/angzarr-io/angzarr", rev = "4d7ef3573aad114d789a9c30f9cd702d7bb5c213" }
+# angzarr-platform's crates, at taskloom's pin: `os` (everything that
+# differs between operating systems), `file-system` (the seam all file I/O
+# goes through) and `file-lock` (advisory locks; its LOCK_PROTOCOL is what
+# `version` reports).
+os = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656a780bbde168dfc61d7ea3cb119e96fa0766a2" }
+file-system = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656a780bbde168dfc61d7ea3cb119e96fa0766a2" }
+file-lock = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656a780bbde168dfc61d7ea3cb119e96fa0766a2" }
+
+# This workspace's crates (ltk-rs-port.plan.md §3.2; the names are the
+# plan's proposals).
+command-graph = { path = "crates/core/domain/command-graph" }
+command-rules = { path = "crates/core/domain/command-rules" }
+confirm-policy = { path = "crates/core/domain/confirm-policy" }
+guard-ports = { path = "crates/core/ports/guard-ports" }
+guard-application = { path = "crates/core/application/guard-application" }
+posix-frontend = { path = "crates/adapters/driven/posix-frontend" }
+pwsh-frontend = { path = "crates/adapters/driven/pwsh-frontend" }
+cmd-frontend = { path = "crates/adapters/driven/cmd-frontend" }
+rules-config = { path = "crates/adapters/driven/rules-config" }
+gitmodules = { path = "crates/adapters/driven/gitmodules" }
+confirm-store = { path = "crates/adapters/driven/confirm-store" }
+claude-settings = { path = "crates/adapters/driven/claude-settings" }
+system = { path = "crates/adapters/driven/system" }
+guard-cli = { path = "crates/adapters/driving/guard-cli" }
+claude-hook = { path = "crates/adapters/driving/claude-hook" }
+guard-lib = { path = "crates/root/lib/guard-lib" }
+
+# Third-party.
+clap = { version = "4.5", features = ["derive", "string"] }
+# The catalogs' tests read each catalog's messages and variables.
+fluent-syntax = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The loadout fragment's content_hash, as ctxloom computes it.
+sha2 = "0.10"
+
+[workspace.lints.clippy]
+invisible_characters = "deny"
+unicode_not_nfc = "deny"
+non_ascii_literal = "deny"
+# Complexity, at clippy's defaults except nesting, whose threshold is in
+# clippy.toml (and crates/core/clippy.toml, which shadows it there).
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+excessive_nesting = "warn"

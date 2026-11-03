@@ -1,0 +1,11 @@
+[package]
+name = "claude-hook"
+version = "0.1.0"
+description = "The claude-code hook: the evaluate entry, its wire decoded and its deny encoded"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

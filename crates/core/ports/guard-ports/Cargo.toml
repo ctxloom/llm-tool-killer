@@ -1,0 +1,11 @@
+[package]
+name = "guard-ports"
+version = "0.1.0"
+description = "The guard's ports: frontends, the rules source, submodules, the confirm store, the clock, the environment and the hook installer"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
