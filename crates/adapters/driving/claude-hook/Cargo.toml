@@ -7,5 +7,27 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+coded-diagnostic.workspace = true
+command-graph.workspace = true
+# Go's encoding/json writes the deny.
+go-text.workspace = true
+# The port it adapts.
+guard-ports.workspace = true
+# apply_patch's file headers.
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+presentation = { workspace = true, features = ["test-support"] }
+
+[build-dependencies]
+coded-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
+
 [lints]
 workspace = true

@@ -201,6 +201,16 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 [[package]]
 name = "claude-hook"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "command-graph",
+ "go-text",
+ "guard-ports",
+ "presentation",
+ "regex",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "claude-settings"
@@ -646,6 +656,7 @@ dependencies = [
  "coded-diagnostic",
  "command-graph",
  "command-rules",
+ "confirm-policy",
 ]
 
 [[package]]
