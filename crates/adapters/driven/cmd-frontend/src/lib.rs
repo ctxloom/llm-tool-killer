@@ -17,6 +17,8 @@ use command_graph::{Script, Shell};
 use guard_ports::{Frontend, ParseFailure};
 
 mod error;
+mod lex;
+mod parse;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
@@ -37,11 +39,19 @@ impl Frontend for CmdFrontend {
         &[Shell::Cmd]
     }
 
-    fn parse(&self, shell: Shell, _source: &str) -> Result<Script, ParseFailure> {
-        Ok(Script {
-            shell,
-            pipelines: Vec::new(),
-        })
+    fn parse(&self, shell: Shell, source: &str) -> Result<Script, ParseFailure> {
+        let mut parser = parse::Parser::new(lex::lex(source));
+        let pipelines = parser.parse();
+        let script = Script { shell, pipelines };
+        match parser.leftover() {
+            None => Ok(script),
+            Some(token) => Err(ParseFailure {
+                salvaged: script,
+                reason: Box::new(UnexpectedToken {
+                    token: token.text(),
+                }),
+            }),
+        }
     }
 }
 
