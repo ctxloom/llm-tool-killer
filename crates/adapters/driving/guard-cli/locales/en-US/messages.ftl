@@ -14,6 +14,9 @@ bad-flag-syntax = bad flag syntax: { $word }
 not-a-bool = invalid argument { $value } for { $flag } flag: strconv.ParseBool: parsing { $value }: invalid syntax
 unsupported-format = clifmt: unsupported format: { $value } (supported: json, yaml, toml, text, markdown)
 loadout-format = unknown format { $format } (supported: yaml)
+# `config schema` is not Go's: these two are this port's own.
+schema-version-invalid = --schema-version must be a non-negative integer, not { $text }
+no-such-schema = no schema for config generation { $generation } (the generations are { $first } to { $last })
 output = cannot write the output: { $ext_err_txt }
 config-format = the config commands answer in text or json (--format text, --format json), not { $value }
 check-needs-target = check needs a target: --command <command> or --path <file>

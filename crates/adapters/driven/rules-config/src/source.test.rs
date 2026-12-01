@@ -35,7 +35,7 @@ fn test_the_nearest_config_is_inspected_with_its_path() {
         "/w/sub",
     );
     let found = FsConfigSource::new(&fs)
-        .inspect()
+        .inspect(false)
         .expect("readable")
         .expect("a config");
     assert_eq!(found.path, at("/w/.ltk.yaml").display().to_string());
@@ -45,13 +45,16 @@ fn test_the_nearest_config_is_inspected_with_its_path() {
 #[test]
 fn test_no_config_is_none() {
     let fs = tree(&[], "/w");
-    assert!(FsConfigSource::new(&fs).inspect().expect("fine").is_none());
+    assert!(FsConfigSource::new(&fs)
+        .inspect(false)
+        .expect("fine")
+        .is_none());
 }
 
 #[test]
 fn test_loading_with_no_config_is_the_allow_all_with_its_note() {
     let fs = tree(&[], "/w");
-    let loaded = FsConfigSource::new(&fs).load(None).expect("loads");
+    let loaded = FsConfigSource::new(&fs).load(None, false).expect("loads");
     assert_eq!(loaded.path, None);
     assert_eq!(loaded.config, command_rules::Config::empty());
     assert_eq!(
@@ -73,11 +76,11 @@ fn test_loading_reads_the_nearest_or_the_named_config() {
         "/w/sub",
     );
     let source = FsConfigSource::new(&fs);
-    let nearest = source.load(None).expect("loads");
+    let nearest = source.load(None, false).expect("loads");
     assert_eq!(nearest.config.rules.len(), 1);
     assert!(nearest.note.is_none());
     let named = source
-        .load(Some(&at("/w/other.yaml").display().to_string()))
+        .load(Some(&at("/w/other.yaml").display().to_string()), false)
         .expect("loads");
     assert_eq!(named.config.rules.len(), 0);
     assert_eq!(named.path, Some(at("/w/other.yaml").display().to_string()));
@@ -85,12 +88,15 @@ fn test_loading_reads_the_nearest_or_the_named_config() {
 
 #[test]
 fn test_a_config_that_is_refused_is_declined_and_one_that_is_missing_fails() {
-    let fs = tree(&[("/w/.ltk.yaml", "version: 1\n")], "/w");
+    let fs = tree(&[("/w/.ltk.yaml", "schema_version: 9\n")], "/w");
     let source = FsConfigSource::new(&fs);
-    assert!(matches!(source.load(None), Err(Unloaded::Declined(_))));
+    assert!(matches!(
+        source.load(None, false),
+        Err(Unloaded::Declined(_))
+    ));
     let missing = at("/w/none.yaml").display().to_string();
     assert!(matches!(
-        source.load(Some(&missing)),
+        source.load(Some(&missing), false),
         Err(Unloaded::Failed(_))
     ));
 }

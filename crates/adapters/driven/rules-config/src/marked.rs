@@ -178,7 +178,10 @@ impl Node {
 
 /// The tree of `text`: none for an empty or comment-only document.
 pub(crate) fn parse(text: &str) -> Result<Option<Node>, serde_saphyr::Error> {
-    Ok(serde_saphyr::from_str::<Option<Spanned<Raw>>>(text)?.map(Node::of))
+    Ok(
+        serde_saphyr::from_str_with_options::<Option<Spanned<Raw>>>(text, crate::reader_options())?
+            .map(Node::of),
+    )
 }
 
 /// A text's characters and where each line of it starts, so an offset is a

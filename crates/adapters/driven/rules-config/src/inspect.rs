@@ -8,18 +8,24 @@
 //! not decode, so its semantic problems wait until those are mended: the
 //! one decode would stop at the first of them anyway.
 //!
-//! Agrees with [`crate::parse`]: the document is valid here exactly when
-//! `parse` reads it, and then the config is the same.
+//! Read through the generations ([`crate::generations`]): a file of an older
+//! generation is decoded as that generation's type, whose shapes are
+//! accepted, and migrated in memory to the current one, so a removed shape
+//! is no problem but a migration (the answer says the generation it was
+//! written as); only what no step can say is refused. Agrees with
+//! [`crate::load`]: the document is valid here exactly when `load` reads it,
+//! and then the config is the same.
 
 use command_rules::document::Document;
 use command_rules::{At, Config, ConfigError, List, Problem, Removed};
-use guard_ports::config::{Inspected, Located, Span, Spans};
+use guard_ports::config::{Generation, Inspected, Located, Span, Spans};
 use serde_json::{Map, Value};
 
 use crate::error::UnknownKey;
+use crate::generations::{registry, Gen0, Gen1};
 use crate::load::LoadProblem;
 use crate::marked::{self, Lines, Mark, Node, Shape};
-use crate::{check_stamp, STAMP};
+use crate::{migration_problem, CURRENT, OLDEST, STAMP};
 
 const ROOT_KEYS: &[&str] = &[STAMP, "defaults", "rules", "path_rules"];
 const DEFAULTS_KEYS: &[&str] = &[
@@ -56,7 +62,7 @@ pub fn inspect(text: &str) -> Inspected {
         Ok(tree) => tree,
         Err(problem) => {
             found.push_load(problem.0, problem.1);
-            return found.finish(None, None, Spans::default());
+            return found.finish(None, None, None, Spans::default());
         }
     };
     let root = tree.node.unwrap_or(Node {
@@ -70,36 +76,79 @@ pub fn inspect(text: &str) -> Inspected {
     });
     let Value::Object(plain) = &tree.value else {
         found.push_load(LoadProblem::NotAMapping, (root.mark.line, root.mark.column));
-        return found.finish(None, None, Spans::default());
+        return found.finish(None, None, None, Spans::default());
     };
-    let (schema_version, stamp_unreadable) = found.stamp(plain, &root);
-    let spans = spans_of(&root, &Lines::of(text));
-    let structural = found.structure(plain, &root) || stamp_unreadable;
+    let (schema_version, stamped) = found.stamp(plain, &root);
+    let Some(generation) = stamped else {
+        let spans = spans_of(&root, &Lines::of(text), 0);
+        return found.finish(None, schema_version, None, spans);
+    };
+    let spans = spans_of(&root, &Lines::of(text), generation);
+    let structural = found.structure(plain, &root, generation);
     let mut config = None;
     if !structural {
-        match serde_saphyr::from_str::<Option<Document>>(text) {
-            Err(e) => {
-                let at = e
-                    .location()
-                    .map_or((1, 1), |l| (clamp(l.line()), clamp(l.column())));
-                // The reader's account is its first line; the rest is the
-                // source it draws again.
-                let detail = e.to_string();
-                let first = detail.lines().next().unwrap_or_default();
-                let report = coded_diagnostic::Report::new(coded_diagnostic::code!("decode"))
-                    .arg("ext_err_txt", first);
-                found.push_decode(LoadProblem::Decode(report), at, &root, plain);
-            }
+        match decode_and_migrate(text, generation) {
+            Err((problem, at)) => found.push_decode(problem, at, &root, plain, generation),
             Ok(document) => {
-                let document = document.unwrap_or_default();
+                let maps = Maps::of(&root, generation);
                 for error in Config::problems(&document) {
-                    found.push_config(error, &root);
+                    found.push_config(error, &root, &maps);
                 }
                 config = Config::from_document(document).ok();
             }
         }
     }
-    found.finish(schema_version, config, spans)
+    let generation = Generation {
+        found: generation,
+        current: CURRENT,
+    };
+    found.finish(Some(generation), schema_version, config, spans)
+}
+
+/// `text`, of `generation`, decoded as that generation's type and migrated
+/// to the current document.
+fn decode_and_migrate(text: &str, generation: u32) -> Result<Document, (LoadProblem, (u32, u32))> {
+    let refused = |e: serde_saphyr::Error| {
+        let at = e
+            .location()
+            .map_or((1, 1), |l| (clamp(l.line()), clamp(l.column())));
+        // The reader's account is its first line; the rest is the source it
+        // draws again.
+        let detail = e.to_string();
+        let first = detail.lines().next().unwrap_or_default().to_string();
+        let report = coded_diagnostic::Report::new(coded_diagnostic::code!("decode"))
+            .arg("ext_err_txt", first);
+        (LoadProblem::Decode(report), at)
+    };
+    let registry = registry();
+    let migrated = match generation {
+        0 => {
+            let old =
+                serde_saphyr::from_str_with_options::<Option<Gen0>>(text, crate::reader_options())
+                    .map_err(refused)?
+                    .unwrap_or_default();
+            registry.migrate_from(old, 0)
+        }
+        1 => {
+            let old =
+                serde_saphyr::from_str_with_options::<Option<Gen1>>(text, crate::reader_options())
+                    .map_err(refused)?
+                    .unwrap_or_default();
+            registry.migrate_from(old, 1)
+        }
+        _ => {
+            let document = serde_saphyr::from_str_with_options::<Option<Document>>(
+                text,
+                crate::reader_options(),
+            )
+            .map_err(refused)?
+            .unwrap_or_default();
+            registry.migrate_from(document, generation)
+        }
+    };
+    migrated
+        .map(|m| m.object)
+        .map_err(|cause| (migration_problem(cause), (1, 1)))
 }
 
 fn clamp(n: u64) -> u32 {
@@ -125,7 +174,7 @@ fn tree_of(text: &str) -> Result<Tree, (LoadProblem, (u32, u32))> {
             at,
         )
     };
-    let value = serde_saphyr::from_str::<Option<Value>>(text)
+    let value = serde_saphyr::from_str_with_options::<Option<Value>>(text, crate::reader_options())
         .map_err(refused)?
         .unwrap_or_else(|| Value::Object(Map::new()));
     let node = marked::parse(text).map_err(refused)?;
@@ -156,6 +205,7 @@ impl Found {
         at: (u32, u32),
         root: &Node,
         plain: &Map<String, Value>,
+        _generation: u32,
     ) {
         let path = path_at(root, at, String::new()).unwrap_or_default();
         let rule_id = rule_id_of(&path, plain);
@@ -168,7 +218,7 @@ impl Found {
         });
     }
 
-    fn push_config(&mut self, error: ConfigError, root: &Node) {
+    fn push_config(&mut self, error: ConfigError, root: &Node, maps: &Maps) {
         let (path, segments, rule_id) = match &error.at {
             At::Rule {
                 list,
@@ -176,10 +226,14 @@ impl Found {
                 id,
                 field,
             } => {
-                let mut segments = vec![Seg::Key(list.key().to_string()), Seg::Index(*index)];
+                let (file_list, file_index) = maps.in_file(*list, *index);
+                let mut segments = vec![
+                    Seg::Key(file_list.key().to_string()),
+                    Seg::Index(file_index),
+                ];
                 segments.extend(field_segments(field));
                 (
-                    format!("{}[{index}].{field}", list.key()),
+                    format!("{}[{file_index}].{field}", file_list.key()),
                     segments,
                     (!id.is_empty()).then(|| id.clone()),
                 )
@@ -217,20 +271,37 @@ impl Found {
         });
     }
 
-    /// The stamp judged at the line it is written on: what it says, when it
-    /// is acceptable, and whether it is no integer (so the document will
-    /// not decode either).
-    fn stamp(&mut self, plain: &Map<String, Value>, root: &Node) -> (Option<u32>, bool) {
-        match check_stamp(plain) {
-            Ok(()) => (
-                plain
-                    .get(STAMP)
-                    .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()))
-                    .and_then(|n| u32::try_from(n).ok()),
-                false,
-            ),
+    /// The stamp judged at the line it is written on: what it says (none
+    /// when unstamped), and the generation the file is read as, none when
+    /// the stamp cannot be read (no integer, or a generation no step
+    /// reads).
+    fn stamp(&mut self, plain: &Map<String, Value>, root: &Node) -> (Option<u32>, Option<u32>) {
+        let written = match plain.get(STAMP) {
+            None => Ok(None),
+            Some(value) => value
+                .as_u64()
+                .or_else(|| value.as_str()?.parse().ok())
+                .and_then(|n| u32::try_from(n).ok())
+                .map(Some)
+                .ok_or_else(|| LoadProblem::BadVersion {
+                    key: STAMP.to_string(),
+                    text: match value {
+                        Value::Null => String::new(),
+                        Value::String(text) => text.clone(),
+                        other => other.to_string(),
+                    },
+                }),
+        };
+        let judged = written.and_then(|written| {
+            let generation = written.unwrap_or(OLDEST);
+            registry()
+                .readable(generation)
+                .map(|()| (written, generation))
+                .map_err(migration_problem)
+        });
+        match judged {
+            Ok((written, generation)) => (written, Some(generation)),
             Err(problem) => {
-                let unreadable = matches!(problem, LoadProblem::BadVersion { .. });
                 let mark = root.get(STAMP).map_or(root.mark, |entry| entry.value.mark);
                 self.problems.push(Located {
                     diagnostic: Box::new(problem),
@@ -239,20 +310,32 @@ impl Found {
                     line: mark.line,
                     column: mark.column,
                 });
-                (None, unreadable)
+                (None, None)
             }
         }
     }
 
     /// Unknown keys and removed forms, all of them; whether there were any.
-    fn structure(&mut self, plain: &Map<String, Value>, root: &Node) -> bool {
+    fn structure(&mut self, plain: &Map<String, Value>, root: &Node, generation: u32) -> bool {
         let before = self.problems.len();
         let Shape::Map(entries) = &root.shape else {
             return false;
         };
+        // The extension's `version` is a generation 0 key.
+        let root_keys: Vec<&str> = ROOT_KEYS
+            .iter()
+            .copied()
+            .chain((generation == OLDEST).then_some("version"))
+            .collect();
         for entry in entries {
-            if !ROOT_KEYS.contains(&entry.key.as_str()) {
-                self.push_unknown(&entry.key, entry.key.clone(), entry.key_mark, ROOT_KEYS, "");
+            if !root_keys.contains(&entry.key.as_str()) {
+                self.push_unknown(
+                    &entry.key,
+                    entry.key.clone(),
+                    entry.key_mark,
+                    &root_keys,
+                    "",
+                );
             }
         }
         if let Some(defaults) = root.get("defaults") {
@@ -276,13 +359,13 @@ impl Found {
                     .and_then(|r| r.get("id"))
                     .and_then(Value::as_str)
                     .unwrap_or_default();
-                self.rule_structure(list, index, id, rule);
+                self.rule_structure(list, index, id, rule, generation);
             }
         }
         self.problems.len() > before
     }
 
-    fn rule_structure(&mut self, list: List, index: usize, id: &str, rule: &Node) {
+    fn rule_structure(&mut self, list: List, index: usize, id: &str, rule: &Node, generation: u32) {
         let Shape::Map(keys) = &rule.shape else {
             return;
         };
@@ -298,12 +381,20 @@ impl Found {
         let Shape::Map(keys) = &matching.value.shape else {
             return;
         };
-        let known = match list {
-            List::Rules => COMMAND_MATCH_KEYS,
-            List::PathRules => PATH_MATCH_KEYS,
+        // Before generation 2 the removed shapes are read, and migrated.
+        let old = generation < CURRENT;
+        let known: Vec<&str> = match list {
+            List::Rules if old => COMMAND_MATCH_KEYS
+                .iter()
+                .copied()
+                .chain(["min_operands", "unless_arg_contains", "path"])
+                .collect(),
+            List::Rules => COMMAND_MATCH_KEYS.to_vec(),
+            List::PathRules => PATH_MATCH_KEYS.to_vec(),
         };
         for key in keys {
             let removed = match (list, key.key.as_str(), &key.value.shape) {
+                _ if old => None,
                 (List::Rules, "unless_arg_contains", _) => Some(Removed::UnlessArgContains),
                 (List::Rules, "min_operands", _) => Some(Removed::MinOperands),
                 (List::Rules, "path", _) => Some(Removed::MatchPath),
@@ -328,7 +419,7 @@ impl Found {
                     column: key.key_mark.column,
                 }),
                 None if !known.contains(&key.key.as_str()) => {
-                    self.push_unknown(&key.key, at(&field), key.key_mark, known, id);
+                    self.push_unknown(&key.key, at(&field), key.key_mark, &known, id);
                 }
                 None => {}
             }
@@ -337,6 +428,7 @@ impl Found {
 
     fn finish(
         mut self,
+        generation: Option<Generation>,
         schema_version: Option<u32>,
         config: Option<Config>,
         spans: Spans,
@@ -348,6 +440,7 @@ impl Found {
             None
         };
         Inspected {
+            generation,
             schema_version,
             config,
             spans,
@@ -356,30 +449,88 @@ impl Found {
     }
 }
 
-/// Where each rule starts and ends.
-fn spans_of(root: &Node, lines: &Lines) -> Spans {
-    let of = |key: &str| -> Vec<Span> {
+/// Where each rule starts and ends, as the rules of the migrated config
+/// stand: before generation 2, a command rule that only names `path` is a
+/// path rule, after the file's own.
+fn spans_of(root: &Node, lines: &Lines, generation: u32) -> Spans {
+    let span = |rule: &Node| {
+        let start_line = rule.mark.line;
+        let end_line = lines.last_line_before(rule.end()).max(start_line);
+        Span {
+            start_line,
+            end_line,
+        }
+    };
+    let maps = Maps::of(root, generation);
+    let items = |key: &str| -> Vec<&Node> {
         root.get(key)
-            .map(|entry| {
-                entry
-                    .value
-                    .items()
-                    .iter()
-                    .map(|rule| {
-                        let start_line = rule.mark.line;
-                        let end_line = lines.last_line_before(rule.end()).max(start_line);
-                        Span {
-                            start_line,
-                            end_line,
-                        }
-                    })
-                    .collect()
-            })
+            .map(|e| e.value.items().iter().collect())
             .unwrap_or_default()
     };
+    let (rules, path_rules) = (items("rules"), items("path_rules"));
     Spans {
-        rules: of("rules"),
-        path_rules: of("path_rules"),
+        rules: maps
+            .rules
+            .iter()
+            .filter_map(|i| rules.get(*i))
+            .map(|n| span(n))
+            .collect(),
+        path_rules: path_rules
+            .iter()
+            .copied()
+            .chain(maps.moved.iter().filter_map(|i| rules.get(*i).copied()))
+            .map(span)
+            .collect(),
+    }
+}
+
+/// Where the rules of the migrated config are in the file.
+struct Maps {
+    /// The file index of each command rule that stays one.
+    rules: Vec<usize>,
+    /// The file index of each command rule that became a path rule, in
+    /// order; they follow the file's own path rules.
+    moved: Vec<usize>,
+    /// How many path rules the file has of its own.
+    own_path_rules: usize,
+}
+
+impl Maps {
+    fn of(root: &Node, generation: u32) -> Maps {
+        let rules = root
+            .get("rules")
+            .map(|e| e.value.items())
+            .unwrap_or_default();
+        let own_path_rules = root.get("path_rules").map_or(0, |e| e.value.items().len());
+        // Generation 2 is as written.
+        let paths_alone = |rule: &Node| {
+            generation < CURRENT
+                && match rule.get("match").map(|m| &m.value.shape) {
+                    Some(Shape::Map(keys)) => {
+                        !keys.is_empty() && keys.iter().all(|k| k.key == "path")
+                    }
+                    _ => false,
+                }
+        };
+        let (moved, stays): (Vec<usize>, Vec<usize>) =
+            (0..rules.len()).partition(|i| paths_alone(&rules[*i]));
+        Maps {
+            rules: stays,
+            moved,
+            own_path_rules,
+        }
+    }
+
+    /// Where the rule `index` of `list` of the migrated config is written.
+    fn in_file(&self, list: List, index: usize) -> (List, usize) {
+        match list {
+            List::Rules => (List::Rules, self.rules.get(index).copied().unwrap_or(index)),
+            List::PathRules if index < self.own_path_rules => (List::PathRules, index),
+            List::PathRules => match self.moved.get(index - self.own_path_rules) {
+                Some(file) => (List::Rules, *file),
+                None => (List::PathRules, index),
+            },
+        }
     }
 }
 

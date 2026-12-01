@@ -4,7 +4,12 @@
   "title": "ltk config validate --format json",
   "description": "Whether the nearest config loads, and every problem it holds. The command exits 0 when valid and 48 when not.",
   "type": "object",
-  "required": ["format", "config_path", "valid", "problems"],
+  "required": [
+    "format",
+    "config_path",
+    "valid",
+    "problems"
+  ],
   "additionalProperties": false,
   "properties": {
     "format": {
@@ -13,19 +18,80 @@
     },
     "config_path": {
       "description": "The config found, null when none was (nothing is gated, and that is valid).",
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
-    "valid": { "type": "boolean" },
+    "valid": {
+      "type": "boolean"
+    },
+    "generation": {
+      "description": "The generation the file was written as; present when a config was found. A file of an older generation is read as its migration to the current one, which is no problem.",
+      "type": "object",
+      "required": [
+        "found",
+        "current",
+        "migrated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "found": {
+          "description": "0 for a file with no stamp.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "current": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "migrated": {
+          "description": "Whether found is older than current.",
+          "type": "boolean"
+        }
+      }
+    },
+    "upgraded": {
+      "description": "Present when the file was written as the current generation (--write-upgrades); the old bytes are kept at backup.",
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "backup"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "backup": {
+          "type": "string"
+        }
+      }
+    },
     "problems": {
       "description": "All of them, in the order the file reads them.",
       "type": "array",
-      "items": { "$ref": "#/$defs/problem" }
+      "items": {
+        "$ref": "#/$defs/problem"
+      }
     }
   },
   "$defs": {
     "problem": {
       "type": "object",
-      "required": ["code", "path", "line", "column", "message"],
+      "required": [
+        "code",
+        "path",
+        "line",
+        "column",
+        "message"
+      ],
       "additionalProperties": false,
       "properties": {
         "code": {
@@ -41,10 +107,23 @@
           "description": "Where in the document: rules[1].match.command[0], defaults.shell, schema_version.",
           "type": "string"
         },
-        "line": { "description": "1-based.", "type": "integer", "minimum": 1 },
-        "column": { "description": "1-based.", "type": "integer", "minimum": 1 },
-        "message": { "type": "string" },
-        "fix": { "description": "What to write instead, when there is one.", "type": "string" }
+        "line": {
+          "description": "1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "description": "1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "description": "What to write instead, when there is one.",
+          "type": "string"
+        }
       }
     }
   }

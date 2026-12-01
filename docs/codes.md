@@ -27,8 +27,27 @@ are mended.
 | `rules-config-version-not-an-integer` | `<key>` must be a non-negative integer, not "<text>" |  |
 | `rules-config-too-new` | version <found> was written by a newer build; this build reads up to version <current> |  |
 | `rules-config-too-old` | version <found> is older than this build migrates; the oldest it reads is version <oldest> |  |
+| `rules-config-upgrade-failed` | cannot write the upgraded config <path>: <cause> |  |
 | `rules-config-decode` | the document does not decode: <ext_err_txt> | A list key takes a YAML list (`path: ['*.rs']`, `command: [git, push]`); a single-value key takes one value. |
 | `rules-config-unknown-key` | unknown key `<key>`; the keys allowed there are <expected> | `version` at the top: the format generation is written `schema_version: 1`; any other key: check its spelling, or remove it |
+
+## Generations: what an older file is, and what is refused
+
+A config is stamped `schema_version`. The generations are 0 (no stamp, or the
+extension's `version: N`), 1 (Go ltk 0.7's schema, stamped 1) and 2 (current).
+A file of an older generation is **migrated in memory, and that is no problem**:
+`config validate` answers `valid: true` and `generation: {found, current, migrated: true}`.
+The shapes that were removed (a scalar `match.command`, a scalar or string
+`match.path`, `min_operands`, `unless_arg_contains`, a command rule that only names a
+`path`) are read as their current form, as Go's fix texts say. Nothing is written
+unless `--write-upgrades` is given to `check`, `config show` or `config validate`: the
+file is then replaced with its current generation, its old bytes kept beside it as
+`<file>.pre-<generation>`, and the answer carries `upgraded: {from, to, backup}`.
+Only a config that holds no problem is written.
+
+What no step can say (`min_operands` beside `align: exact`, a `path` beside command keys)
+is refused with its removed-form code below. In a file stamped 2 the removed shapes are
+problems, each listed.
 
 ## The removed forms
 

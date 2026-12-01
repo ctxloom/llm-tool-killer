@@ -34,10 +34,13 @@ impl guard_ports::config::RulesSource for NoConfig {
     fn load(
         &self,
         _explicit: Option<&str>,
+        _upgrade: bool,
     ) -> Result<guard_ports::config::Loaded, guard_ports::config::Unloaded> {
         Ok(guard_ports::config::Loaded {
             path: None,
             config: command_rules::Config::empty(),
+            generation: None,
+            upgraded: None,
             note: None,
         })
     }
@@ -59,8 +62,18 @@ impl guard_ports::Environment for NoConfig {
     }
 }
 
+impl crate::Schemas for NoConfig {
+    fn generations(&self) -> std::ops::RangeInclusive<u32> {
+        std::ops::RangeInclusive::new(1, 0)
+    }
+
+    fn render(&self, _generation: u32) -> Option<String> {
+        None
+    }
+}
+
 impl ConfigSource for NoConfig {
-    fn inspect(&self) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+    fn inspect(&self, _upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
         Ok(None)
     }
 }
@@ -80,7 +93,7 @@ impl Words for CatalogWords<'_> {
 
 /// Run `verb`; the exit code.
 pub(crate) fn run(
-    verb: Verb,
+    (verb, upgrade): (Verb, bool),
     asked: Option<&str>,
     context: &Context,
     catalog: &Catalog,
@@ -97,9 +110,11 @@ pub(crate) fn run(
         }
     };
     let result = match verb {
-        Verb::Show => guard_application::show(source).map(|answer| (Answered::Show(answer), 0)),
+        Verb::Show => {
+            guard_application::show(source, upgrade).map(|answer| (Answered::Show(answer), 0))
+        }
         Verb::Validate => {
-            guard_application::validate(source, &CatalogWords(catalog)).map(|answer| {
+            guard_application::validate(source, &CatalogWords(catalog), upgrade).map(|answer| {
                 let code = if answer.valid { 0 } else { DECLINED };
                 (Answered::Validate(answer), code)
             })
@@ -117,6 +132,35 @@ pub(crate) fn run(
         },
         Err(Refused::Failed(why)) => refuse(&*why, FAILED, format, context, catalog, err),
         Err(Refused::Declined(why)) => refuse(&*why, DECLINED, format, context, catalog, err),
+    }
+}
+
+/// `config schema`: the JSON Schema of a generation, printed as it is in
+/// either format; a generation that is no number or has no schema is a
+/// refusal (exit 48) in the family's envelope.
+pub(crate) fn schema(
+    schemas: &dyn crate::Schemas,
+    asked_generation: Option<&str>,
+    asked: Option<&str>,
+    context: &Context,
+    catalog: &Catalog,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    let tty = context.stdout == Stdout::Terminal;
+    let format = match chosen(asked, tty) {
+        Ok(format) => format,
+        Err(error) => {
+            let seen = Format::choose(false, None, tty);
+            return refuse(&error, DECLINED, seen, context, catalog, err);
+        }
+    };
+    match crate::schema::print(schemas, asked_generation, out) {
+        Ok(()) => 0,
+        Err(error @ CliError::Output { .. }) => {
+            refuse(&error, FAILED, format, context, catalog, err)
+        }
+        Err(error) => refuse(&error, DECLINED, format, context, catalog, err),
     }
 }
 

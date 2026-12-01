@@ -18,11 +18,12 @@ enum Source {
 }
 
 impl ConfigSource for Source {
-    fn inspect(&self) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+    fn inspect(&self, _upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
         match self {
             Source::Nothing => Ok(None),
             Source::Text(text) => Ok(Some(Found {
                 path: "/w/.ltk.yaml".to_string(),
+                upgraded: None,
                 inspected: rules_config::inspect(text),
             })),
             Source::Unreadable => Err(Box::new(rules_config::ReadError::Unreadable {
@@ -57,7 +58,7 @@ fn schema(text: &str) -> Value {
 }
 
 fn shown(source: &Source) -> Value {
-    let answer = show(source).expect("an answer");
+    let answer = show(source, false).expect("an answer");
     let json = serde_json::to_value(&answer).expect("serializes");
     let schema = schema(crate::schema::CONFIG_SHOW);
     assert_eq!(conforms(&schema, &schema, &json), Ok(()), "{json:#}");
@@ -65,7 +66,7 @@ fn shown(source: &Source) -> Value {
 }
 
 fn validated(source: &Source) -> Value {
-    let answer = validate(source, &words()).expect("an answer");
+    let answer = validate(source, &words(), false).expect("an answer");
     let json = serde_json::to_value(&answer).expect("serializes");
     let schema = schema(crate::schema::CONFIG_VALIDATE);
     assert_eq!(conforms(&schema, &schema, &json), Ok(()), "{json:#}");
@@ -127,7 +128,8 @@ fn test_an_unstamped_config_shows_a_null_schema_version() {
 
 #[test]
 fn test_a_config_with_problems_has_nothing_to_show() {
-    let refused = show(&Source::Text("version: 1\nrules: []\n")).expect_err("declined");
+    let refused =
+        show(&Source::Text("schema_version: 9\nrules: []\n"), false).expect_err("declined");
     let Refused::Declined(why) = refused else {
         panic!("{refused:?}");
     };
@@ -136,12 +138,12 @@ fn test_a_config_with_problems_has_nothing_to_show() {
 
 #[test]
 fn test_a_config_that_cannot_be_read_fails() {
-    let Refused::Failed(why) = show(&Source::Unreadable).expect_err("failed") else {
+    let Refused::Failed(why) = show(&Source::Unreadable, false).expect_err("failed") else {
         panic!("declined");
     };
     assert_eq!(why.code(), "rules-config-unreadable");
     assert!(matches!(
-        validate(&Source::Unreadable, &words()),
+        validate(&Source::Unreadable, &words(), false),
         Err(Refused::Failed(_))
     ));
 }
@@ -158,8 +160,9 @@ fn test_validate_of_a_good_config_and_of_none_is_valid() {
 
 #[test]
 fn test_validate_lists_every_problem_with_code_place_and_fix() {
-    let yaml = "version: 1\nrules:\n  - id: a\n    message: no\n    match:\n      command: git \
-                push\n";
+    let yaml =
+        "schema_version: 2\nbogus: 1\nrules:\n  - id: a\n    message: no\n    match:\n      \
+                command: [git]\n      min_operands: 2\n";
     let answer = validated(&Source::Text(yaml));
     assert_eq!(answer["valid"], false);
     let problems = answer["problems"].as_array().expect("a list");
@@ -167,21 +170,17 @@ fn test_validate_lists_every_problem_with_code_place_and_fix() {
     assert_eq!(problems[0]["code"], "rules-config-unknown-key");
     assert_eq!(
         (problems[0]["line"].as_u64(), problems[0]["column"].as_u64()),
-        (Some(1), Some(1))
+        (Some(2), Some(1))
     );
     assert!(problems[0]["fix"]
         .as_str()
         .expect("a fix")
-        .contains("schema_version"));
-    assert_eq!(problems[1]["code"], "command-rules-removed-scalar-command");
+        .contains("spelling"));
+    assert_eq!(problems[1]["code"], "command-rules-removed-min-operands");
     assert_eq!(problems[1]["rule_id"], "a");
-    assert_eq!(problems[1]["path"], "rules[0].match.command");
-    assert_eq!(problems[1]["line"], 6);
-    assert!(problems[1]["fix"].as_str().expect("a fix").contains("list"));
-    assert!(problems[1]["message"]
-        .as_str()
-        .expect("a message")
-        .contains("scalar"));
+    assert_eq!(problems[1]["path"], "rules[0].match.min_operands");
+    assert_eq!(problems[1]["line"], 8);
+    assert!(problems[1]["fix"].as_str().expect("a fix").contains(".*"));
 }
 
 #[test]

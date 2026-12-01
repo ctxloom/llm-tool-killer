@@ -62,10 +62,10 @@ fn test_validate_of_the_valid_fixture_is_valid_and_exits_0() {
 }
 
 #[test]
-fn test_validate_of_the_extensions_shapes_is_its_golden_and_exits_48() {
+fn test_validate_reports_the_extensions_three_shapes_as_migrated_not_as_problems() {
     let temp = project("extension-shapes.yaml");
     let ran = run_in(temp.path(), &["config", "validate", "--format", "json"]);
-    assert_eq!(ran.code, 48);
+    assert_eq!((ran.code, ran.stderr.as_str()), (0, ""));
     assert_eq!(
         answer(&ran, &temp),
         golden(include_str!(
@@ -75,14 +75,121 @@ fn test_validate_of_the_extensions_shapes_is_its_golden_and_exits_48() {
 }
 
 #[test]
-fn test_validate_of_a_string_match_path_is_a_decode_problem_at_its_value() {
-    let temp = project("string-path.yaml");
-    let ran = run_in(temp.path(), &["config", "validate", "--format", "json"]);
-    assert_eq!(ran.code, 48);
+fn test_show_gives_the_old_shapes_as_their_generation_2_form() {
+    let temp = project("extension-shapes.yaml");
+    let ran = run_in(temp.path(), &["config", "show", "--format", "json"]);
+    assert_eq!(ran.code, 0);
+    let shown = answer(&ran, &temp);
     assert_eq!(
-        answer(&ran, &temp),
-        golden(include_str!("../fixtures/config/string-path.validate.json"))
+        shown["generation"],
+        serde_json::json!({"found": 0, "current": 2, "migrated": true})
     );
+    assert_eq!(
+        shown["rules"][0]["match"]["command"],
+        serde_json::json!(["git", "push"])
+    );
+    assert_eq!(
+        shown["path_rules"][0]["match"]["path"],
+        serde_json::json!(["*.rs"])
+    );
+    assert_eq!(shown["schema_version"], Value::Null);
+}
+
+#[test]
+fn test_check_evaluates_the_old_shapes_as_their_generation_2_form() {
+    let temp = project("extension-shapes.yaml");
+    let check = |args: &[&str]| {
+        let mut full = vec!["check", "--format", "json"];
+        full.extend_from_slice(args);
+        let ran = run_in(temp.path(), &full);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        serde_json::from_str::<Value>(&ran.stdout).expect("json")
+    };
+    let denied = check(&["--command", "git push origin main"]);
+    assert_eq!(
+        (&denied["decision"], &denied["rule_id"]),
+        (&Value::from("deny"), &Value::from("scalar-command"))
+    );
+    assert_eq!(denied["generation"]["found"], 0);
+    assert_eq!(check(&["--command", "git status"])["decision"], "allow");
+    let path = check(&["--path", "src/lib.rs"]);
+    assert_eq!(
+        (&path["decision"], &path["rule_id"]),
+        (&Value::from("deny"), &Value::from("string-path"))
+    );
+    assert_eq!(check(&["--path", "README.md"])["decision"], "allow");
+}
+
+/// The file `.ltk.yaml` of `temp` and its backup beside it.
+fn config_text(temp: &Temp) -> String {
+    read(&temp.path().join(".ltk.yaml")).expect("the config")
+}
+
+/// A file of the real filesystem, through the seam.
+fn read(path: &Path) -> std::io::Result<String> {
+    let fs = file_system::Os::new(os::host(), Path::new(env!("CARGO_MANIFEST_DIR")))?;
+    fs.read_to_string(path)
+}
+
+#[test]
+fn test_no_verb_writes_the_config_without_write_upgrades() {
+    let temp = project("extension-shapes.yaml");
+    let before = config_text(&temp);
+    for args in [
+        &["config", "validate"][..],
+        &["config", "show"],
+        &["check", "--command", "ls"],
+    ] {
+        let mut full = args.to_vec();
+        full.extend(["--format", "json"]);
+        assert_eq!(run_in(temp.path(), &full).code, 0, "{args:?}");
+    }
+    assert_eq!(config_text(&temp), before);
+    assert!(read(&temp.path().join(".ltk.yaml.pre-0")).is_err());
+}
+
+#[test]
+fn test_write_upgrades_replaces_the_file_with_its_current_generation_keeping_a_backup() {
+    for verb in [
+        &["config", "validate"][..],
+        &["config", "show"],
+        &["check", "--command", "ls"],
+    ] {
+        let temp = project("extension-shapes.yaml");
+        let before = config_text(&temp);
+        let mut args = verb.to_vec();
+        args.extend(["--format", "json", "--write-upgrades"]);
+        let ran = run_in(temp.path(), &args);
+        assert_eq!((ran.code, ran.stderr.as_str()), (0, ""), "{verb:?}");
+        let said = answer(&ran, &temp);
+        assert_eq!(said["upgraded"]["from"], 0, "{verb:?}");
+        assert_eq!(said["upgraded"]["to"], 2);
+        let backup = temp.path().join(".ltk.yaml.pre-0");
+        assert_eq!(read(&backup).expect("the backup"), before);
+        let after = config_text(&temp);
+        assert!(after.contains("schema_version: 2"), "{after}");
+        assert!(!after.contains("version: 1\n"), "{after}");
+        // Written once: the next run finds it current and writes nothing.
+        let again = run_in(temp.path(), &args);
+        assert_eq!(again.code, 0);
+        let again = answer(&again, &temp);
+        assert!(again.get("upgraded").is_none());
+        assert_eq!(again["generation"]["migrated"], false);
+        assert_eq!(config_text(&temp), after);
+    }
+}
+
+#[test]
+fn test_write_upgrades_writes_nothing_of_a_config_that_holds_problems() {
+    let temp = project("many-problems.yaml");
+    let before = config_text(&temp);
+    // Generation 1, with problems: nothing is replaced.
+    let ran = run_in(
+        temp.path(),
+        &["config", "validate", "--format", "json", "--write-upgrades"],
+    );
+    assert_eq!(ran.code, 48);
+    assert_eq!(config_text(&temp), before);
 }
 
 #[test]
@@ -132,12 +239,7 @@ fn test_the_answers_conform_to_the_committed_schemas() {
         ("validate", guard_application::schema::CONFIG_VALIDATE),
     ] {
         let schema: Value = serde_json::from_str(schema).expect("a schema");
-        for name in [
-            "valid.yaml",
-            "extension-shapes.yaml",
-            "string-path.yaml",
-            "many-problems.yaml",
-        ] {
+        for name in ["valid.yaml", "extension-shapes.yaml", "many-problems.yaml"] {
             if verb == "show" && name != "valid.yaml" {
                 continue;
             }

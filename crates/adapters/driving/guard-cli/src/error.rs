@@ -38,6 +38,16 @@ pub enum CliError {
     UnsupportedFormat { value: String },
     /// `loadout` asked for in a format other than yaml.
     LoadoutFormat { format: String },
+    /// `config schema --schema-version` given a word that is no
+    /// non-negative integer.
+    SchemaVersionInvalid { text: String },
+    /// `config schema` asked for a generation that has no schema: it, and
+    /// the generations that do.
+    NoSuchSchema {
+        generation: u32,
+        first: u32,
+        last: u32,
+    },
     /// The answer could not be written out.
     Output { detail: String },
     /// A `--format` the config commands do not answer in (they speak text
@@ -69,6 +79,8 @@ impl Diagnostic for CliError {
             CliError::NotABool { .. } => code!("not-a-bool"),
             CliError::UnsupportedFormat { .. } => code!("unsupported-format"),
             CliError::LoadoutFormat { .. } => code!("loadout-format"),
+            CliError::SchemaVersionInvalid { .. } => code!("schema-version-invalid"),
+            CliError::NoSuchSchema { .. } => code!("no-such-schema"),
             CliError::Output { .. } => code!("output"),
             CliError::ConfigFormat { .. } => code!("config-format"),
             CliError::CheckNeedsTarget => code!("check-needs-target"),
@@ -105,6 +117,16 @@ impl Diagnostic for CliError {
             }
             CliError::UnsupportedFormat { value } => vec![("value", quoted(value))],
             CliError::LoadoutFormat { format } => vec![("format", quoted(format))],
+            CliError::SchemaVersionInvalid { text: given } => vec![("text", quoted(given))],
+            CliError::NoSuchSchema {
+                generation,
+                first,
+                last,
+            } => vec![
+                ("generation", Arg::from(*generation)),
+                ("first", Arg::from(*first)),
+                ("last", Arg::from(*last)),
+            ],
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
             CliError::ConfigFormat { value } => vec![("value", text(value))],
             CliError::CheckNeedsTarget | CliError::CheckTargets => Vec::new(),
@@ -149,6 +171,12 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         }),
         Box::new(CliError::UnsupportedFormat { value: s("bogus") }),
         Box::new(CliError::LoadoutFormat { format: s("json") }),
+        Box::new(CliError::SchemaVersionInvalid { text: s("x") }),
+        Box::new(CliError::NoSuchSchema {
+            generation: 3,
+            first: 0,
+            last: 2,
+        }),
         Box::new(CliError::Output {
             detail: s("broken pipe"),
         }),

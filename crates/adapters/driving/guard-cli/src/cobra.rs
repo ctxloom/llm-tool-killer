@@ -297,7 +297,7 @@ impl Values {
         }
     }
 
-    fn on(&self, name: &str) -> bool {
+    pub(crate) fn on(&self, name: &str) -> bool {
         self.entries
             .iter()
             .any(|e| e.flag.name == name && e.setting == Setting::Switch(State::On))

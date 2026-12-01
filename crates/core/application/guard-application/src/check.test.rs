@@ -13,11 +13,13 @@ use crate::{Refused, Target};
 struct Rules(Result<(Option<String>, String), &'static str>);
 
 impl RulesSource for Rules {
-    fn load(&self, _explicit: Option<&str>) -> Result<Loaded, Unloaded> {
+    fn load(&self, _explicit: Option<&str>, _upgrade: bool) -> Result<Loaded, Unloaded> {
         match &self.0 {
             Ok((path, yaml)) => Ok(Loaded {
                 path: path.clone(),
-                config: rules_config::parse(None, yaml).expect("a config"),
+                config: rules_config::inspect(yaml).config.expect("a config"),
+                generation: None,
+                upgraded: None,
                 note: path
                     .is_none()
                     .then(|| Box::new(rules_config::NoConfig) as Box<dyn Diagnostic>),
@@ -98,6 +100,7 @@ fn run(
             target,
             config: None,
             shell,
+            upgrade: false,
         },
         &wiring,
     )

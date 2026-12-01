@@ -25,6 +25,7 @@ mod companion;
 mod config;
 mod error;
 mod help;
+mod schema;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -38,6 +39,7 @@ pub use companion::{Format, LOADOUT};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{CliError, EN_US};
+pub use schema::Schemas;
 
 /// What the command line reads from its process besides its arguments.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -97,9 +99,15 @@ pub enum Command {
     /// prints, unless given).
     Loadout { format: String },
     /// Show the effective rules of the nearest config.
-    ConfigShow,
+    ConfigShow {
+        /// `--write-upgrades`.
+        write_upgrades: bool,
+    },
     /// List every problem the nearest config holds.
-    ConfigValidate,
+    ConfigValidate {
+        /// `--write-upgrades`.
+        write_upgrades: bool,
+    },
     /// Whether a command (or a file edit) would be blocked.
     Check {
         /// `--command`, if given.
@@ -110,7 +118,12 @@ pub enum Command {
         config: Option<String>,
         /// `--shell`: the dialect to parse the command as.
         shell: Option<String>,
+        /// `--write-upgrades`.
+        write_upgrades: bool,
     },
+    /// Print the JSON Schema of a generation of the config: the one its
+    /// `--schema-version` names (read at run), else the current one.
+    ConfigSchema { schema_version: Option<String> },
 }
 
 /// What a command found runs: the tree's actions.
@@ -121,7 +134,12 @@ enum Action {
     ConfigShow,
     ConfigValidate,
     Check,
+    ConfigSchema,
 }
+
+/// The switch of the commands that read a config: write an older
+/// generation back as the current one, keeping a backup.
+const WRITE_UPGRADES: &str = "write-upgrades";
 
 /// The name of the root's `--format`, and of `loadout`'s own.
 const FORMAT: &str = "format";
@@ -129,6 +147,9 @@ const FORMAT: &str = "format";
 /// The root's `--format` usage: clifmt's FormatUsage.
 const FORMAT_USAGE: &str = "Output format: json, yaml, toml, text, or markdown (default: text \
 on a terminal, json when output is piped or redirected)";
+
+/// The name of `config schema`'s flag.
+const SCHEMA_VERSION: &str = "schema-version";
 
 /// A command of `kind`, by its usage and short line, with no long text,
 /// examples, flags or commands of its own yet.
@@ -181,6 +202,11 @@ unreadable config rather than failing closed. {program} check answers a deny wit
             ),
             text("config", "path to rules YAML (default: search cwd)"),
             text("shell", "force a shell dialect for parsing"),
+                    Flag {
+            name: WRITE_UPGRADES,
+            usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
+            kind: FlagKind::Switch { shorthand: None },
+        },
         ],
         ..command(
             "check",
@@ -203,6 +229,11 @@ occupies in the file. With no config it says nothing is gated. A config that hol
 problems has no effective rules: `{program} config validate` lists them."
                 ),
                 example: format!("  {program} config show --format json"),
+                local: vec![        Flag {
+            name: WRITE_UPGRADES,
+            usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
+            kind: FlagKind::Switch { shorthand: None },
+        }],
                 ..command(
                     "show",
                     "Show the effective rules of the nearest config".to_string(),
@@ -215,10 +246,36 @@ rule it is in, the line and column, and what to write instead. It exits 0 when t
 valid (or none is found) and 48 when it is not."
                     .to_string(),
                 example: format!("  {program} config validate --format json"),
+                local: vec![        Flag {
+            name: WRITE_UPGRADES,
+            usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
+            kind: FlagKind::Switch { shorthand: None },
+        }],
                 ..command(
                     "validate",
                     "List every problem the nearest config holds".to_string(),
                     Kind::Runs(Action::ConfigValidate),
+                )
+            },
+            Spec {
+                long: format!(
+                    "schema prints the JSON Schema of a generation of {program}'s config, to check
+.ltk/config.yaml as it is written. The current generation is printed unless
+--schema-version names another; older generations are migrated when the config is
+read, and their schemas accept the shapes that were removed."
+                ),
+                example: format!(
+                    "  {program} config schema\n  {program} config schema --schema-version 1"
+                ),
+                local: vec![Flag {
+                    name: SCHEMA_VERSION,
+                    usage: "the generation to print (default: the current one)".to_string(),
+                    kind: FlagKind::Text { default: "" },
+                }],
+                ..command(
+                    "schema",
+                    "Print the JSON Schema of a generation of the config".to_string(),
+                    Kind::Runs(Action::ConfigSchema),
                 )
             },
         ],
@@ -333,13 +390,24 @@ pub fn parse(
                 Action::Loadout => Command::Loadout {
                     format: values.text(FORMAT).unwrap_or_default().to_string(),
                 },
-                Action::ConfigShow => Command::ConfigShow,
-                Action::ConfigValidate => Command::ConfigValidate,
+                Action::ConfigShow => Command::ConfigShow {
+                    write_upgrades: values.on(WRITE_UPGRADES),
+                },
+                Action::ConfigValidate => Command::ConfigValidate {
+                    write_upgrades: values.on(WRITE_UPGRADES),
+                },
                 Action::Check => Command::Check {
                     command: values.given("command").map(str::to_string),
                     path: values.given("path").map(str::to_string),
                     config: values.given("config").map(str::to_string),
                     shell: values.given("shell").map(str::to_string),
+                    write_upgrades: values.on(WRITE_UPGRADES),
+                },
+                Action::ConfigSchema => Command::ConfigSchema {
+                    schema_version: values
+                        .text(SCHEMA_VERSION)
+                        .filter(|text| !text.is_empty())
+                        .map(str::to_string),
                 },
             },
             globals: Globals {
@@ -396,6 +464,7 @@ fn usage(error: Usage) -> CliError {
 pub fn run(
     invocation: Invocation,
     context: &Context,
+    schemas: &dyn Schemas,
     catalog: &Catalog,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -404,7 +473,7 @@ pub fn run(
         invocation,
         context,
         catalog,
-        &Wiring::reading(&config::NoConfig),
+        &Wiring::reading(&config::NoConfig, schemas),
         out,
         err,
     )
@@ -425,13 +494,16 @@ pub struct Wiring<'a> {
     pub wrappers: &'a dyn WrapperExpander,
     /// The environment the guarded command runs in.
     pub environment: &'a dyn Environment,
+    /// The schemas `config schema` prints.
+    pub schemas: &'a dyn Schemas,
 }
 
 impl<'a> Wiring<'a> {
     /// A wiring that only inspects `config`: no config to decide against,
     /// no frontend, no wrapper, an empty environment.
-    pub fn reading(config: &'a dyn ConfigSource) -> Wiring<'a> {
+    pub fn reading(config: &'a dyn ConfigSource, schemas: &'a dyn Schemas) -> Wiring<'a> {
         Wiring {
+            schemas,
             config,
             rules: &config::NoConfig,
             submodules: &config::NoConfig,
@@ -456,30 +528,51 @@ pub fn run_with(
     let Invocation { command, globals } = invocation;
     let asked = globals.format.as_deref();
     let result = match command {
-        Command::ConfigShow | Command::ConfigValidate => {
+        Command::ConfigShow { write_upgrades } | Command::ConfigValidate { write_upgrades } => {
             let verb = match command {
-                Command::ConfigShow => config::Verb::Show,
+                Command::ConfigShow { .. } => config::Verb::Show,
                 _ => config::Verb::Validate,
             };
-            return config::run(verb, asked, context, catalog, wiring.config, out, err);
+            return config::run(
+                (verb, write_upgrades),
+                asked,
+                context,
+                catalog,
+                wiring.config,
+                out,
+                err,
+            );
         }
         Command::Check {
             command,
             path,
             config,
             shell,
+            write_upgrades,
         } => {
             let request = check::Args {
                 command,
                 path,
                 config,
                 shell,
+                write_upgrades,
             };
             return check::run(request, asked, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
         Command::Loadout { format } => companion::loadout(&format, out),
+        Command::ConfigSchema { schema_version } => {
+            return config::schema(
+                wiring.schemas,
+                schema_version.as_deref(),
+                asked,
+                context,
+                catalog,
+                out,
+                err,
+            );
+        }
     };
     match result {
         Ok(()) => 0,

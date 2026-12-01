@@ -4,7 +4,11 @@
   "title": "ltk config show --format json",
   "description": "The effective rules of the nearest config, as ltk reads them. With no config found, only format, config_path (null) and gating (false) are present.",
   "type": "object",
-  "required": ["format", "config_path", "gating"],
+  "required": [
+    "format",
+    "config_path",
+    "gating"
+  ],
   "additionalProperties": false,
   "properties": {
     "format": {
@@ -13,7 +17,10 @@
     },
     "config_path": {
       "description": "The config found, null when none was.",
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "gating": {
       "description": "Whether a config was found, so rules gate at all.",
@@ -21,41 +28,134 @@
     },
     "schema_version": {
       "description": "The format stamp as written in the file; null when unstamped.",
-      "type": ["integer", "null"],
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 1
     },
-    "defaults": { "$ref": "#/$defs/defaults" },
+    "generation": {
+      "description": "The generation the file was written as; present when a config was found. A file of an older generation is read as its migration to the current one, which is no problem.",
+      "type": "object",
+      "required": [
+        "found",
+        "current",
+        "migrated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "found": {
+          "description": "0 for a file with no stamp.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "current": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "migrated": {
+          "description": "Whether found is older than current.",
+          "type": "boolean"
+        }
+      }
+    },
+    "upgraded": {
+      "description": "Present when the file was written as the current generation (--write-upgrades); the old bytes are kept at backup.",
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "backup"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "backup": {
+          "type": "string"
+        }
+      }
+    },
+    "defaults": {
+      "$ref": "#/$defs/defaults"
+    },
     "rules": {
       "description": "Command rules, in file order.",
       "type": "array",
-      "items": { "$ref": "#/$defs/rule" }
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
     },
     "path_rules": {
       "description": "File-edit rules, in file order.",
       "type": "array",
-      "items": { "$ref": "#/$defs/rule" }
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
     }
   },
   "$defs": {
     "defaults": {
       "description": "The defaults, every one filled in.",
       "type": "object",
-      "required": ["shell", "on_parse_error", "repeat_window_seconds", "repeat_delay_seconds"],
+      "required": [
+        "shell",
+        "on_parse_error",
+        "repeat_window_seconds",
+        "repeat_delay_seconds"
+      ],
       "additionalProperties": false,
       "properties": {
         "shell": {
           "description": "The dialect when nothing else names one; null: the resolver's own.",
-          "type": ["string", "null"],
-          "enum": ["sh", "bash", "zsh", "mksh", "pwsh", "cmd", null]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "sh",
+            "bash",
+            "zsh",
+            "mksh",
+            "pwsh",
+            "cmd",
+            null
+          ]
         },
-        "on_parse_error": { "enum": ["allow", "deny"] },
-        "repeat_window_seconds": { "type": "integer", "minimum": 0 },
-        "repeat_delay_seconds": { "type": "integer", "minimum": 0 }
+        "on_parse_error": {
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "repeat_window_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repeat_delay_seconds": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "rule": {
       "type": "object",
-      "required": ["index", "id", "kind", "match", "action", "mode", "message", "suggest"],
+      "required": [
+        "index",
+        "id",
+        "kind",
+        "match",
+        "action",
+        "mode",
+        "message",
+        "suggest"
+      ],
       "additionalProperties": false,
       "properties": {
         "index": {
@@ -63,15 +163,44 @@
           "type": "integer",
           "minimum": 0
         },
-        "id": { "type": "string" },
-        "kind": { "enum": ["command", "path"] },
-        "match": {
-          "oneOf": [{ "$ref": "#/$defs/command_match" }, { "$ref": "#/$defs/path_match" }]
+        "id": {
+          "type": "string"
         },
-        "action": { "enum": ["allow", "deny"] },
-        "mode": { "enum": ["enable", "confirm", "disable"] },
-        "message": { "type": "string" },
-        "suggest": { "type": "string" },
+        "kind": {
+          "enum": [
+            "command",
+            "path"
+          ]
+        },
+        "match": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/command_match"
+            },
+            {
+              "$ref": "#/$defs/path_match"
+            }
+          ]
+        },
+        "action": {
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "enable",
+            "confirm",
+            "disable"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "suggest": {
+          "type": "string"
+        },
         "window_seconds": {
           "description": "A confirm rule's window, resolved against the defaults.",
           "type": "integer",
@@ -82,50 +211,107 @@
           "type": "integer",
           "minimum": 0
         },
-        "span": { "$ref": "#/$defs/span" }
+        "span": {
+          "$ref": "#/$defs/span"
+        }
       }
     },
     "command_match": {
       "type": "object",
-      "required": ["command", "align", "args_any", "args_all", "unless", "backgrounded", "shells"],
+      "required": [
+        "command",
+        "align",
+        "args_any",
+        "args_all",
+        "unless",
+        "backgrounded",
+        "shells"
+      ],
       "additionalProperties": false,
       "properties": {
         "command": {
           "description": "[program, operand...], each an anchored RE2 pattern over one argv element.",
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
-        "align": { "enum": ["subsequence", "prefix", "exact"] },
-        "args_any": { "type": "array", "items": { "type": "string" } },
-        "args_all": { "type": "array", "items": { "type": "string" } },
-        "unless": { "type": "array", "items": { "type": "string" } },
-        "backgrounded": { "type": "boolean" },
+        "align": {
+          "enum": [
+            "subsequence",
+            "prefix",
+            "exact"
+          ]
+        },
+        "args_any": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "args_all": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unless": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "backgrounded": {
+          "type": "boolean"
+        },
         "shells": {
           "type": "array",
-          "items": { "enum": ["sh", "bash", "zsh", "mksh", "pwsh", "cmd"] }
+          "items": {
+            "enum": [
+              "sh",
+              "bash",
+              "zsh",
+              "mksh",
+              "pwsh",
+              "cmd"
+            ]
+          }
         }
       }
     },
     "path_match": {
       "type": "object",
-      "required": ["path"],
+      "required": [
+        "path"
+      ],
       "additionalProperties": false,
       "properties": {
         "path": {
           "description": "Doublestar globs; a trailing / is the whole subtree; @submodules is every submodule.",
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
     "span": {
       "description": "The lines the rule occupies in the file, 1-based and inclusive.",
       "type": "object",
-      "required": ["start_line", "end_line"],
+      "required": [
+        "start_line",
+        "end_line"
+      ],
       "additionalProperties": false,
       "properties": {
-        "start_line": { "type": "integer", "minimum": 1 },
-        "end_line": { "type": "integer", "minimum": 1 }
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     }
   }

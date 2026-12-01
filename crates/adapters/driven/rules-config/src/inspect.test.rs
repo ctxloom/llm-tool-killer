@@ -74,13 +74,106 @@ fn test_an_empty_document_is_valid_with_no_stamp() {
 }
 
 #[test]
-fn test_the_extensions_version_key_is_an_unknown_key_at_its_line() {
+fn test_the_extensions_version_key_is_a_generation_0_file_that_migrates() {
     let inspected = inspect("version: 1\nrules: []\n");
+    assert_eq!(said(&inspected), vec![]);
+    assert!(inspected.config.is_some());
+    let generation = inspected.generation.expect("a generation");
     assert_eq!(
-        said(&inspected),
-        vec![(s("rules-config-unknown-key"), None, s("version"), 1, 1)]
+        (generation.found, generation.current, generation.migrated()),
+        (0, 2, true)
     );
-    assert!(inspected.config.is_none());
+    assert_eq!(inspected.schema_version, None);
+}
+
+#[test]
+fn test_a_current_generation_file_is_not_migrated() {
+    let inspected = inspect("schema_version: 2\nrules: []\n");
+    let generation = inspected.generation.expect("a generation");
+    assert_eq!((generation.found, generation.migrated()), (2, false));
+    assert_eq!(inspected.schema_version, Some(2));
+}
+
+#[test]
+fn test_the_old_shapes_load_as_their_current_form_with_their_rules_placed() {
+    // A scalar command, a scalar path in a path rule, min_operands, and a
+    // command rule that only names a path (which becomes a path rule).
+    let yaml = "rules:\n  - id: a\n    message: no\n    match:\n      command: git push\n  - id: \
+                b\n    message: no\n    match:\n      path: '*.rs'\n  - id: c\n    message: \
+                no\n    match:\n      command: [git]\n      min_operands: 2\npath_rules:\n  - id: \
+                p\n    message: no\n    match:\n      path: vendor/\n";
+    let inspected = inspect(yaml);
+    assert_eq!(said(&inspected), vec![]);
+    let config = inspected.config.expect("loads");
+    assert_eq!(
+        config
+            .rules
+            .iter()
+            .map(|r| r.rule.id.as_str())
+            .collect::<Vec<_>>(),
+        ["a", "c"]
+    );
+    assert_eq!(
+        config
+            .path_rules
+            .iter()
+            .map(|r| r.rule.id.as_str())
+            .collect::<Vec<_>>(),
+        ["p", "b"]
+    );
+    assert_eq!(config.rules[0].matching.command[1].source(), "push");
+    assert_eq!(config.rules[1].matching.command.len(), 3);
+    assert_eq!(
+        inspected.spans.rules,
+        vec![
+            Span {
+                start_line: 2,
+                end_line: 5
+            },
+            Span {
+                start_line: 10,
+                end_line: 14
+            }
+        ]
+    );
+    assert_eq!(
+        inspected.spans.path_rules,
+        vec![
+            Span {
+                start_line: 16,
+                end_line: 19
+            },
+            Span {
+                start_line: 6,
+                end_line: 9
+            }
+        ]
+    );
+}
+
+#[test]
+fn test_a_problem_in_a_migrated_rule_is_placed_where_the_file_has_it() {
+    // `b` becomes the file's only path rule; its glob is invalid.
+    let yaml = "rules:\n  - id: a\n    message: no\n    match: {command: [git]}\n  - id: b\n    \
+                message: no\n    match:\n      path: '[a'\n";
+    let found = said(&inspect(yaml));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "command-rules-invalid-glob");
+    assert_eq!(
+        (found[0].1.as_deref(), found[0].2.as_str()),
+        (Some("b"), "rules[1].match.path")
+    );
+    assert_eq!(found[0].3, 8);
+}
+
+#[test]
+fn test_what_no_step_can_say_is_refused_with_its_removed_form() {
+    let yaml =
+        "rules:\n  - id: a\n    message: no\n    match:\n      command: [git]\n      align: \
+                exact\n      min_operands: 2\n";
+    let found = said(&inspect(yaml));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "command-rules-removed-min-operands");
 }
 
 #[test]
@@ -119,14 +212,14 @@ fn test_every_unknown_key_is_listed_at_its_own_place() {
 
 #[test]
 fn test_a_scalar_match_command_is_a_removed_form_at_its_key() {
-    let yaml = "rules:\n  - id: a\n    message: no\n    match:\n      command: git push\n";
+    let yaml = "schema_version: 2\nrules:\n  - id: a\n    message: no\n    match:\n      command: git push\n";
     assert_eq!(
         said(&inspect(yaml)),
         vec![(
             s("command-rules-removed-scalar-command"),
             Some(s("a")),
             s("rules[0].match.command"),
-            5,
+            6,
             7
         )]
     );
@@ -134,7 +227,7 @@ fn test_a_scalar_match_command_is_a_removed_form_at_its_key() {
 
 #[test]
 fn test_every_removed_form_is_listed_not_only_the_first() {
-    let yaml = "rules:\n  - id: a\n    message: no\n    match:\n      command: [git]\n      \
+    let yaml = "schema_version: 2\nrules:\n  - id: a\n    message: no\n    match:\n      command: [git]\n      \
                 min_operands: 2\n  - id: b\n    message: no\n    match:\n      path: ['*.rs']\n";
     let codes: Vec<String> = said(&inspect(yaml)).into_iter().map(|p| p.0).collect();
     assert_eq!(
@@ -148,24 +241,32 @@ fn test_every_removed_form_is_listed_not_only_the_first() {
 
 #[test]
 fn test_a_string_match_path_is_a_decode_problem_with_its_line() {
-    let yaml = "path_rules:\n  - id: p\n    message: no\n    match:\n      path: '*.rs'\n";
+    let yaml = "schema_version: 2\npath_rules:\n  - id: p\n    message: no\n    match:\n      path: '*.rs'\n";
     let found = said(&inspect(yaml));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, "rules-config-decode");
     assert_eq!(found[0].1.as_deref(), Some("p"));
     assert_eq!(found[0].2, "path_rules[0].match.path");
-    assert_eq!(found[0].3, 5);
+    assert_eq!(found[0].3, 6);
 }
 
 #[test]
 fn test_the_stamp_is_judged_at_its_line() {
     assert_eq!(
-        said(&inspect("rules: []\nschema_version: 2\n")),
+        said(&inspect("rules: []\nschema_version: 3\n")),
         vec![(s("rules-config-too-new"), None, s("schema_version"), 2, 17)]
     );
+    // Generation 0 is read: it is what an unstamped file is.
+    assert_eq!(said(&inspect("schema_version: 0\n")), vec![]);
     assert_eq!(
-        said(&inspect("schema_version: 0\n")),
-        vec![(s("rules-config-too-old"), None, s("schema_version"), 1, 17)]
+        said(&inspect("schema_version: -1\n")),
+        vec![(
+            s("rules-config-version-not-an-integer"),
+            None,
+            s("schema_version"),
+            1,
+            17
+        )]
     );
     assert_eq!(
         said(&inspect("schema_version: one\n")),
@@ -269,8 +370,10 @@ fn test_inspection_agrees_with_the_one_refusal_reader_on_every_config_case() {
     let cases = corpus();
     assert!(cases.len() > 100, "the corpus is read");
     let mut disagreements = Vec::new();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/configs");
+    let fs = file_system::Os::new(os::host(), &dir).expect("the fixtures dir");
     for (name, text) in cases {
-        let read = crate::parse(None, &text);
+        let read = crate::load(&fs, Path::new(&name)).map(|loaded| loaded.config().clone());
         let inspected = inspect(&text);
         match (&read, inspected.problems.is_empty()) {
             (Ok(config), true) => {

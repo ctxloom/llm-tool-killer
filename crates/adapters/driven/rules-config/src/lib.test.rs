@@ -12,7 +12,7 @@ use file_system::{Fs, Perms, Rooted};
 use presentation::Catalog;
 use serde_json::{json, Value};
 
-use super::{discover, parse, read, LoadError, LoadProblem, NoConfig, ReadError, SEARCHED};
+use super::{discover, read, LoadError, LoadProblem, NoConfig, ReadError, SEARCHED};
 
 /// Go's verdict on one config case.
 #[derive(serde::Deserialize, Debug)]
@@ -84,7 +84,7 @@ fn catalog() -> Catalog {
 }
 
 /// A config's meaning in the shape Go's harness writes it.
-fn meaning(config: &Config) -> Value {
+pub(super) fn meaning(config: &Config) -> Value {
     fn patterns(ps: &[command_rules::Pattern]) -> Vec<&str> {
         ps.iter().map(|p| p.source()).collect()
     }
@@ -237,8 +237,22 @@ fn test_every_config_case_reads_as_gos_but_the_divergences() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// The config `text` holds, read through a file as every config is, its
+/// refusal naming `source`.
+pub(super) fn parse(source: Option<&str>, text: &str) -> Result<Config, LoadError> {
+    let fs = tree(&[("/w/config.yaml", text)], &[], "/w");
+    match read(&fs, &at("/w/config.yaml")) {
+        Ok(config) => Ok(config),
+        Err(ReadError::Refused(mut error)) => {
+            error.source = source.map(str::to_string);
+            Err(error)
+        }
+        Err(other) => panic!("not a refusal: {other}"),
+    }
+}
+
 /// The code of `text`'s refusal, as the loader or the rule language says.
-fn refused(text: &str) -> String {
+pub(super) fn refused(text: &str) -> String {
     let error = parse(None, text).expect_err("refused");
     rule_language(&error)
         .map(|report| report.code().to_string())
@@ -246,8 +260,9 @@ fn refused(text: &str) -> String {
 }
 
 // The config-versioning rule: an unstamped file, an empty one and a
-// comment-only one are generation 1; 0, 2 and a non-integer are refused;
-// the old `version: 1` is no stamp (L13), refused for its unknown key.
+// comment-only one are generation 0 (the extension's `version: 1` among
+// them), and the stamps 0 to 2 are read, each migrated to generation 2;
+// 3 is too new and a non-integer is refused.
 #[test]
 fn test_configs_are_read_to_the_versioning_rule() {
     for unstamped in [
@@ -255,19 +270,27 @@ fn test_configs_are_read_to_the_versioning_rule() {
         "# nothing\n",
         "rules: []\n",
         "defaults: {shell: bash}\n",
+        "version: 1\n",
     ] {
         assert!(parse(None, unstamped).is_ok(), "{unstamped:?}");
     }
     assert_eq!(parse(None, ""), Ok(Config::empty()));
-    assert!(parse(None, "schema_version: 1\n").is_ok());
-    assert_eq!(refused("schema_version: 0\n"), "rules-config-too-old");
-    assert_eq!(refused("schema_version: 2\n"), "rules-config-too-new");
+    for stamped in 0..=super::CURRENT {
+        assert!(
+            parse(None, &format!("schema_version: {stamped}\n")).is_ok(),
+            "{stamped}"
+        );
+    }
+    assert_eq!(refused("schema_version: 3\n"), "rules-config-too-new");
     assert_eq!(
         refused("schema_version: one\n"),
         "rules-config-version-not-an-integer"
     );
-    assert_eq!(refused("version: 1\n"), "rules-config-decode");
-    let error = parse(Some(".ltk/config.yaml"), "schema_version: 2\n").expect_err("refused");
+    assert_eq!(
+        refused("schema_version: 2\nbogus: 1\n"),
+        "rules-config-decode"
+    );
+    let error = parse(Some(".ltk/config.yaml"), "schema_version: 3\n").expect_err("refused");
     assert_eq!(error.kind, super::KIND);
     assert_eq!(error.source.as_deref(), Some(".ltk/config.yaml"));
 }
@@ -277,7 +300,8 @@ fn test_configs_are_read_to_the_versioning_rule() {
 // unknown) and before an unknown key ahead of it in the match.
 #[test]
 fn test_each_removed_form_names_its_replacement() {
-    let rule = |m: &str| format!("rules:\n  - id: a\n    message: no\n    match:\n{m}");
+    let rule =
+        |m: &str| format!("schema_version: 2\nrules:\n  - id: a\n    message: no\n    match:\n{m}");
     for (m, code) in [
         (
             "      unless_arg_contains: ['@']\n",
@@ -305,7 +329,7 @@ fn test_each_removed_form_names_its_replacement() {
     // A path rule's `path` is no removed form, nor is a list command.
     assert!(parse(
         None,
-        "path_rules:\n  - id: p\n    message: no\n    match: {path: [x]}\n"
+        "schema_version: 2\npath_rules:\n  - id: p\n    message: no\n    match: {path: [x]}\n"
     )
     .is_ok());
     assert!(parse(None, &rule("      command: [git]\n")).is_ok());
@@ -334,13 +358,13 @@ fn test_each_removed_form_names_its_replacement() {
 
 /// `path` (written `/w/a`) under the host's top, so a test's paths are
 /// absolute on every host.
-fn at(path: &str) -> PathBuf {
+pub(super) fn at(path: &str) -> PathBuf {
     Path::new(os::host().flavor().top()).join(path.trim_start_matches('/'))
 }
 
 /// A temporary tree holding `files` (paths with their text) and the
 /// directories `dirs`, its working directory `cwd`.
-fn tree(files: &[(&str, &str)], dirs: &[&str], cwd: &str) -> Rooted {
+pub(super) fn tree(files: &[(&str, &str)], dirs: &[&str], cwd: &str) -> Rooted {
     let fs = Rooted::temp_with_cwd(&at(cwd)).expect("a temporary tree");
     for dir in dirs.iter().copied().chain([cwd]) {
         fs.create_dir_all(&at(dir), os::Mode::DIR)
@@ -434,8 +458,8 @@ fn test_no_config_is_the_built_in_allow_all_with_gos_note() {
 fn test_a_config_is_read_through_the_seam() {
     let fs = tree(
         &[
-            ("/w/.ltk.yaml", "schema_version: 1\n"),
-            ("/w/bad.yaml", "schema_version: 2\n"),
+            ("/w/.ltk.yaml", "schema_version: 2\n"),
+            ("/w/bad.yaml", "schema_version: 3\n"),
         ],
         &[],
         "/w",

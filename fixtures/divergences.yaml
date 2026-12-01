@@ -49,7 +49,7 @@ divergences:
   - id: no-write-upgrades-flag
     ruling: L9
     go: "A root `--write-upgrades` switch every command inherits, which can never fire (one generation, no migration steps); the help lists it under every command."
-    rust: "No `--write-upgrades`: it is an unknown flag, and no help lists it, so the flag columns align without it and `loadout`'s help has no Global Flags section."
+    rust: "No root `--write-upgrades`: no help lists it as a global flag, so the flag columns align without it and `loadout`'s help has no Global Flags section. `check`, `config show` and `config validate` take it as a flag of their own (the old file is kept as `<file>.pre-<generation>`, and only a config with no problem is written)."
     surface:
       - ["--help"]
       - ["-h"]
@@ -162,19 +162,339 @@ divergences:
     ruling: L10
     go: "The loadout document as cmd/ltk/loadout.yaml has it."
     rust: "Go's document with the owner's seven approved factual corrections (guard-cli's fixtures/reviewed.rs), which the loadout tests apply to Go's recorded bytes."
-  - id: unstamped-config-reads-as-current
-    ruling: "the config-versioning rule (owner; taskloom cd0c654; plan §4.1): an unstamped file is the oldest generation, and a kind with no steps reads it as current"
-    go: "A config with no schema_version (an empty file, a comment-only one, `--config /dev/null`, a hand-written one with no stamp) is refused: schema_version 0, older than the oldest format, so the hook denies every guarded call."
-    rust: "It reads as generation 1. schema_version 0, anything above 1 and a stamp that is no integer are still refused. A file stamped with the old `version: 1` is still refused (L13: no legacy key), for its unknown key `version` rather than as too old."
+  - id: unstamped-config-reads-as-generation-0
+    ruling: "the owner's Q2 (c), 2026-11-30: ltk adopts tidemark, which migrates the old shapes forward; the config-versioning rule (owner; taskloom cd0c654; plan §4.1): an unstamped file is the oldest generation"
+    go: "A config with no schema_version (an empty file, a comment-only one, `--config /dev/null`, a hand-written one with no stamp, and the extension's `version: 1`) is refused: schema_version 0, older than the oldest format, so the hook denies every guarded call. A file stamped `schema_version: 0` is refused the same way."
+    rust: "Such a file, or one stamped 0, is generation 0 and is migrated to the current generation in memory (rules-config's generations): a top-level `version` is dropped, then generation 1's steps run. The file on disk is never rewritten unless `--write-upgrades` asks. A stamp above the current generation, or that is no integer, is still refused."
     configs:
       - version-unstamped-empty
       - version-unstamped-comment-only
       - version-unstamped-rules
+      - version-stamped-0
+      - version-legacy-key
+      - version-legacy-key-unless-arg-contains
+      - machine-11964d6d
+      - machine-955fd33b
+      - machine-ce0d4d66
+      - machine-d0e4a56c
+  - id: generation-2-is-current
+    ruling: "the owner's Q2 (c), 2026-11-30 (tidemark); plan §Generations (T): generation 1 is Go 0.7's schema read leniently, generation 2 is the same schema decoded strictly and is the one this build writes"
+    go: "`schema_version: 2` is refused as written by a newer format; this binary reads up to 1. The Go binary refuses a generation-2 file, which is why nothing here rewrites a config unasked."
+    rust: "`schema_version: 2` is the current generation and reads. 3 and above are refused as too new."
+    configs:
+      - version-stamped-2
+  - id: removed-forms-migrate-in-generation-1
+    ruling: "the owner's Q2 (c), 2026-11-30 (tidemark: the old shapes are migrated forward); plan §Generations (T), step 1 to 2, per Go's fix texts (Q4 default)"
+    go: "A config stamped 1 that holds a removed shape (a scalar `match.command`, a scalar or a command rule's `match.path`, `min_operands`, `unless_arg_contains`) is refused, naming the line that replaces it."
+    rust: "In a generation-1 (or generation-0) file each shape is rewritten as that line says (a scalar command as its words, each escaped; `min_operands` as that many `.*` operand patterns; `unless_arg_contains` as `.*text.*` in `unless`; a command rule with a `path` alone moved under `path_rules`) and the file reads as its current form. A shape the line cannot say (`min_operands` beside `align: exact`, a `path` beside command keys) is refused with the same removed-form diagnostic. A generation-2 file with one is refused as Go refuses it. A rule that is invalid beyond its removed shape is refused for that, where Go named the removed shape first."
+    configs:
+      - removed-scalar-command
+      - removed-match-path
+      - removed-min-operands
+      - removed-unless-arg-contains
+      - removed-in-second-rule
   - id: yaml-go-reads-and-serde-saphyr-refuses
     ruling: "L5 (a): refused with a coded diagnostic naming the construct, not widened upstream; none of the configs on this machine uses one"
     go: "yaml.v3 reads YAML 1.1 bools (yes, on, True, TRUE) into a typed bool; integers in other radixes and spellings (0x1e, +10, 1_0, 010 as octal 8, 10.0); anchors and aliases; tags (!!str); a `---` document start; a trailing comma in a flow list; a UTF-16 file with a byte-order mark."
-    rust: "serde-saphyr (YAML 1.2) reads bools as true or false only, and anchors, aliases, tags and document markers as Go does, so those cases no longer diverge. It refuses the integer spellings below: seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8)."
+    rust: "tidemark-yaml's reader (serde-saphyr, YAML 1.2, strict booleans) reads bools as true or false only, so `yes` and `on` are strings and refused where a bool is wanted; anchors, aliases, tags and document markers are read as Go does, so those cases no longer diverge. It refuses the integer spellings below: seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8)."
     configs:
+      - yaml-bool-on
+      - yaml-bool-yes
+      - yaml-int-hex
+      - yaml-int-plus
+      - yaml-int-underscore
+      - yaml-int-leading-zero
+      - yaml-int-float
+  - id: quoted-scalars-read-as-their-type
+    ruling: "the one strict reader (owner, 2026-10-31): every scalar is its text, read as the field's type asks, quoted or not. ESCALATED (S1): this widens what Go accepts, which no ruling names"
+    go: "A quoted scalar is a string, so `schema_version: \"1\"`, `backgrounded: 'true'` and `window_seconds: '10'` do not decode into the int or bool field, and the config is refused (the hook denies every guarded call)."
+    rust: "serde-saphyr reads a quoted scalar as the field's type asks, so each reads as the 1, true or 10 it spells, and the config loads."
+    configs:
+      - version-quoted
+      - yaml-bool-quoted
+      - yaml-int-quoted
+  - id: load-refusals-in-rules-configs-words
+    ruling: "the one strict reader (owner, 2026-10-31); parity is by code and args (plan §4.1)"
+    go: "A config refused before the rule language (its version, its YAML, its decode) is worded by Go's schemaver and yaml.v3 (`ltk config: schema_version 0: older than ...`, `yaml: unmarshal errors: line 3: field bogus not found in type rules.Defaults`)."
+    rust: "The same configs are refused, by rules-config's stamp check and serde-saphyr's strict decode, with rules-config's codes and words. A refusal by the rule language itself (Go's RuleError) is Go's, word for word."
+  - id: invalid-pattern-detail-in-regexs-words
+    ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the regex engine's. ESCALATED (S1): confirm the reading"
+    go: "A pattern that does not compile is refused with Go regexp's account: `invalid pattern \"(push\": error parsing regexp: missing closing ): ...`."
+    rust: "The same rule, field, pattern and hint, with regex's account (or the RE2 translation's) in place of Go regexp's."
+  - id: system-error-detail-in-the-hosts-words
+    ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the operating system's account of a failed read. ESCALATED (S2): confirm the reading"
+    go: "A .gitmodules or .git that exists and cannot be read is refused with Go's os error: `read /repo/.gitmodules: open /repo/.gitmodules: permission denied`."
+    rust: "The same refusal, at the same path, with Rust's account of the failure in place of Go's (`read /repo/.gitmodules: Permission denied (os error 13)`)."
+  - id: posix-declaration-assignments-seen
+    ruling: "a gap Go has, closed in the port only (10-21 decision, kept in the plan's section 0): assignments in declarations"
+    go: "A declaration builtin's assignments (`export X=git`, `declare`, `local`, `typeset`, `readonly`) are walked for the calls in them and recorded nowhere, so `export X=git; $X push --force` runs `push --force`."
+    rust: "The same walk, and the assignments recorded: later commands expand against them, so that line runs `git push --force`. An associative array (`declare -A`) is still recorded nowhere."
+    lowering:
+      - [bash, "readonly R=git; $R push"]
+      - [zsh, "readonly R=git; $R push"]
+      - [mksh, "readonly R=git; $R push"]
+      - [bash, "export X=git; $X push --force"]
+      - [zsh, "export X=git; $X push --force"]
+      - [mksh, "export X=git; $X push --force"]
+      - [bash, "export X=git Y=push; $X $Y --force"]
+      - [zsh, "export X=git Y=push; $X $Y --force"]
+      - [mksh, "export X=git Y=push; $X $Y --force"]
+      - [bash, "declare X=git; $X push --force"]
+      - [zsh, "declare X=git; $X push --force"]
+      - [bash, "local X=git; $X push --force"]
+      - [zsh, "local X=git; $X push --force"]
+      - [mksh, "local X=git; $X push --force"]
+      - [bash, "typeset X=git; $X push --force"]
+      - [zsh, "typeset X=git; $X push --force"]
+      - [mksh, "typeset X=git; $X push --force"]
+      - [bash, "readonly X=git; $X push --force"]
+      - [zsh, "readonly X=git; $X push --force"]
+      - [mksh, "readonly X=git; $X push --force"]
+      - [bash, "export -n X=git; $X push"]
+      - [zsh, "export -n X=git; $X push"]
+      - [mksh, "export -n X=git; $X push"]
+      - [bash, "declare -x X=git; $X push"]
+      - [zsh, "declare -x X=git; $X push"]
+  - id: posix-here-doc-bodies-captured
+    ruling: "a gap Go has, closed in the port only (10-21 decision, kept in the plan's section 0): here-doc bodies"
+    go: "An unquoted here-document's body is not expanded for the command it feeds, so `cat <<EOF` over a body holding `$(git push --force)` has no nested script."
+    rust: "The body is expanded as Go's Document expands one, and each substitution in it is a nested script of the command it feeds; a quoted delimiter's body is literal, as in Go. The redirect itself is Go's."
+    lowering:
+      - [sh, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [bash, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [zsh, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [mksh, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [sh, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [bash, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [zsh, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [mksh, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [sh, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [bash, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [zsh, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [mksh, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [sh, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [bash, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [zsh, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [mksh, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [sh, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [bash, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [zsh, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [mksh, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [sh, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [bash, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [zsh, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [mksh, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [sh, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [bash, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [zsh, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [mksh, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [sh, "cat <<EOF\n$(touch canary)\nEOF"]
+      - [bash, "cat <<EOF\n$(touch canary)\nEOF"]
+      - [zsh, "cat <<EOF\n$(touch canary)\nEOF"]
+      - [mksh, "cat <<EOF\n$(touch canary)\nEOF"]
+  - id: posix-arrays-expand
+    ruling: "a gap Go has, closed in the port only (10-21 decision, kept in the plan's section 0): array expansion"
+    go: "An array assignment (`cmd=(git push --force)`) records the empty string, so `\"${cmd[@]}\"`, `${cmd[0]}`, `$cmd` and `${#cmd[@]}` expand as an unset variable's."
+    rust: "The array keeps its elements (by index, `+=` appending, `declare -a` and `local -a` too), and each expansion gives bash's answer: the elements, one, the first, the count. The assignment in the graph is still Go's empty value."
+    lowering:
+      - [bash, "arr=(a b c); echo \"${arr[@]}\""]
+      - [zsh, "arr=(a b c); echo \"${arr[@]}\""]
+      - [mksh, "arr=(a b c); echo \"${arr[@]}\""]
+      - [bash, "cmd=(git push --force); \"${cmd[@]}\""]
+      - [zsh, "cmd=(git push --force); \"${cmd[@]}\""]
+      - [mksh, "cmd=(git push --force); \"${cmd[@]}\""]
+      - [bash, "cmd=(git push --force); ${cmd[@]}"]
+      - [zsh, "cmd=(git push --force); ${cmd[@]}"]
+      - [mksh, "cmd=(git push --force); ${cmd[@]}"]
+      - [bash, "cmd=(git push --force); ${cmd[*]}"]
+      - [zsh, "cmd=(git push --force); ${cmd[*]}"]
+      - [mksh, "cmd=(git push --force); ${cmd[*]}"]
+      - [bash, "cmd=(git push --force); \"${cmd[*]}\""]
+      - [zsh, "cmd=(git push --force); \"${cmd[*]}\""]
+      - [mksh, "cmd=(git push --force); \"${cmd[*]}\""]
+      - [bash, "cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}"]
+      - [zsh, "cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}"]
+      - [mksh, "cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}"]
+      - [bash, "cmd=(git push --force); echo ${#cmd[@]}"]
+      - [zsh, "cmd=(git push --force); echo ${#cmd[@]}"]
+      - [mksh, "cmd=(git push --force); echo ${#cmd[@]}"]
+      - [bash, "cmd=(git push --force); $cmd"]
+      - [zsh, "cmd=(git push --force); $cmd"]
+      - [mksh, "cmd=(git push --force); $cmd"]
+      - [bash, "cmd=(git); cmd+=(push --force); \"${cmd[@]}\""]
+      - [zsh, "cmd=(git); cmd+=(push --force); \"${cmd[@]}\""]
+      - [mksh, "cmd=(git); cmd+=(push --force); \"${cmd[@]}\""]
+      - [bash, "declare -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [zsh, "declare -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [bash, "local -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [zsh, "local -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [mksh, "local -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [bash, "cmd=(git 'push' \"--force\"); \"${cmd[@]}\""]
+      - [zsh, "cmd=(git 'push' \"--force\"); \"${cmd[@]}\""]
+      - [mksh, "cmd=(git 'push' \"--force\"); \"${cmd[@]}\""]
+      - [bash, "cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\""]
+      - [zsh, "cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\""]
+      - [mksh, "cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\""]
+      - [bash, "p=git; cmd=($p push); \"${cmd[@]}\""]
+      - [zsh, "p=git; cmd=($p push); \"${cmd[@]}\""]
+      - [mksh, "p=git; cmd=($p push); \"${cmd[@]}\""]
+      - [bash, "cmd=(git push --force); x=${cmd[@]}; $x"]
+      - [zsh, "cmd=(git push --force); x=${cmd[@]}; $x"]
+      - [mksh, "cmd=(git push --force); x=${cmd[@]}; $x"]
+      - [bash, "cmd=(\"git push\"); ${cmd[@]}"]
+      - [zsh, "cmd=(\"git push\"); ${cmd[@]}"]
+      - [mksh, "cmd=(\"git push\"); ${cmd[@]}"]
+      - [bash, "x=(a b); echo ${x[1]}"]
+      - [zsh, "x=(a b); echo ${x[1]}"]
+      - [mksh, "x=(a b); echo ${x[1]}"]
+  - id: posix-zsh-and-mksh-as-bash
+    ruling: "L4 (a): zsh and mksh are parsed as bash; their own syntax is a parse failure, which on_parse_error decides"
+    go: "zsh is parsed as mvdan's zsh variant and mksh as its MirBSD Korn: zsh-only syntax (`${(U)x}`, `$\"...\"` kept literal, extended globs as literal text) and mksh's (`|&` as a coprocess, no `declare`, no `<( )`, no c-style for) are read as those shells read them."
+    rust: "Both are read as bash, the script stamped with the asked dialect: where bash and the dialect read a line differently, the line lowers as bash lowers it, or is refused where bash refuses it."
+    lowering:
+      - [zsh, "00${}0"]
+      - [zsh, "bare redirect (nil Cmd)"]
+      - [zsh, "case $x in a) go test;& b) go vet;;& *) true;; esac"]
+      - [mksh, "case $x in a) go test;& b) go vet;;& *) true;; esac"]
+      - [zsh, "coproc git push --force"]
+      - [mksh, "coproc git push --force"]
+      - [zsh, "coproc x { echo hi; }"]
+      - [mksh, "coproc x { echo hi; }"]
+      - [mksh, "diff <(git push --force) b"]
+      - [mksh, "diff <(git show HEAD:a) >(tee out) b"]
+      - [mksh, "diff <(go test ./...) <(true)"]
+      - [mksh, "diff <(go test) f"]
+      - [zsh, "echo \"a\"'b'$'c'$\"d\""]
+      - [zsh, "echo $\"translated\""]
+      - [mksh, "for ((i=0;i<3;i++)); do go test ./...; done"]
+      - [mksh, "for ((i=0;i<3;i++)); do go test; done"]
+      - [mksh, "go test ./... > >(tee log)"]
+      - [mksh, "go test |& tee log"]
+      - [zsh, "shopt -s extglob; ls !(*.go)"]
+      - [zsh, "want a non-nil script alongside the error (Frontend contract)"]
+      - [mksh, "while read l; do git push --force; done < <(ls)"]
+      - [zsh, "${!x} push"]
+      - [zsh, "${x@Q} push"]
+      - [mksh, "cat <(touch canary)"]
+      - [mksh, "tee >(touch canary)"]
+      - [zsh, "echo ${(U)x}"]
+      - [mksh, "echo |& cat"]
+      - [zsh, "ls !(*.go)"]
+      - [zsh, "ls a@(b|c)d"]
+      - [zsh, "ls +(a)"]
+      - [zsh, "echo *(x)"]
+      - [zsh, "echo ?(x) git"]
+      - [mksh, "declare -A m=([k]=v); echo ${m[k]}"]
+      - [mksh, "declare -a x"]
+      - [mksh, "declare -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [mksh, "declare X=git; $X push --force"]
+      - [mksh, "declare -x X=git; $X push"]
+  - id: posix-brush-refuses
+    ruling: "the 10-21 parser ruling (brush-parser =0.4.0; the spike's corpus run found these refused, spike/README.md), with nothing in the three mitigations to cover them"
+    go: "mvdan parses a process substitution holding only a redirect as a command (`<(> f)`), and `in` as a command's name (`in sync`)."
+    rust: "brush refuses both: a parse failure, which on_parse_error decides."
+    lowering:
+      - [bash, "<(> f)"]
+      - [sh, "in sync"]
+      - [bash, "in sync"]
+      - [zsh, "in sync"]
+      - [mksh, "in sync"]
+      - [zsh, "<(> f)"]
+  - id: config-schema-command
+    ruling: "plan L5 (rust-ltk.plan.md): `ltk config schema [--schema-version N]`, a JSON Schema per generation of the config"
+    go: "No `config` command: the root's help does not list it, and `ltk config` is an unknown command."
+    rust: "`config` is a command group with `schema`, which prints the JSON Schema of a generation of the config; the root's help lists `config`."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
+  - id: check-heredoc-substitutions-are-read
+    ruling: "S3, plan §0: the three gaps Go has, closed"
+    go: "A here-document body's `$(...)` is never parsed, so `cat <<EOF\n$(sudo id)\nEOF` is allowed under a rule against sudo."
+    rust: "The substitution's command is lowered and matched: the same line is denied."
+    checks:
+      - sample.yaml/heredoc-subst
+      - strict.yaml/heredoc-subst
+      - forced-shell.yaml/heredoc-subst
+  - id: check-parse-error-words
+    ruling: "the parser ruling (brush-parser, 10-21)"
+    go: "`parse_error`, and a deny's reason under `on_parse_error: deny`, carry mvdan's account of the syntax error."
+    rust: "They carry brush-parser's account. Which commands do not parse is the same for every recorded case; only the words differ, so the parity test compares them up to the account."
+  - id: check-refusals-in-the-families-conventions
+    ruling: "owner ruling Q5 (a), 2026-11-30"
+    go: "An unknown `--shell`, a missing `--command`, a broken or unreadable config: exit 1 and `{\"error\": ...}` (`ltk: ...` in text)."
+    rust: "The family's envelope `{code, args, message, fix?}` and exit 48 (a refusal) or 32 (a failure)."
+  - id: check-answer-fields
+    ruling: "the extension's requests L3 and L6, plan 2026-11-30"
+    go: "`check --format json` holds decision, message, suggestion, analyzed and parse_error; there is no `--path`."
+    rust: "Also format, rule_id, rule_index, rule_kind, mode, confirmable, window_seconds, delay_seconds, shell, config_path, gating and warnings; `check --path <file>` decides a file edit against the path rules. An unknown `$SHELL` warns."
+  - id: no-gendocs-log-sink-or-defaults-generator
+    ruling: L9
+    go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."
+    rust: "None of the three: nothing generates the website's CLI reference, a lock failure is a returned diagnostic, and a test holds the committed sample.ltk.yaml to DEFAULTS.md."
+  - id: version-number
+    ruling: L11
+    go: "`version` reports v0.7.0-fbe71ce-20261028T201156."
+    rust: "`version` reports 0.1.0, a fresh start. The parity tests read Go's version string as the binary's own."
+  - id: loadout-corrections
+    ruling: L10
+    go: "The loadout document as cmd/ltk/loadout.yaml has it."
+    rust: "Go's document with the owner's seven approved factual corrections (guard-cli's fixtures/reviewed.rs), which the loadout tests apply to Go's recorded bytes."
+  - id: unstamped-config-reads-as-generation-0
+    ruling: "the owner's Q2 (c), 2026-11-30: ltk adopts tidemark, which migrates the old shapes forward; the config-versioning rule (owner; taskloom cd0c654; plan §4.1): an unstamped file is the oldest generation"
+    go: "A config with no schema_version (an empty file, a comment-only one, `--config /dev/null`, a hand-written one with no stamp, and the extension's `version: 1`) is refused: schema_version 0, older than the oldest format, so the hook denies every guarded call. A file stamped `schema_version: 0` is refused the same way."
+    rust: "Such a file, or one stamped 0, is generation 0 and is migrated to the current generation in memory (rules-config's generations): a top-level `version` is dropped, then generation 1's steps run. The file on disk is never rewritten unless `--write-upgrades` asks. A stamp above the current generation, or that is no integer, is still refused."
+    configs:
+      - version-unstamped-empty
+      - version-unstamped-comment-only
+      - version-unstamped-rules
+      - version-stamped-0
+      - version-legacy-key
+      - version-legacy-key-unless-arg-contains
+      - machine-11964d6d
+      - machine-955fd33b
+      - machine-ce0d4d66
+      - machine-d0e4a56c
+  - id: generation-2-is-current
+    ruling: "the owner's Q2 (c), 2026-11-30 (tidemark); plan §Generations (T): generation 1 is Go 0.7's schema read leniently, generation 2 is the same schema decoded strictly and is the one this build writes"
+    go: "`schema_version: 2` is refused as written by a newer format; this binary reads up to 1. The Go binary refuses a generation-2 file, which is why nothing here rewrites a config unasked."
+    rust: "`schema_version: 2` is the current generation and reads. 3 and above are refused as too new."
+    configs:
+      - version-stamped-2
+  - id: removed-forms-migrate-in-generation-1
+    ruling: "the owner's Q2 (c), 2026-11-30 (tidemark: the old shapes are migrated forward); plan §Generations (T), step 1 to 2, per Go's fix texts (Q4 default)"
+    go: "A config stamped 1 that holds a removed shape (a scalar `match.command`, a scalar or a command rule's `match.path`, `min_operands`, `unless_arg_contains`) is refused, naming the line that replaces it."
+    rust: "In a generation-1 (or generation-0) file each shape is rewritten as that line says (a scalar command as its words, each escaped; `min_operands` as that many `.*` operand patterns; `unless_arg_contains` as `.*text.*` in `unless`; a command rule with a `path` alone moved under `path_rules`) and the file reads as its current form. A shape the line cannot say (`min_operands` beside `align: exact`, a `path` beside command keys) is refused with the same removed-form diagnostic. A generation-2 file with one is refused as Go refuses it. A rule that is invalid beyond its removed shape is refused for that, where Go named the removed shape first."
+    configs:
+      - removed-scalar-command
+      - removed-match-path
+      - removed-min-operands
+      - removed-unless-arg-contains
+      - removed-in-second-rule
+  - id: yaml-go-reads-and-serde-saphyr-refuses
+    ruling: "L5 (a): refused with a coded diagnostic naming the construct, not widened upstream; none of the configs on this machine uses one"
+    go: "yaml.v3 reads YAML 1.1 bools (yes, on, True, TRUE) into a typed bool; integers in other radixes and spellings (0x1e, +10, 1_0, 010 as octal 8, 10.0); anchors and aliases; tags (!!str); a `---` document start; a trailing comma in a flow list; a UTF-16 file with a byte-order mark."
+    rust: "tidemark-yaml's reader (serde-saphyr, YAML 1.2, strict booleans) reads bools as true or false only, so `yes` and `on` are strings and refused where a bool is wanted; anchors, aliases, tags and document markers are read as Go does, so those cases no longer diverge. It refuses the integer spellings below: seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8)."
+    configs:
+      - yaml-bool-on
+      - yaml-bool-yes
       - yaml-int-hex
       - yaml-int-plus
       - yaml-int-underscore

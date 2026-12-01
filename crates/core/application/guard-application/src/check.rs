@@ -33,6 +33,9 @@ pub struct CheckRequest<'a> {
     pub config: Option<&'a str>,
     /// `--shell`, as written.
     pub shell: Option<&'a str>,
+    /// `--write-upgrades`: an older generation of the config is written as
+    /// the current one first (a backup kept).
+    pub upgrade: bool,
 }
 
 /// The answer of `check`.
@@ -73,6 +76,12 @@ pub struct Check {
     pub shell: Option<&'static str>,
     /// The config that decided; null when none was found.
     pub config_path: Option<String>,
+    /// The generation it was written as; absent when none was found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generation: Option<crate::answers::GenerationAnswer>,
+    /// Present when the file was written as the current generation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upgraded: Option<crate::answers::UpgradedAnswer>,
     /// Whether a config was found, so rules gate at all.
     pub gating: bool,
     pub warnings: Vec<Warning>,
@@ -104,10 +113,13 @@ pub fn check(request: CheckRequest<'_>, wiring: &Wiring<'_>) -> Result<Checked, 
             }))
         })?),
     };
-    let loaded = wiring.rules.load(request.config).map_err(|why| match why {
-        Unloaded::Failed(why) => Refused::Failed(why),
-        Unloaded::Declined(why) => Refused::Declined(why),
-    })?;
+    let loaded = wiring
+        .rules
+        .load(request.config, request.upgrade)
+        .map_err(|why| match why {
+            Unloaded::Failed(why) => Refused::Failed(why),
+            Unloaded::Declined(why) => Refused::Declined(why),
+        })?;
     let mut config = loaded.config;
     let submodules = wiring.submodules.paths().map_err(Refused::Failed)?;
     config
@@ -122,7 +134,11 @@ pub fn check(request: CheckRequest<'_>, wiring: &Wiring<'_>) -> Result<Checked, 
         words: wiring.words,
     };
     let verdict = decider.decide(request.target);
-    let (answer, warnings) = answer_of(&config, verdict, loaded.path, wiring.words);
+    let generation = loaded.generation;
+    let upgraded = crate::answers::upgraded_of(generation, loaded.upgraded);
+    let (mut answer, warnings) = answer_of(&config, verdict, loaded.path, wiring.words);
+    answer.generation = generation.map(crate::answers::GenerationAnswer::from);
+    answer.upgraded = upgraded;
     Ok(Checked {
         answer,
         note: loaded.note,
@@ -186,6 +202,8 @@ fn answer_of(
         shell: shell.map(Shell::name),
         gating: config_path.is_some(),
         config_path,
+        generation: None,
+        upgraded: None,
         warnings: warned,
     };
     (answer, warnings)

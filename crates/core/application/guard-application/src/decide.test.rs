@@ -47,7 +47,7 @@ fn words() -> Said {
 }
 
 fn config(yaml: &str) -> Config {
-    rules_config::parse(None, yaml).expect("a valid config")
+    rules_config::inspect(yaml).config.expect("a valid config")
 }
 
 const DENY_GIT: &str = "rules:\n  - id: no-git\n    message: no git\n    suggest: ask\n    match: \

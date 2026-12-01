@@ -267,6 +267,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
+name = "countme"
+version = "3.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7704b5fdd17b18ae31c4c1da5a2e0305a2bf17b5249300a9ee9ed7b72114c636"
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -373,6 +379,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "doc-path"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
+dependencies = [
+ "coded-diagnostic",
 ]
 
 [[package]]
@@ -633,6 +647,12 @@ dependencies = [
  "command-graph",
  "command-rules",
 ]
+
+[[package]]
+name = "hashbrown"
+version = "0.14.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1"
 
 [[package]]
 name = "hashbrown"
@@ -1104,6 +1124,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "rowan"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "417a3a9f582e349834051b8a10c8d71ca88da4211e4093528e36b9845f6b5f21"
+dependencies = [
+ "countme",
+ "hashbrown 0.14.5",
+ "rustc-hash 1.1.0",
+ "text-size",
+]
+
+[[package]]
 name = "rules-config"
 version = "0.1.0"
 dependencies = [
@@ -1114,9 +1146,13 @@ dependencies = [
  "guard-ports",
  "os",
  "presentation",
+ "regex",
  "serde",
  "serde-saphyr",
  "serde_json",
+ "tidemark",
+ "tidemark-files",
+ "tidemark-yaml",
 ]
 
 [[package]]
@@ -1359,6 +1395,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "text-size"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f18aa187839b2bdb1ad2fa35ead8c4c2976b64e4363c386d45ac0f7ee85c9233"
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1396,6 +1438,40 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "tidemark"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
+dependencies = [
+ "coded-diagnostic",
+]
+
+[[package]]
+name = "tidemark-files"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
+dependencies = [
+ "coded-diagnostic",
+ "doc-path",
+ "file-system",
+ "os",
+ "serde",
+ "tidemark",
+]
+
+[[package]]
+name = "tidemark-yaml"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
+dependencies = [
+ "doc-path",
+ "rowan",
+ "serde",
+ "serde-saphyr",
+ "tidemark-files",
+ "yaml-edit",
 ]
 
 [[package]]
@@ -1721,6 +1797,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
 dependencies = [
  "windows-link",
+]
+
+[[package]]
+name = "yaml-edit"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5df55a38673279c691015377f55503186026bc41d448892b01886cb7475cd121"
+dependencies = [
+ "rowan",
 ]
 
 [[package]]

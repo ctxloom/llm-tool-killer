@@ -35,9 +35,34 @@ pub struct Located {
     pub column: u32,
 }
 
+/// The generation a config was written as, and the one it is read as.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct Generation {
+    /// As written: 0 for a file with no stamp.
+    pub found: u32,
+    /// The generation every older one is migrated to, in memory.
+    pub current: u32,
+}
+
+impl Generation {
+    /// Whether the file is older than the generation it is read as.
+    pub fn migrated(self) -> bool {
+        self.found < self.current
+    }
+}
+
+/// A config file replaced with its current generation: the copy of what it
+/// was is kept at `backup`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Upgraded {
+    pub backup: String,
+}
+
 /// A config's text, inspected.
 #[derive(Debug)]
 pub struct Inspected {
+    /// The generation it was written as; none when its stamp cannot be read.
+    pub generation: Option<Generation>,
     /// The format generation as written, none when unstamped or unreadable.
     pub schema_version: Option<u32>,
     /// What the text validates to; none when it holds any problem.
@@ -52,14 +77,19 @@ pub struct Inspected {
 pub struct Found {
     /// Where it was found, as the source names it.
     pub path: String,
+    /// Set when it was asked to be written as the current generation and
+    /// was.
+    pub upgraded: Option<Upgraded>,
     pub inspected: Inspected,
 }
 
 /// Where the config comes from.
 pub trait ConfigSource {
     /// The nearest config's inspection; none when there is no config (so
-    /// nothing is gated); an error when the file cannot be read.
-    fn inspect(&self) -> Result<Option<Found>, Box<dyn Diagnostic>>;
+    /// nothing is gated); an error when the file cannot be read. With
+    /// `upgrade`, a config of an older generation that holds no problem is
+    /// first replaced with its current generation (a backup kept).
+    fn inspect(&self, upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>>;
 }
 
 /// The words a diagnostic is said in: its message, and the remedy when the
@@ -73,8 +103,9 @@ pub trait Words {
 pub trait RulesSource {
     /// The config at `explicit` (a path), else the nearest one; the
     /// built-in allow-all (no path) when there is none, with the note that
-    /// says so.
-    fn load(&self, explicit: Option<&str>) -> Result<Loaded, Unloaded>;
+    /// says so. With `upgrade`, an older generation is first written as the
+    /// current one (a backup kept).
+    fn load(&self, explicit: Option<&str>, upgrade: bool) -> Result<Loaded, Unloaded>;
 }
 
 /// A config loaded.
@@ -83,6 +114,10 @@ pub struct Loaded {
     /// Where it was read from; none for the built-in allow-all.
     pub path: Option<String>,
     pub config: Config,
+    /// The generation it was written as; none for the built-in allow-all.
+    pub generation: Option<Generation>,
+    /// Set when it was written as the current generation.
+    pub upgraded: Option<Upgraded>,
     /// Said when there is no config: nothing is gated.
     pub note: Option<Box<dyn Diagnostic>>,
 }

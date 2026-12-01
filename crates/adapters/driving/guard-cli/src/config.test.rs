@@ -15,11 +15,12 @@ enum Source {
 }
 
 impl ConfigSource for Source {
-    fn inspect(&self) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+    fn inspect(&self, _upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
         match self {
             Source::Nothing => Ok(None),
             Source::Text(text) => Ok(Some(Found {
                 path: "/w/.ltk.yaml".to_string(),
+                upgraded: None,
                 inspected: rules_config::inspect(text),
             })),
             Source::Unreadable => Err(Box::new(rules_config::ReadError::Unreadable {
@@ -63,7 +64,7 @@ fn ran(source: Source, args: &[&str], stdout: Stdout) -> Ran {
         invocation,
         &context,
         &catalog,
-        &crate::Wiring::reading(&source),
+        &crate::Wiring::reading(&source, &crate::config::NoConfig),
         &mut out,
         &mut err,
     );
@@ -74,7 +75,7 @@ fn ran(source: Source, args: &[&str], stdout: Stdout) -> Ran {
     }
 }
 
-const BAD: &str = "version: 1\nrules: []\n";
+const BAD: &str = "schema_version: 2\nbogus: 1\n";
 const GOOD: &str = "rules:\n  - id: a\n    message: no\n    match: {command: [git, push]}\n";
 
 #[test]
@@ -161,13 +162,13 @@ fn test_validate_in_text_says_each_problem_on_a_line_with_its_fix() {
     assert_eq!(ran.code, 48);
     assert!(
         ran.stdout
-            .starts_with("/w/.ltk.yaml:1:1: rules-config-unknown-key: "),
+            .starts_with("/w/.ltk.yaml:2:1: rules-config-unknown-key: "),
         "{}",
         ran.stdout
     );
     assert!(ran
         .stdout
-        .contains("\n  fix: The format generation is written `schema_version: 1`"));
+        .contains("\n  fix: Check the spelling of `bogus`"));
     assert!(ran.stdout.ends_with("1 problem(s)\n"));
 }
 

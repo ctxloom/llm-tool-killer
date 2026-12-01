@@ -4,3 +4,8 @@ rules:
     message: "no"
     match:
       command: git push
+path_rules:
+  - id: string-path
+    message: "no"
+    match:
+      path: '*.rs'

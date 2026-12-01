@@ -5,7 +5,7 @@
 
 use coded_diagnostic::Diagnostic;
 use command_rules::{Alignment, Background, CommandRule, Config, Mode, PathRule, Rule as Base};
-use guard_ports::config::{ConfigSource, Inspected, Located, Span, Words};
+use guard_ports::config::{ConfigSource, Generation, Inspected, Located, Span, Upgraded, Words};
 use serde::Serialize;
 
 use crate::{ConfigInvalid, Refused};
@@ -25,12 +25,61 @@ pub struct Show {
     /// The stamp as written: null when unstamped. Absent with no config.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub schema_version: Option<Option<u32>>,
+    /// The generation the file was written as, and whether the rules below
+    /// are its migration to the current one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generation: Option<GenerationAnswer>,
+    /// Present when the file was written as the current generation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upgraded: Option<UpgradedAnswer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub defaults: Option<Defaults>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rules: Option<Vec<Rule>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path_rules: Option<Vec<Rule>>,
+}
+
+/// The generation a config was written as.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct GenerationAnswer {
+    /// As written: 0 for a file with no stamp.
+    pub found: u32,
+    /// The generation every older one is migrated to, in memory.
+    pub current: u32,
+    /// Whether the file is older than `current`: read as its migration.
+    pub migrated: bool,
+}
+
+impl From<Generation> for GenerationAnswer {
+    fn from(generation: Generation) -> GenerationAnswer {
+        GenerationAnswer {
+            found: generation.found,
+            current: generation.current,
+            migrated: generation.migrated(),
+        }
+    }
+}
+
+/// A file replaced with its current generation (`--write-upgrades`).
+#[derive(Serialize, Debug, PartialEq)]
+pub struct UpgradedAnswer {
+    pub from: u32,
+    pub to: u32,
+    /// Where the bytes it had were kept.
+    pub backup: String,
+}
+
+pub(crate) fn upgraded_of(
+    generation: Option<Generation>,
+    upgraded: Option<Upgraded>,
+) -> Option<UpgradedAnswer> {
+    let (generation, upgraded) = generation.zip(upgraded)?;
+    Some(UpgradedAnswer {
+        from: generation.found,
+        to: generation.current,
+        backup: upgraded.backup,
+    })
 }
 
 /// The defaults with every one filled in.
@@ -108,6 +157,13 @@ pub struct Validate {
     pub format: u32,
     pub config_path: Option<String>,
     pub valid: bool,
+    /// The generation the file was written as; absent with no config. A
+    /// file of an older one is migrated, which is no problem.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generation: Option<GenerationAnswer>,
+    /// Present when the file was written as the current generation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upgraded: Option<UpgradedAnswer>,
     pub problems: Vec<Problem>,
 }
 
@@ -129,19 +185,23 @@ pub struct Problem {
 
 /// The nearest config's effective rules. A config that holds problems has
 /// none to show: it is declined, naming how many (`validate` lists them).
-pub fn show(source: &dyn ConfigSource) -> Result<Show, Refused> {
-    let Some(found) = source.inspect().map_err(Refused::Failed)? else {
+pub fn show(source: &dyn ConfigSource, upgrade: bool) -> Result<Show, Refused> {
+    let Some(found) = source.inspect(upgrade).map_err(Refused::Failed)? else {
         return Ok(Show {
             format: FORMAT,
             config_path: None,
             gating: false,
             schema_version: None,
+            generation: None,
+            upgraded: None,
             defaults: None,
             rules: None,
             path_rules: None,
         });
     };
+    let upgraded = upgraded_of(found.inspected.generation, found.upgraded);
     let Inspected {
+        generation,
         schema_version,
         config,
         spans,
@@ -164,6 +224,8 @@ pub fn show(source: &dyn ConfigSource) -> Result<Show, Refused> {
         config_path: Some(found.path),
         gating: true,
         schema_version: Some(schema_version),
+        generation: generation.map(GenerationAnswer::from),
+        upgraded,
         defaults: Some(Defaults {
             shell: defaults.shell.map(|shell| shell.name()),
             on_parse_error: defaults.on_parse_error.name(),
@@ -249,12 +311,18 @@ fn path_rule(index: usize, rule: &PathRule, span: Option<SpanAnswer>) -> Rule {
 
 /// Whether the nearest config loads, with every problem in it said in
 /// `words`. No config is valid: nothing is gated.
-pub fn validate(source: &dyn ConfigSource, words: &dyn Words) -> Result<Validate, Refused> {
-    let Some(found) = source.inspect().map_err(Refused::Failed)? else {
+pub fn validate(
+    source: &dyn ConfigSource,
+    words: &dyn Words,
+    upgrade: bool,
+) -> Result<Validate, Refused> {
+    let Some(found) = source.inspect(upgrade).map_err(Refused::Failed)? else {
         return Ok(Validate {
             format: FORMAT,
             config_path: None,
             valid: true,
+            generation: None,
+            upgraded: None,
             problems: Vec::new(),
         });
     };
@@ -268,6 +336,8 @@ pub fn validate(source: &dyn ConfigSource, words: &dyn Words) -> Result<Validate
         format: FORMAT,
         config_path: Some(found.path),
         valid: problems.is_empty(),
+        generation: found.inspected.generation.map(GenerationAnswer::from),
+        upgraded: upgraded_of(found.inspected.generation, found.upgraded),
         problems,
     })
 }

@@ -232,7 +232,9 @@ fn test_a_deny_is_an_answer_exit_0_with_the_rule_that_decided_it() {
             "format": 1, "decision": "deny", "message": "git is off limits here",
             "suggestion": "ask a human", "analyzed": true, "rule_id": "no-git",
             "rule_index": 1, "rule_kind": "command", "mode": "enable", "confirmable": false,
-            "shell": "bash", "config_path": null, "gating": true, "warnings": []
+            "shell": "bash", "config_path": null,
+            "generation": {"found": 1, "current": 2, "migrated": true},
+            "gating": true, "warnings": []
         })
     );
 }

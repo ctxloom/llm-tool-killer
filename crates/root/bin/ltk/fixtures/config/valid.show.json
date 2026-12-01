@@ -3,6 +3,11 @@
   "config_path": "<dir>/.ltk.yaml",
   "gating": true,
   "schema_version": 1,
+  "generation": {
+    "found": 1,
+    "current": 2,
+    "migrated": true
+  },
   "defaults": {
     "shell": null,
     "on_parse_error": "allow",

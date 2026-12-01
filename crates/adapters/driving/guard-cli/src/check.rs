@@ -17,6 +17,7 @@ pub(crate) struct Args {
     pub path: Option<String>,
     pub config: Option<String>,
     pub shell: Option<String>,
+    pub write_upgrades: bool,
 }
 
 pub(crate) fn run(
@@ -73,6 +74,7 @@ pub(crate) fn run(
         target,
         config: args.config.as_deref(),
         shell: args.shell.as_deref(),
+        upgrade: args.write_upgrades,
     };
     match guard_application::check(request, &wired) {
         Ok(Checked {

@@ -254,3 +254,43 @@ fn test_no_probe_writes_under_home() {
         assert_eq!(written.len(), 0, "{args:?} writes nothing: {written:?}");
     }
 }
+
+// `config schema` prints the JSON Schema of the generation asked for, the
+// current one by default, from the real binary.
+#[test]
+fn test_config_schema_prints_the_schema_of_a_generation() {
+    let title = |args: &[&str]| {
+        let ran = run(args);
+        assert_eq!(ran.code, 0, "{args:?}: {}", ran.stderr);
+        let schema: serde_json::Value = serde_json::from_str(&ran.stdout).expect("a JSON document");
+        assert_eq!(
+            schema["$schema"],
+            "https://json-schema.org/draft/2020-12/schema"
+        );
+        schema["title"].as_str().expect("a title").to_string()
+    };
+    assert_eq!(title(&["config", "schema"]), "ltk config, generation 2");
+    for generation in 0..=2 {
+        assert_eq!(
+            title(&[
+                "config",
+                "schema",
+                "--schema-version",
+                &generation.to_string()
+            ]),
+            format!("ltk config, generation {generation}")
+        );
+    }
+}
+
+#[test]
+fn test_config_schema_of_a_generation_there_is_none_of_is_refused() {
+    let ran = run(&["config", "schema", "--schema-version", "3"]);
+    assert_eq!((ran.code, ran.stdout.as_str()), (48, ""));
+    let envelope: serde_json::Value = serde_json::from_str(&ran.stderr).expect("the envelope");
+    assert_eq!(envelope["code"], "guard-cli-no-such-schema");
+    assert_eq!(
+        envelope["message"],
+        "no schema for config generation 3 (the generations are 0 to 2)"
+    );
+}

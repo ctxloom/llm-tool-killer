@@ -2,5 +2,10 @@
   "format": 1,
   "config_path": "<dir>/.ltk.yaml",
   "valid": true,
+  "generation": {
+    "found": 1,
+    "current": 2,
+    "migrated": true
+  },
   "problems": []
 }

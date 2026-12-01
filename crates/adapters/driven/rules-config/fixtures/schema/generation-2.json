@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "defaults": {
+      "additionalProperties": false,
+      "description": "What applies when no rule says.",
+      "properties": {
+        "on_parse_error": {
+          "description": "What a command that does not parse is decided as.",
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "type": "string"
+        },
+        "repeat_delay_seconds": {
+          "description": "The default delay of a confirm rule, below its window.",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "repeat_window_seconds": {
+          "description": "The default window of a confirm rule, at most 30.",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "shell": {
+          "description": "The shell a call is parsed as when its tool names none.",
+          "enum": [
+            "sh",
+            "bash",
+            "zsh",
+            "mksh",
+            "pwsh",
+            "cmd"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "path_rules": {
+      "description": "File rules, matched against the target of a file-editing tool.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "deny (the default) blocks; allow exempts a call a later deny would block.",
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "type": "string"
+          },
+          "delay_seconds": {
+            "description": "A confirm rule's delay, below the window; the defaults' when unset.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The rule's name: unique, shown in a denial.",
+            "type": "string"
+          },
+          "match": {
+            "additionalProperties": false,
+            "description": "What a file edit must be for the rule to fire.",
+            "properties": {
+              "path": {
+                "description": "Globs the edited file's path must meet: *, ?, [..], {a,b} and **; a trailing slash is a whole subtree; @submodules is every path in .gitmodules.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "message": {
+            "description": "What the agent is told when the rule fires. A deny needs a message or a suggest.",
+            "type": "string"
+          },
+          "mode": {
+            "description": "enable (the default), disable, or confirm: block the first time, allow a repeat after the delay and within the window.",
+            "enum": [
+              "enable",
+              "disable"
+            ],
+            "type": "string"
+          },
+          "suggest": {
+            "description": "What to run instead.",
+            "type": "string"
+          },
+          "window_seconds": {
+            "description": "A confirm rule's window, at most 30; the defaults' when unset.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "rules": {
+      "description": "Command rules, matched against every parsed shell command.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "deny (the default) blocks; allow exempts a call a later deny would block.",
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "type": "string"
+          },
+          "delay_seconds": {
+            "description": "A confirm rule's delay, below the window; the defaults' when unset.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The rule's name: unique, shown in a denial.",
+            "type": "string"
+          },
+          "match": {
+            "additionalProperties": false,
+            "description": "What a shell command must be for the rule to fire.",
+            "properties": {
+              "align": {
+                "description": "How the command's patterns line up with the call's words: a deny rule takes subsequence (the default), an allow rule prefix or exact.",
+                "enum": [
+                  "subsequence",
+                  "prefix",
+                  "exact"
+                ],
+                "type": "string"
+              },
+              "args_all": {
+                "description": "Every pattern is met by some argument.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "args_any": {
+                "description": "Some argument meets one of these patterns.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "backgrounded": {
+                "description": "Only a command that runs detached.",
+                "type": "boolean"
+              },
+              "command": {
+                "description": "The program, then its operands: anchored regular expressions, in order.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shells": {
+                "description": "Only calls parsed as these shells.",
+                "items": {
+                  "enum": [
+                    "sh",
+                    "bash",
+                    "zsh",
+                    "mksh",
+                    "pwsh",
+                    "cmd"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unless": {
+                "description": "No argument meets any of these patterns.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "message": {
+            "description": "What the agent is told when the rule fires. A deny needs a message or a suggest.",
+            "type": "string"
+          },
+          "mode": {
+            "description": "enable (the default), disable, or confirm: block the first time, allow a repeat after the delay and within the window.",
+            "enum": [
+              "enable",
+              "disable",
+              "confirm"
+            ],
+            "type": "string"
+          },
+          "suggest": {
+            "description": "What to run instead.",
+            "type": "string"
+          },
+          "window_seconds": {
+            "description": "A confirm rule's window, at most 30; the defaults' when unset.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 2,
+      "description": "The config's generation."
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "ltk config, generation 2",
+  "type": "object"
+}

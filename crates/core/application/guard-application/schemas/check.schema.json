@@ -4,50 +4,171 @@
   "title": "ltk check --format json",
   "description": "Whether a command (or a file edit) would be blocked, and by which rule. A deny is an answer: the command exits 0.",
   "type": "object",
-  "required": ["format", "decision", "analyzed", "confirmable", "config_path", "gating", "warnings"],
+  "required": [
+    "format",
+    "decision",
+    "analyzed",
+    "confirmable",
+    "config_path",
+    "gating",
+    "warnings"
+  ],
   "additionalProperties": false,
   "properties": {
-    "format": { "description": "This answer's format generation.", "const": 1 },
-    "decision": { "enum": ["allow", "deny"] },
-    "message": { "description": "The rule's message, on a deny.", "type": "string" },
-    "suggestion": { "description": "The rule's suggested alternative, on a deny that has one.", "type": "string" },
+    "format": {
+      "description": "This answer's format generation.",
+      "const": 1
+    },
+    "decision": {
+      "enum": [
+        "allow",
+        "deny"
+      ]
+    },
+    "message": {
+      "description": "The rule's message, on a deny.",
+      "type": "string"
+    },
+    "suggestion": {
+      "description": "The rule's suggested alternative, on a deny that has one.",
+      "type": "string"
+    },
     "analyzed": {
       "description": "False when the decision was reached without fully parsing the command: nothing could be checked, which is not the same as nothing matching.",
       "type": "boolean"
     },
-    "parse_error": { "description": "What could not be parsed, when analyzed is false.", "type": "string" },
-    "rule_id": { "description": "The rule that denied.", "type": "string" },
-    "rule_index": { "description": "Its place in its own list, from 0.", "type": "integer", "minimum": 0 },
-    "rule_kind": { "enum": ["command", "path"] },
-    "mode": { "description": "How firmly it fires.", "enum": ["enable", "confirm"] },
+    "parse_error": {
+      "description": "What could not be parsed, when analyzed is false.",
+      "type": "string"
+    },
+    "rule_id": {
+      "description": "The rule that denied.",
+      "type": "string"
+    },
+    "rule_index": {
+      "description": "Its place in its own list, from 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "rule_kind": {
+      "enum": [
+        "command",
+        "path"
+      ]
+    },
+    "mode": {
+      "description": "How firmly it fires.",
+      "enum": [
+        "enable",
+        "confirm"
+      ]
+    },
     "confirmable": {
       "description": "Whether a repeat of the same call inside the window lifts the denial.",
       "type": "boolean"
     },
-    "window_seconds": { "type": "integer", "minimum": 1 },
-    "delay_seconds": { "type": "integer", "minimum": 0 },
+    "window_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "delay_seconds": {
+      "type": "integer",
+      "minimum": 0
+    },
     "shell": {
       "description": "The dialect the command was parsed as; absent for a file edit.",
-      "enum": ["sh", "bash", "zsh", "mksh", "pwsh", "cmd"]
+      "enum": [
+        "sh",
+        "bash",
+        "zsh",
+        "mksh",
+        "pwsh",
+        "cmd"
+      ]
     },
     "config_path": {
       "description": "The config that decided; null when none was found.",
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
-    "gating": { "description": "Whether a config was found, so rules gate at all.", "type": "boolean" },
+    "generation": {
+      "description": "The generation the file was written as; present when a config was found. A file of an older generation is read as its migration to the current one, which is no problem.",
+      "type": "object",
+      "required": [
+        "found",
+        "current",
+        "migrated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "found": {
+          "description": "0 for a file with no stamp.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "current": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "migrated": {
+          "description": "Whether found is older than current.",
+          "type": "boolean"
+        }
+      }
+    },
+    "upgraded": {
+      "description": "Present when the file was written as the current generation (--write-upgrades); the old bytes are kept at backup.",
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "backup"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "backup": {
+          "type": "string"
+        }
+      }
+    },
+    "gating": {
+      "description": "Whether a config was found, so rules gate at all.",
+      "type": "boolean"
+    },
     "warnings": {
       "type": "array",
-      "items": { "$ref": "#/$defs/warning" }
+      "items": {
+        "$ref": "#/$defs/warning"
+      }
     }
   },
   "$defs": {
     "warning": {
       "type": "object",
-      "required": ["code", "message"],
+      "required": [
+        "code",
+        "message"
+      ],
       "additionalProperties": false,
       "properties": {
-        "code": { "description": "Stable; listed in docs/codes.md.", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-        "message": { "type": "string" }
+        "code": {
+          "description": "Stable; listed in docs/codes.md.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "message": {
+          "type": "string"
+        }
       }
     }
   }
