@@ -103,6 +103,31 @@ divergences:
       - ["-hv"]
       - ["-vh"]
       - ["--format", "json", "help", "bogus"]
+  - id: config-schema-command
+    ruling: "plan L5 (rust-ltk.plan.md): `ltk config schema [--schema-version N]`, a JSON Schema per generation of the config"
+    go: "No `config` command: the root's help does not list it, and `ltk config` is an unknown command."
+    rust: "`config` is a command group with `schema`, which prints the JSON Schema of a generation of the config; the root's help lists `config`."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."

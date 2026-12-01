@@ -23,6 +23,7 @@ mod cobra;
 mod companion;
 mod error;
 mod help;
+mod schema;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -34,6 +35,7 @@ pub use companion::{Format, LOADOUT};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{CliError, EN_US};
+pub use schema::Schemas;
 
 /// What the command line reads from its process besides its arguments.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -92,6 +94,9 @@ pub enum Command {
     /// `--format`, which shadows the root's: yaml, the only one it
     /// prints, unless given).
     Loadout { format: String },
+    /// Print the JSON Schema of a generation of the config: the one its
+    /// `--schema-version` names (read at run), else the current one.
+    ConfigSchema { schema_version: Option<String> },
 }
 
 /// What a command found runs: the tree's actions.
@@ -99,6 +104,7 @@ pub enum Command {
 enum Action {
     Version,
     Loadout,
+    ConfigSchema,
 }
 
 /// The name of the root's `--format`, and of `loadout`'s own.
@@ -107,6 +113,9 @@ const FORMAT: &str = "format";
 /// The root's `--format` usage: clifmt's FormatUsage.
 const FORMAT_USAGE: &str = "Output format: json, yaml, toml, text, or markdown (default: text \
 on a terminal, json when output is piped or redirected)";
+
+/// The name of `config schema`'s flag.
+const SCHEMA_VERSION: &str = "schema-version";
 
 /// A command of `kind`, by its usage and short line, with no long text,
 /// examples, flags or commands of its own yet.
@@ -157,6 +166,33 @@ prints."
             Kind::Runs(Action::Loadout),
         )
     };
+    let schema = Spec {
+        long: format!(
+            "schema prints the JSON Schema of a generation of {program}'s config, to check
+.ltk/config.yaml as it is written. The current generation is printed unless
+--schema-version names another; older generations are migrated when the config is
+read, and their schemas accept the shapes that were removed."
+        ),
+        example: format!("  {program} config schema\n  {program} config schema --schema-version 1"),
+        local: vec![Flag {
+            name: SCHEMA_VERSION,
+            usage: "the generation to print (default: the current one)".to_string(),
+            kind: FlagKind::Text { default: "" },
+        }],
+        ..command(
+            "schema",
+            "Print the JSON Schema of a generation of the config".to_string(),
+            Kind::Runs(Action::ConfigSchema),
+        )
+    };
+    let config = Spec {
+        commands: vec![schema],
+        ..command(
+            "config",
+            "Inspect the config's format".to_string(),
+            Kind::Group,
+        )
+    };
     let help = Spec {
         long: format!(
             "Help provides help for any command in the application.\nSimply type {program} help \
@@ -191,7 +227,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![version, loadout, help],
+        commands: vec![version, loadout, config, help],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -223,6 +259,12 @@ pub fn parse(
                 Action::Version => Command::Version,
                 Action::Loadout => Command::Loadout {
                     format: values.text(FORMAT).unwrap_or_default().to_string(),
+                },
+                Action::ConfigSchema => Command::ConfigSchema {
+                    schema_version: values
+                        .text(SCHEMA_VERSION)
+                        .filter(|text| !text.is_empty())
+                        .map(str::to_string),
                 },
             },
             globals: Globals {
@@ -278,6 +320,7 @@ fn usage(error: Usage) -> CliError {
 pub fn run(
     invocation: Invocation,
     context: &Context,
+    schemas: &dyn Schemas,
     catalog: &Catalog,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -288,6 +331,9 @@ pub fn run(
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
         Command::Loadout { format } => companion::loadout(&format, out),
+        Command::ConfigSchema { schema_version } => {
+            schema::print(schemas, schema_version.as_deref(), out)
+        }
     };
     match result {
         Ok(()) => 0,

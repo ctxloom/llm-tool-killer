@@ -40,11 +40,13 @@ fn theirs(name: &str, short: &str) -> Spec<Option<crate::Action>> {
     }
 }
 
-/// Go ltk 0.7's command tree: this binary's, plus `check`, `evaluate` and
-/// `manage` (their slices to come), `completion` and the root's
-/// `--write-upgrades` (dropped by L9), in the order Go adds them.
+/// Go ltk 0.7's command tree: this binary's without `config` (not Go's),
+/// plus `check`, `evaluate` and `manage` (their slices to come),
+/// `completion` and the root's `--write-upgrades` (dropped by L9), in the
+/// order Go adds them.
 fn go_tree() -> Spec<Option<crate::Action>> {
     let mut root = ours(&crate::commands("ltk"));
+    root.commands.retain(|command| command.usage != "config");
     root.commands.splice(
         0..0,
         [

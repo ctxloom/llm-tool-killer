@@ -31,6 +31,19 @@ fn context() -> Context {
     }
 }
 
+/// The config's schemas, as the config reader holds them.
+struct ConfigSchemas;
+
+impl guard_cli::Schemas for ConfigSchemas {
+    fn generations(&self) -> std::ops::RangeInclusive<u32> {
+        rules_config::GENERATIONS
+    }
+
+    fn render(&self, generation: u32) -> Option<String> {
+        rules_config::schema(generation).map(|schema| format!("{schema:#}\n"))
+    }
+}
+
 fn main() -> ExitCode {
     let context = context();
     let catalog = match catalog() {
@@ -56,6 +69,7 @@ fn main() -> ExitCode {
     ExitCode::from(guard_cli::run(
         invocation,
         &context,
+        &ConfigSchemas,
         &catalog,
         &mut stdout.lock(),
         &mut stderr.lock(),

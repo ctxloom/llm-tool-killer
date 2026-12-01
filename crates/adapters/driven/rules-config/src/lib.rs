@@ -39,11 +39,13 @@ use tidemark_yaml::Yaml;
 mod error;
 mod generations;
 mod load;
+mod schema;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{NoConfig, ReadError, EN_US};
 pub use load::{LoadError, LoadProblem};
+pub use schema::{schema, GENERATIONS};
 
 /// The document kind refusals name.
 pub const KIND: &str = "ltk config";

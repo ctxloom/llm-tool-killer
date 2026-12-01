@@ -450,6 +450,7 @@ dependencies = [
  "guard-cli",
  "os",
  "presentation",
+ "rules-config",
  "serde",
  "serde_json",
 ]

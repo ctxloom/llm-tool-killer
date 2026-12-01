@@ -13,6 +13,8 @@ presentation.workspace = true
 # Its LOCK_PROTOCOL, which `version` reports.
 file-lock.workspace = true
 guard-cli.workspace = true
+# The config's schemas, which `config schema` prints.
+rules-config.workspace = true
 
 [dev-dependencies]
 coded-diagnostic.workspace = true

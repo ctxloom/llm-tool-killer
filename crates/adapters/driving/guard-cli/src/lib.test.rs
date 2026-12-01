@@ -72,6 +72,19 @@ fn go_context() -> super::Context {
     }
 }
 
+/// The schemas of a binary that has none: Go ltk has no `config schema`.
+struct NoSchemas;
+
+impl super::Schemas for NoSchemas {
+    fn generations(&self) -> std::ops::RangeInclusive<u32> {
+        std::ops::RangeInclusive::new(1, 0)
+    }
+
+    fn render(&self, _: u32) -> Option<String> {
+        None
+    }
+}
+
 /// `args` parsed and run as a binary does: the exit code, stdout and
 /// stderr.
 fn answer_with(
@@ -83,7 +96,7 @@ fn answer_with(
     let mut err = Vec::new();
     let words = std::iter::once("ltk".into()).chain(args.iter().map(Into::into));
     let code = match super::parse(words, context, &catalog, out, &mut err) {
-        Ok(invocation) => super::run(invocation, context, &catalog, out, &mut err),
+        Ok(invocation) => super::run(invocation, context, &NoSchemas, &catalog, out, &mut err),
         Err(code) => code,
     };
     (code, String::from_utf8(err).expect("UTF-8"))
@@ -255,7 +268,8 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
         words(&[
             "no-completion-command",
             "no-write-upgrades-flag",
-            "commands-not-yet-ported"
+            "commands-not-yet-ported",
+            "config-schema-command"
         ])
     );
     assert_eq!(
