@@ -589,6 +589,12 @@ dependencies = [
 [[package]]
 name = "guard-application"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "command-graph",
+ "guard-ports",
+ "presentation",
+]
 
 [[package]]
 name = "guard-cli"
