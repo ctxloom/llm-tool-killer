@@ -9,7 +9,7 @@ pub mod config;
 mod engine;
 mod error;
 
-pub use engine::{Engine, Installed, MatcherUpgrade, Uninstalled};
+pub use engine::{Engine, HookSource, HookStatus, Installed, MatcherUpgrade, Uninstalled};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{EngineError, EN_US};

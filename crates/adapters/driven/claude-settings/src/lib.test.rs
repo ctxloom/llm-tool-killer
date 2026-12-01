@@ -206,3 +206,138 @@ fn test_a_project_is_detected_by_its_claude_directory() {
         .expect("a directory");
     assert!(ClaudeCode.detect(&fs, Path::new(".")));
 }
+
+// ------------------------------------------------------------------ status
+
+use guard_ports::{HookSource, HookStatus};
+
+const CURRENT_MATCHER: &str = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit";
+
+fn status(settings: &str) -> Result<Option<HookStatus>, EngineError> {
+    ClaudeCode.status(settings.as_bytes())
+}
+
+fn hook(command: &str, source: HookSource, matcher_current: bool) -> Option<HookStatus> {
+    Some(HookStatus {
+        command: command.to_string(),
+        matcher_current,
+        source,
+    })
+}
+
+// What `manage install` writes is reported as installed, current and ltk's,
+// for each command it can write.
+#[test]
+fn test_what_install_writes_is_installed_current_and_ltks() {
+    for command in [
+        "ltk evaluate",
+        "ltk evaluate --config .ltk/config.yaml",
+        "/usr/local/bin/ltk evaluate --config \"a b.yaml\"",
+    ] {
+        let written = ClaudeCode.install(b"", command).expect("merged").settings;
+        assert_eq!(
+            ClaudeCode.status(&written),
+            Ok(hook(command, HookSource::Ltk, true)),
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn test_no_settings_and_settings_without_the_hook_report_none() {
+    for settings in [
+        "",
+        "  \n",
+        "{}",
+        r#"{"model": "opus"}"#,
+        r#"{"hooks": {"PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "ltk evaluate"}]}]}}"#,
+        r#"{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "other evaluate"}]}]}}"#,
+        r#"{"hooks": {"PreToolUse": ["x", 3, {"hooks": 1}]}}"#,
+        r#"{"hooks": null}"#,
+    ] {
+        assert_eq!(status(settings), Ok(None), "{settings}");
+    }
+}
+
+// An installed hook under an older matcher is installed, and not current:
+// the tools added since are ungated.
+#[test]
+fn test_a_stale_matcher_is_installed_and_not_current() {
+    let old = r#"{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "ltk evaluate"}]}]}}"#;
+    assert_eq!(
+        status(old),
+        Ok(hook("ltk evaluate", HookSource::Ltk, false))
+    );
+    let not_a_string = r#"{"hooks": {"PreToolUse": [{"matcher": 5, "hooks": [{"type": "command", "command": "ltk evaluate"}]}]}}"#;
+    assert_eq!(
+        status(not_a_string),
+        Ok(hook("ltk evaluate", HookSource::Other, false))
+    );
+    let current = format!(
+        r#"{{"hooks": {{"PreToolUse": [{{"matcher": "{CURRENT_MATCHER}", "hooks": [{{"type": "command", "command": "ltk evaluate"}}]}}]}}}}"#
+    );
+    assert_eq!(
+        status(&current),
+        Ok(hook("ltk evaluate", HookSource::Ltk, true))
+    );
+}
+
+// Not the way install writes it: an entry beside other hooks, one with other
+// keys, a hook of another type.
+#[test]
+fn test_a_hook_written_another_way_is_reported_as_other() {
+    let beside = format!(
+        r#"{{"hooks": {{"PreToolUse": [{{"matcher": "{CURRENT_MATCHER}", "hooks": [{{"type": "command", "command": "other"}}, {{"type": "command", "command": "ltk evaluate"}}]}}]}}}}"#
+    );
+    assert_eq!(
+        status(&beside),
+        Ok(hook("ltk evaluate", HookSource::Other, true))
+    );
+    let timeout = format!(
+        r#"{{"hooks": {{"PreToolUse": [{{"matcher": "{CURRENT_MATCHER}", "hooks": [{{"type": "command", "command": "ltk evaluate", "timeout": 5}}]}}]}}}}"#
+    );
+    assert_eq!(
+        status(&timeout),
+        Ok(hook("ltk evaluate", HookSource::Other, true))
+    );
+    let extra_key = format!(
+        r#"{{"hooks": {{"PreToolUse": [{{"matcher": "{CURRENT_MATCHER}", "note": 1, "hooks": [{{"type": "command", "command": "ltk evaluate"}}]}}]}}}}"#
+    );
+    assert_eq!(
+        status(&extra_key),
+        Ok(hook("ltk evaluate", HookSource::Other, true))
+    );
+}
+
+// The first of ltk's hooks is the one reported.
+#[test]
+fn test_the_first_hook_of_ltks_is_the_one_reported() {
+    let two = r#"{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "ltk evaluate --config a.yaml"}]}, {"matcher": "Edit", "hooks": [{"type": "command", "command": "ltk evaluate"}]}]}}"#;
+    assert_eq!(
+        status(two),
+        Ok(hook("ltk evaluate --config a.yaml", HookSource::Ltk, false))
+    );
+}
+
+#[test]
+fn test_settings_that_cannot_be_read_are_refused_as_install_refuses_them() {
+    assert!(matches!(status("{"), Err(EngineError::Parse { .. })));
+    assert!(matches!(status("[]"), Err(EngineError::Parse { .. })));
+    assert!(matches!(
+        status(r#"{"hooks": 1}"#),
+        Err(EngineError::NotAnObject { .. })
+    ));
+    assert!(matches!(
+        status(r#"{"hooks": {"PreToolUse": {}}}"#),
+        Err(EngineError::NotAnArray { .. })
+    ));
+}
+
+// A status reads: the document it was given is as it was.
+#[test]
+fn test_status_changes_nothing_it_is_given() {
+    let settings = br#"{"b": 1, "a": 2}"#.to_vec();
+    let before = settings.clone();
+    let _ = ClaudeCode.status(&settings);
+    assert_eq!(settings, before);
+}

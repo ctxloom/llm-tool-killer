@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 coded-diagnostic.workspace = true
 presentation.workspace = true
+# The dialects `capabilities` lists.
+command-graph.workspace = true
 # Go's quoting and encoders, as Go ltk's answers carry them.
 go-text.workspace = true
 # The config verbs and `manage`: what they answer with, and the source they

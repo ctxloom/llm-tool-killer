@@ -157,3 +157,5 @@ mod companion;
 mod config;
 #[path = "manage.test.rs"]
 mod manage;
+#[path = "status.test.rs"]
+mod status;

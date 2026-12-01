@@ -16,6 +16,7 @@ pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
 mod schema_check;
 mod shellenv;
+mod status;
 
 pub use answers::{
     show, validate, Defaults, EditAnswer, GenerationAnswer, Match, Problem, Rule, Show, SpanAnswer,
@@ -32,3 +33,4 @@ pub use error::{
 pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
 pub use manage::{install, uninstall, Action, Existing, Request, Scope, Services, Starter, Write};
 pub use shellenv::shell_from_path;
+pub use status::{status, EngineStatus, FileScope, Status, FORMAT as STATUS_FORMAT};

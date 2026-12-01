@@ -78,6 +78,10 @@ impl Engine for Fake {
         })
     }
 
+    fn status(&self, _: &[u8]) -> Result<Option<guard_ports::HookStatus>, EngineError> {
+        unreachable!("install and uninstall do not ask for it")
+    }
+
     fn uninstall(&self, settings: &[u8], command: &str) -> Result<Uninstalled, EngineError> {
         let text = String::from_utf8_lossy(settings);
         let line = format!("hook: {command}\n");
@@ -577,6 +581,9 @@ fn test_settings_that_come_out_empty_are_never_written() {
             })
         }
         fn uninstall(&self, _: &[u8], _: &str) -> Result<Uninstalled, EngineError> {
+            unreachable!()
+        }
+        fn status(&self, _: &[u8]) -> Result<Option<guard_ports::HookStatus>, EngineError> {
             unreachable!()
         }
     }
