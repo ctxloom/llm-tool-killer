@@ -1,11 +1,37 @@
 [package]
 name = "confirm-store"
 version = "0.1.0"
-description = "The confirm store: .ltk/state.json beside the resolved config"
+description = "The confirm store: .ltk/state.json beside the resolved config, one entry at a time under a file lock"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+coded-diagnostic.workspace = true
+confirm-policy.workspace = true
+# Every read and write goes through the seam.
+file-system.workspace = true
+# state.json is Go's: its bytes are written as encoding/json writes them.
+go-text.workspace = true
+guard-ports.workspace = true
+# One advisory lock around each read-merge-write.
+file-lock.workspace = true
+os.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+file-system = { workspace = true, features = ["test-support"] }
+os = { workspace = true, features = ["test-support"] }
+presentation = { workspace = true, features = ["test-support"] }
+
+[build-dependencies]
+coded-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
 
 [lints]
 workspace = true

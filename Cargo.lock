@@ -258,6 +258,18 @@ version = "0.1.0"
 [[package]]
 name = "confirm-store"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "confirm-policy",
+ "file-lock",
+ "file-system",
+ "go-text",
+ "guard-ports",
+ "os",
+ "presentation",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "console"
