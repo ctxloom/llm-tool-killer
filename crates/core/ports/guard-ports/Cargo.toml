@@ -7,5 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+coded-diagnostic.workspace = true
+# The config a source reads, as the language validates it.
+command-rules.workspace = true
+
 [lints]
 workspace = true

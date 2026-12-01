@@ -356,6 +356,10 @@ version = "0.1.0"
 [[package]]
 name = "guard-ports"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "command-rules",
+]
 
 [[package]]
 name = "hashbrown"
@@ -615,6 +619,7 @@ dependencies = [
  "command-rules",
  "file-system",
  "fluent-syntax",
+ "guard-ports",
  "os",
  "presentation",
  "serde",
