@@ -1,0 +1,5 @@
+# The allowed exceptions to `just lint-fixtures` (scripts/exec-mode-check.sh):
+# a test line that gives a file (or a modelled entry) an executable mode on
+# purpose, none of them a program a test runs. One per line:
+#   <file> | <text on the line> | <why>
+# A fake program to run is fixture_program::install_program, never one of these.

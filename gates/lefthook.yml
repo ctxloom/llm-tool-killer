@@ -30,23 +30,46 @@ pre-commit:
     secrets:
       priority: 2
       run: just secrets-scan-staged
-    clippy:
-      # The repository's own `lint`.
+    path-deps:
+      # No dependency or [patch] path reaches outside the repository, judged
+      # over the staged index (`just lint-path-deps`).
       priority: 3
-      run: just lint
-    deps:
+      run: just lint-path-deps
+    clippy:
+      # The repository's own `lint`, over the STAGED tree (`just
+      # lint-staged`: the throwaway worktree and target test-staged uses), so
+      # what is linted is what the commit holds.
       priority: 4
+      run: just lint-staged
+    purge-binary:
+      # The binary a build without dev-dependencies makes (the purge flavour,
+      # the local default) knows only the real engines and has the destroy
+      # verbs (`just purge-binary`, which `just build` ends with): what no
+      # test build can see, since a test build unifies features. The plain
+      # flavour's checks are CI's (`just build-plain`).
+      priority: 5
+      run: just purge-binary
+    deps:
+      priority: 6
       run: just lint-deps
     tests:
-      # The tests of the crates the commit changes and of their workspace
-      # dependents, over the STAGED tree (`just test-staged` says how). Red
-      # tests are committed on a branch other than the default one, with a
-      # warning, and refused on the default branch (`just test-commit`).
-      priority: 5
+      # The own tests of the crates the commit changes, over the STAGED tree
+      # (`just test-staged` says how); on the default branch their workspace
+      # dependents' too. Every test runs at landing (`just land-ratchet`).
+      # Red tests are committed on a branch other than the default one, with
+      # a warning, and refused on the default branch (`just test-commit`).
+      priority: 7
       run: just test-commit
-    # No mutation testing in any hook: it runs while tests are written and
-    # judged (`just mutants-staged`, `just mutants-push`), at the end of an
-    # unattended run, and in the scheduled CI full pass (`just mutants-all`).
+    # No mutation testing in any hook: the closeout skill runs it, once per batch
+    # (`just mutants-batch`, from `just closeout`).
+
+# No attribution trailer in a commit message (owner ruling 170): a
+# `Co-Authored-By:` line, in any case, on any line, refuses the commit
+# (`just commit-msg-check` says how). {1} is git's message file.
+commit-msg:
+  commands:
+    trailers:
+      run: just commit-msg-check {1}
 
 # Red tests never reach the default branch. A merge commit into it is tested
 # as a commit is (pre-merge-commit); a push to it is refused unless the whole
@@ -67,7 +90,6 @@ pre-push:
       # (`git push origin feature:main` from main changes none); a `{files}`
       # in `run` is what turns that off, so `files` names one that is always
       # there, and push-check ignores it.
-      priority: 1
       use_stdin: true
       files: echo justfile
       run: just push-check {1} {files}

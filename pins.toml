@@ -1,0 +1,3 @@
+# What is specific to ltk for the dev module (rust-support's tools/dev).
+schema = 1
+min_version = "1.0.0"

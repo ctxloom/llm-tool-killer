@@ -1,11 +1,10 @@
-# The git-hook gates for ltk's cargo workspace. Each gate prints one line
+# Pre-commit gates for ctxloom's cargo workspace. Each gate prints one line
 # on a pass and, on a failure, the extract worth reading plus its full log in
 # target/logs/<gate>.log.
 #
 # Red tests are allowed on a branch and kept out of the default branch: a
-# commit off it may carry failing tests (`test-commit`), a push to a branch
-# other than it may carry them (`push-check`), and the
-# pre-merge-commit, pre-push and post-merge hooks (`test-commit`,
+# commit off it may carry failing tests (`test-commit`),
+# and the pre-merge-commit, pre-push and post-merge hooks (`test-commit`,
 # `push-check`, `merge-check`) keep them from reaching it. Every other gate
 # refuses on every branch.
 #
@@ -17,6 +16,10 @@
 # variables, which parameterize every recipe below (none is optional; "" means
 # none):
 #
+#   mutation_families    "<family>=<crate>,<crate> ..." the crates that have a
+#                        Cherenkov run (and config, .cargo/mutants.<family>.toml)
+#                        of their own; the crates of none are the default's,
+#                        .cargo/mutants.toml. "" when every crate shares one.
 #   mutation_thresholds  "<path>=<percent> ..." kill-rate thresholds by path
 #                        prefix; a mutant is judged by the longest prefix its
 #                        file is under, and one under none fails the gate.
@@ -27,17 +30,59 @@
 #                        checkout directory's name. Inside target/ unless a
 #                        relative path dependency needs the same depth.
 #   feature_rules        "<package>=<feature> ...": a feature turned on whenever
-#                        that package is tested, or its sources are mutated.
-#   features_prepare     a recipe of the justfile's, run first whenever a
-#                        feature rule turns a feature on.
+#                        that package is tested. Never in the mutation run:
+#                        `mutants-staged` refuses a non-empty one (a crate
+#                        turns its own features on for its tests through a
+#                        dev-dependency on itself).
+#   features_prepare     a recipe of the justfile's, run before the tests
+#                        whenever a feature rule turns a feature on.
+#   red_judge            a recipe of the justfile's that `test-commit` asks,
+#                        with the tests' exit code, before it lets red tests be
+#                        committed off the default branch; its failure refuses
+#                        the commit. It runs in the checkout, the staged index
+#                        and target/logs/test-staged.log in place. "" lets
+#                        every red commit through (whatever went red).
+#   staged_tests_filter  a program, relative to the checkout, that narrows
+#                        `test-staged`: given the staged paths, one per line
+#                        on stdin, in the staged tree, it prints a nextest
+#                        filterset (nothing: no narrowing) that the run of
+#                        the selected crates, or of the workspace, is held
+#                        to (`_tests --filter=<set>`). "" runs every test of
+#                        what is selected. `test` and the landing gates are
+#                        never narrowed.
+#   mutants_memory_max   the mutation run's memory cap (systemd's MemoryMax:
+#                        `16G`, ...), or `none` to run it uncapped, said in
+#                        its log (gates/memory-cap.sh).
+#   mutants_swap_max     its swap cap (systemd's MemorySwapMax).
+#   tests_memory_max     the test gates' memory cap (`_tests`: `test`,
+#                        `test-staged`, and every caller of `_tests`), or
+#                        `none` to run them uncapped, said in their log.
+#   tests_swap_max       its swap cap.
 #
 # and this recipe, which the hooks call: `lint` (clippy, through `_run`).
 #
-# Needs bash, git, jq, flock, setsid, ps and pkill (util-linux, procps),
-# cargo-nextest, cargo-deny, cargo-mutants, gitleaks and lefthook. A missing
+# Needs bash, git, jq, flock, setsid, ps and pkill (util-linux, procps; with
+# no flock the whole-workspace test lock alone is skipped, and said, so that
+# `test` runs on macOS and Windows),
+# systemd-run and journalctl with a reachable systemd user manager (the
+# mutation run's and the test gates' memory caps), cargo-nextest, cargo-deny, cherenkov (with gdb 14 or later), gitleaks and lefthook. A missing
 # tool fails its gate; nothing skips.
 
-gates_root := justfile_directory()
+# With forward slashes: on Windows just gives `D:\a\...`, whose backslashes
+# a bash recipe would read as escapes (the logs then landed nowhere findable).
+gates_root := replace(justfile_directory(), '\', '/')
+
+# Every recipe's MAKEFLAGS, so each cargo, nextest and Cherenkov run claims
+# its job tokens from the machine's jobserver, steve, when /dev/steve is
+# there and writable; a caller's own jobserver is kept, and with no steve the
+# caller's MAKEFLAGS is passed as it is (gates/jobserver.sh says how). One
+# place: an exported variable reaches every recipe and what it runs.
+export MAKEFLAGS := shell('sh "$1"', gates_root / 'gates/jobserver.sh')
+
+# What a recipe's processes see as MAKEFLAGS (scripts/jobserver.selftest.sh).
+[private]
+_jobserver-env:
+    @printf '%s\n' "${MAKEFLAGS-}"
 
 # Gate output is terse, because it lands in agents' context windows. Every
 # gate runs through `_run`: a pass prints one line,
@@ -52,6 +97,8 @@ gates_root := justfile_directory()
 
 # Format the Rust: this workspace's crates only (`_members`), never a path
 # dependency outside it, which `cargo fmt --all` would also format.
+[group('format')]
+[doc("Format the workspace's Rust (this workspace only)")]
 fmt:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -62,6 +109,8 @@ fmt:
 # `fmt`. Lists the files rustfmt would change (`-l`); VERBOSE=1 shows the
 # diffs.
 [no-exit-message]
+[group('format')]
+[doc("Check formatting, changing nothing (VERBOSE=1 shows diffs)")]
 fmt-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -88,6 +137,9 @@ _members:
 # (.git/info/lefthook-unstaged.patch) as well as by an unstaged diff.
 [positional-arguments]
 [no-exit-message]
+[private]
+[group('hook')]
+[doc("pre-commit: format the staged Rust in the index")]
 fmt-staged +files:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -156,6 +208,8 @@ _fmt-files +files:
 # network. The inclusion graphs are hidden (VERBOSE=1 shows them). bans'
 # duplicate-version warnings do not fail the gate; they stay in the log.
 [no-exit-message]
+[group('check')]
+[doc("cargo-deny: licenses, sources, bans, advisories")]
 lint-deps:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -169,6 +223,9 @@ lint-deps:
 # binary fails rather than skipping: a scan that passes by not running looked
 # at nothing.
 [no-exit-message]
+[private]
+[group('hook')]
+[doc("pre-commit: gitleaks over the staged changes")]
 secrets-scan-staged:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -180,59 +237,151 @@ secrets-scan-staged:
         gitleaks git --pre-commit --staged --redact --verbose --no-banner --no-color \
         --config '{{gates_root}}/.gitleaks.toml' '{{gates_root}}'
 
-# Every test in the workspace, by cargo-nextest (`_tests`), every feature of
-# `feature_rules` on.
+# Refuse a commit message that carries an attribution trailer (owner ruling
+# 170): a line that is a `Co-Authored-By:` trailer, in any case, anywhere in
+# the message (the subject and body included, not only the trailer block),
+# leading space and a space before the colon allowed. Prose that only names
+# the words is not a trailer. What follows git's scissors line (`commit -v`'s
+# diff) is not the message, and is not judged. lefthook's commit-msg step,
+# given the message file.
 [no-exit-message]
-test: (_require-nextest "test")
-    @just --justfile '{{gates_root}}/justfile' _run test workspace tests just --justfile '{{gates_root}}/justfile' _tests --workspace
+[private]
+[group('hook')]
+[doc("commit-msg: refuse an attribution trailer")]
+commit-msg-check msgfile:
+    @just --justfile '{{gates_root}}/justfile' _run commit-msg message trailers \
+        just --justfile '{{gates_root}}/justfile' _no-trailers '{{msgfile}}'
 
-# Test what the commit changes: lefthook's pre-commit step. Runs the tests of
-# every crate with a staged change and of the workspace crates depending on
-# them (a change can break a dependent's tests); a staged workspace-wide file
-# (`workspace_wide`), or crate source no crate owns, tests the whole
-# workspace. It judges the STAGED tree, built by `_staged-tree`, so unstaged
-# edits cannot pass or fail it.
+# The judge of `commit-msg-check`: silent on a pass; on a failure, the summary
+# line, then each offending line by its number; exit 1.
 [no-exit-message]
-test-staged: (_require-nextest "test-staged")
+[private]
+[positional-arguments]
+_no-trailers msgfile:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    found=$(awk '
+        /^. -+ >8 -+$/ { exit }
+        tolower($0) ~ /^[ \t]*co-authored-by[ \t]*:/ { printf "line %d: %s\n", NR, $0 }
+    ' "$1")
+    if [ -n "$found" ]; then
+        echo "the message carries an attribution trailer (ruling 170: no attribution trailers); remove it and commit again"
+        echo "$found"
+        exit 1
+    fi
+
+# The commit-msg judge prints its own summary line, then a line per finding.
+[positional-arguments]
+_extract-trailers log rc:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cat "$1"
+
+# Every test in the workspace, by cargo-nextest (`_tests`), every feature of
+# `feature_rules` on, under the machine-wide test lock (`_test-workspace`).
+[no-exit-message]
+[group('check')]
+[doc("Every test in the workspace (nextest)")]
+test: (_require-nextest "test")
+    @just --justfile '{{gates_root}}/justfile' _test-workspace test workspace
+
+# Test what the commit changes: lefthook's pre-commit step. Runs the OWN
+# tests of every crate with a staged change, and no dependent's (owner ruling
+# of 2026-11-13, fast hooks: a library's change does not run the binary's
+# acceptance suite; the landing gate, `land-ratchet`, runs every test).
+# `scope` `dependents` adds the workspace crates depending on them, as
+# `test-commit` asks on the default branch, where no red may be committed. A
+# staged workspace-wide file (`workspace_wide`), or crate source no crate
+# owns, tests the whole workspace. It judges the STAGED tree, built by
+# `_staged-tree`, so unstaged edits cannot pass or fail it.
+[no-exit-message]
+[private]
+[group('hook')]
+[doc("Tests of the crates the staged change touches (with `dependents`, theirs too)")]
+test-staged scope="own": (_require-nextest "test-staged")
     #!/usr/bin/env bash
     set -euo pipefail
     root='{{gates_root}}'
+    scope='{{scope}}'
+    case "$scope" in
+        own|dependents) ;;
+        *) echo "FAIL test-staged: scope is own or dependents, not $scope" >&2; exit 2 ;;
+    esac
     read -ra wide <<< "{{workspace_wide}}"
     mapfile -t dirs < <(cargo metadata --format-version 1 --no-deps --offline --manifest-path "$root/Cargo.toml" \
         | jq -r --arg root "$root/" '.packages[] | .manifest_path | ltrimstr($root) | rtrimstr("/Cargo.toml")')
     while IFS= read -r -d '' path; do
-        [[ $path == *.rs || $path == */Cargo.toml ]] && exec just --justfile "$root/justfile" _staged-tree _test-affected
+        [[ $path == *.rs || $path == */Cargo.toml ]] && exec just --justfile "$root/justfile" _staged-tree _test-affected "$scope"
         for dir in "${dirs[@]}"; do
-            [[ $path == "$dir"/* ]] && exec just --justfile "$root/justfile" _staged-tree _test-affected
+            [[ $path == "$dir"/* ]] && exec just --justfile "$root/justfile" _staged-tree _test-affected "$scope"
         done
         for pattern in "${wide[@]}"; do
-            [[ $path == $pattern ]] && exec just --justfile "$root/justfile" _staged-tree _test-affected
+            [[ $path == $pattern ]] && exec just --justfile "$root/justfile" _staged-tree _test-affected "$scope"
         done
     done < <(git -C "$root" diff --cached --name-only --no-renames -z HEAD)
     echo "ok   test-staged (nothing to test: no staged change is in a crate or a workspace-wide file)"
 
+# The pre-commit clippy: the repository's own `lint`, run over the STAGED
+# tree (owner ruling 2026-11-18, night), in the throwaway worktree that
+# `_staged-tree` makes for `test-staged`, with its target dir
+# (the shared staged target), so an unstaged edit can neither pass nor fail it, and
+# a staged change to `lint` is run by the `lint` it stages.
+[no-exit-message]
+[private]
+[group('hook')]
+[doc("pre-commit clippy: the repository's lint over the staged tree")]
+lint-staged:
+    @just --justfile '{{gates_root}}/justfile' _staged-tree lint
+
 # The tests of a commit: lefthook's pre-commit `tests` step, and its
-# pre-merge-commit one. `test-staged`, under the red-on-branches rule: red
-# tests (a failing test, nextest's 100, or a failing doc test, `_tests`' 102)
-# are committed on any branch but the default one (`_red-allowed`), with a
+# pre-merge-commit one. `test-staged` (off the default branch the changed
+# crates' own tests; on it, and wherever the branch cannot be told, their
+# dependents' too), under the red-on-branches rule: red
+# tests (`_tests`' 100, a failing test, or 120, a failing doc test) are
+# committed on any branch but the default one (`_red-allowed`), with a
 # warning that the branch cannot merge until they pass, and refused on the
 # default branch. Red tests are a step on the way and belong on a branch;
-# `push-check` and `merge-check` keep them out of the default branch. Any
+# `push-check` and `merge-check` keep them out of the default branch. Being
+# off it is not enough when the justfile gives a `red_judge`: the judge says
+# whether these red tests are ones the commit may carry (red it added, not
+# green it broke), and its refusal refuses the commit; a fast-forward of the
+# default branch to a green tip runs no hook, so a red commit the judge would
+# refuse would otherwise reach the default branch's history. Any
 # other failure (the tests do not build, a tool is missing) is refused on
 # every branch, as every other gate's is. There is no way to skip it.
 [no-exit-message]
+[private]
+[group('hook')]
+[doc("pre-commit: test-staged; red tests allowed off the default branch")]
 test-commit:
     #!/usr/bin/env bash
     set -euo pipefail
-    rc=0
-    just --justfile '{{gates_root}}/justfile' test-staged || rc=$?
+    # The staged tree already passed the landing gate's whole workspace run
+    # (gates/tree-stamp.sh, recorded by land-ratchet before the commit): the
+    # same content is not tested twice. Any other tree tests as ever.
+    if stamp=$('{{gates_root}}/gates/tree-stamp.sh' check '{{gates_root}}' "$(git -C '{{gates_root}}' write-tree 2>/dev/null)" 2>/dev/null); then
+        echo "ok   test-commit ($stamp)"
+        exit 0
+    fi
+    rc=0 allowed=0
+    where=$(just --justfile '{{gates_root}}/justfile' _red-allowed) || allowed=$?
+    if [ "$allowed" -eq 0 ]; then
+        just --justfile '{{gates_root}}/justfile' test-staged || rc=$?
+    else
+        just --justfile '{{gates_root}}/justfile' test-staged dependents || rc=$?
+    fi
     case "$rc" in
         0) exit 0 ;;
-        100|102) ;;
+        100|120) ;;
         *) exit "$rc" ;;
     esac
-    if where=$(just --justfile '{{gates_root}}/justfile' _red-allowed); then
+    if [ "$allowed" -eq 0 ]; then
         IFS=$'\t' read -r branch default <<< "$where"
+        if [ -n "{{red_judge}}" ] && ! just --justfile '{{gates_root}}/justfile' {{red_judge}} "$rc"; then
+            echo "FAIL tests: red tests cannot be committed: red_judge refused them, though $branch is off" \
+                "the default branch (full log: target/logs/test-staged.log)" >&2
+            exit "$rc"
+        fi
         echo "RED  tests: red tests committed on $branch, which is allowed off the default branch;" \
             "$branch cannot merge into $default (or be pushed to it) until they pass"
         exit 0
@@ -241,9 +390,10 @@ test-commit:
     exit "$rc"
 
 # Inside the staged tree: map the staged paths to crates through cargo
-# metadata, close over workspace dependents, and test them.
+# metadata, close over workspace dependents when `scope` is `dependents`, and
+# test them.
 [no-exit-message]
-_test-affected:
+_test-affected scope:
     #!/usr/bin/env bash
     set -euo pipefail
     root='{{gates_root}}'
@@ -267,15 +417,28 @@ _test-affected:
             whole="$path"
         fi
     done < <(git diff --cached --name-only --no-renames -z HEAD)
+    # The narrowing `staged_tests_filter` gives, of the staged paths.
+    narrow=() narrowed=
+    if [ -n '{{staged_tests_filter}}' ]; then
+        expr=$(git diff --cached --name-only --no-renames HEAD | "$root/{{staged_tests_filter}}") \
+            || { echo "FAIL test-staged: {{staged_tests_filter}} did not say what to run" >&2; exit 121; }
+        if [ -n "$expr" ]; then narrow=("--filter=$expr") narrowed="; narrowed by {{staged_tests_filter}}"; fi
+    fi
     if [ -n "$whole" ]; then
-        exec just --justfile "$root/justfile" _run test-staged "workspace: $whole is staged" tests \
-            just --justfile "$root/justfile" _tests --workspace
+        exec just --justfile "$root/justfile" _test-workspace test-staged "workspace: $whole is staged$narrowed" \
+            ${narrow[@]+"${narrow[@]}"}
     fi
     if [ "${#selected[@]}" -eq 0 ]; then
         echo "ok   test-staged (nothing to test: the staged change is in no crate's sources or manifest)"
         exit 0
     fi
     changed=$(printf '%s ' "${!selected[@]}")
+    changed=$(printf '%s\n' $changed | sort | tr '\n' ' ')
+    if [ '{{scope}}' != dependents ]; then
+        mapfile -t packages < <(printf '%s\n' "${!selected[@]}" | sort)
+        exec just --justfile "$root/justfile" _run test-staged "changed: ${changed% }$narrowed" tests \
+            just --justfile "$root/justfile" _tests-checked ${narrow[@]+"${narrow[@]}"} "${packages[@]}"
+    fi
     # Dependents, transitively: every workspace crate depending (normal, dev or
     # build) on a selected one is selected too, until nothing changes.
     mapfile -t edges < <(jq -r '[.packages[].name] as $ws | .packages[] as $p
@@ -293,39 +456,120 @@ _test-affected:
         done
     done
     mapfile -t packages < <(printf '%s\n' "${!selected[@]}" | sort)
-    exec just --justfile "$root/justfile" _run test-staged "changed: ${changed% }; with dependents: ${packages[*]}" tests \
-        just --justfile "$root/justfile" _tests "${packages[@]}"
+    exec just --justfile "$root/justfile" _run test-staged "changed: ${changed% }; with dependents: ${packages[*]}$narrowed" tests \
+        just --justfile "$root/justfile" _tests-checked ${narrow[@]+"${narrow[@]}"} "${packages[@]}"
 
 # The test run of `test` and `test-staged`: cargo-nextest over the packages
-# named (or --workspace), each test in its own process, without stopping at
+# named (or --workspace), held to the filterset of a leading
+# `--filter=<set>` when one is given (`test-staged`'s, from
+# `staged_tests_filter`; doc tests are not narrowed), each test in its own process, without stopping at
 # the first failure; then the doc tests of those with a library, which nextest
 # cannot run, once the rest pass. `feature_rules` turns on the features of the
 # packages selected (all of them for --workspace), after `features_prepare`.
 # The tests are built first by cargo, whose short messages nextest has no
-# form of. Exits 101 if they did not build, else with nextest's code if it
-# failed (100: a test failed), else 102 if a doc test failed. 100 and 102 are
-# red tests, which `test-commit` allows off the default branch; 101 is not.
+# form of. Its exit is its own, never nextest's passed through (nextest's
+# codes, https://docs.rs/nextest-metadata/latest/nextest_metadata/enum.NextestExitCode.html,
+# give 102 to "cargo metadata failed", 105 to a failed setup script):
+#   0    every test passed;
+#   100  a test failed (nextest's TEST_RUN_FAILED);
+#   101  the tests did not build (cargo's, or nextest's BUILD_FAILED);
+#   120  a doc test failed (once every other test passed);
+#   121  nextest failed some other way (any other code, a signal included),
+#        named in the log on a line `nextest exited <code>`.
+# (`test-staged` runs `_tests-checked`, which adds 122, gates/red-sanity.sh's
+# refusal of red tests that are an environment's failure.)
+# 100 and 120 are red tests, which `test-commit` allows off the default
+# branch; 101 and 121 are not. Its self-test is scripts/tests-exit.selftest.sh.
+# NEXTEST_PROFILE, when set, is the nextest profile (nextest reads it itself;
+# said here so the run's log names it): CI's `ci-platform` narrows the run by
+# its `default-filter` (.config/nextest.toml).
+#
+# The whole run, build and tests, is under the test gates' memory cap
+# (gates/memory-cap.sh, owner ruling of 2026-11-16: a systemd user scope,
+# MemoryMax=`tests_memory_max`, MemorySwapMax=`tests_swap_max`,
+# OOMPolicy=continue), so a test that grows without bound is killed by the
+# cap's OOM killer alone: nextest reports that test failed (100) and runs
+# the rest, and the machine keeps its memory. The log ends with the scope's
+# memory peak. With no user bus to reach the run FAILS before anything is
+# built (121, the cap's FAIL line and its fix said); `tests_memory_max`
+# `none` (TESTS_MEMORY_MAX=none) opts out, said in the log. Any exit of the
+# capped run outside the codes above (the cap not taking) is 121 too.
+#
+# A whole-workspace run (`--workspace`) runs under the machine-wide test lock
+# (gates/tests-lock.sh: one flock per user, so two agents' workspace runs on
+# one machine never overlap; a waiter says so once), taken after the cap is
+# had and around the capped run. Its callers through `_test-workspace`
+# already hold it, and inside their run it is not taken again. A run of
+# named packages takes no lock.
 [positional-arguments]
 [no-exit-message]
 _tests +packages:
     #!/usr/bin/env bash
     set -euo pipefail
     root='{{gates_root}}'
+    cap=(env MEMORY_CAP_OPT_OUT=TESTS_MEMORY_MAX "$root/gates/memory-cap.sh" tests '{{tests_memory_max}}' '{{tests_swap_max}}')
+    "${cap[@]}" --check || exit 121
+    lock=()
+    whole=$1
+    [[ $whole != --filter=* ]] || whole=${2:-}
+    [ "$whole" != --workspace ] || lock=("$root/gates/tests-lock.sh" tests)
+    rc=0
+    ${lock[@]+"${lock[@]}"} "${cap[@]}" just --justfile "$root/justfile" _tests-capped "$@" || rc=$?
+    case "$rc" in
+        0|100|101|120|121) exit "$rc" ;;
+        *) echo "the capped test run exited $rc: not a test failure"; exit 121 ;;
+    esac
+
+# `_tests`, then, when it exits 100 or 120 (red tests), gates/red-sanity.sh's
+# rule on its output, inside the tree it ran in: a run whose staged worktree,
+# target directory or test programs are gone (R0), or in which over 100 tests
+# of packages that had tests at HEAD failed, half or more of them (R1), is
+# not red tests but a broken environment, and exits 122, which `test-commit`
+# refuses on every branch. `test-staged` runs this, `test` runs `_tests`.
+[positional-arguments]
+[no-exit-message]
+_tests-checked +packages:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    root='{{gates_root}}'
+    tmp=$(mktemp)
+    trap 'rm -f "$tmp"' EXIT
+    just --justfile "$root/justfile" _tests "$@" 2>&1 | tee "$tmp"
+    rc=${PIPESTATUS[0]}
+    case "$rc" in
+        100|120) "$root/gates/red-sanity.sh" "$tmp" "$rc" || exit $? ;;
+    esac
+    exit "$rc"
+
+# `_tests`' run, inside its memory cap.
+[positional-arguments]
+[no-exit-message]
+_tests-capped +packages:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root='{{gates_root}}'
+    # An array that may be empty is spelled ${a[@]+"${a[@]}"}: macOS's bash
+    # 3.2 calls a bare "${a[@]}" of an empty one unbound under set -u.
     terse=(--status-level fail --final-status-level fail --success-output never --failure-output final
         --hide-progress-bar --cargo-quiet)
     cargo_terse=(-q --message-format=short)
     if [ "${VERBOSE:-}" = 1 ]; then terse=(); cargo_terse=(); fi
     read -ra rules <<< "{{feature_rules}}"
-    features=()
+    features=() narrow=()
+    # `--filter=<set>` first: the nextest filterset the run is held to.
+    if [[ $1 == --filter=* ]]; then
+        narrow=(-E "${1#--filter=}")
+        shift
+    fi
     if [ "$1" = --workspace ]; then
         selection=(--workspace)
         doc=(--workspace)
-        for rule in "${rules[@]}"; do features+=(--features "${rule#*=}"); done
+        for rule in ${rules[@]+"${rules[@]}"}; do features+=(--features "${rule#*=}"); done
     else
         selection=() doc=()
         for name in "$@"; do
             selection+=(--package "$name")
-            for rule in "${rules[@]}"; do
+            for rule in ${rules[@]+"${rules[@]}"}; do
                 [ "${rule%%=*}" = "$name" ] && features+=(--features "${rule#*=}")
             done
         done
@@ -338,15 +582,25 @@ _tests +packages:
     if [ "${#features[@]}" -gt 0 ] && [ -n "{{features_prepare}}" ]; then
         just --justfile "$root/justfile" {{features_prepare}}
     fi
-    cargo test --manifest-path "$root/Cargo.toml" --no-run "${cargo_terse[@]}" "${selection[@]}" "${features[@]}"
+    [ -n "${NEXTEST_PROFILE:-}" ] && echo "nextest profile: $NEXTEST_PROFILE"
+    cargo test --manifest-path "$root/Cargo.toml" --no-run ${cargo_terse[@]+"${cargo_terse[@]}"} ${selection[@]+"${selection[@]}"} ${features[@]+"${features[@]}"}
     rc=0
-    cargo nextest run --manifest-path "$root/Cargo.toml" --no-fail-fast --no-tests=pass "${terse[@]}" \
-        "${selection[@]}" "${features[@]}" || rc=$?
+    # Under one of steve's tokens (gates/jobserver.sh): the tests claim none.
+    "$root/gates/jobserver.sh" cargo nextest run --manifest-path "$root/Cargo.toml" --no-fail-fast --no-tests=pass ${terse[@]+"${terse[@]}"} \
+        ${selection[@]+"${selection[@]}"} ${features[@]+"${features[@]}"} ${narrow[@]+"${narrow[@]}"} || rc=$?
+    case "$rc" in
+        0|100|101) ;;
+        *)
+            echo "nextest exited $rc: not a test failure (its codes:" \
+                "https://docs.rs/nextest-metadata/latest/nextest_metadata/enum.NextestExitCode.html)"
+            exit 121
+            ;;
+    esac
     # After a failed test, the doc tests would only bury it. Everything they
     # need was built above, so their failing is a red doc test (one that does
-    # not compile included), not a build failure: 102, not cargo's 101.
+    # not compile included), not a build failure: 120, not cargo's 101.
     if [ "$rc" -eq 0 ] && [ "${#doc[@]}" -gt 0 ]; then
-        cargo test --manifest-path "$root/Cargo.toml" --doc "${cargo_terse[@]}" "${doc[@]}" "${features[@]}" || rc=102
+        "$root/gates/jobserver.sh" cargo test --manifest-path "$root/Cargo.toml" --doc ${cargo_terse[@]+"${cargo_terse[@]}"} ${doc[@]+"${doc[@]}"} ${features[@]+"${features[@]}"} || rc=120
     fi
     exit "$rc"
 
@@ -362,205 +616,133 @@ _require-nextest gate:
         exit 1
     fi
 
-# Mutation-test what a push would add, by hand: no git hook runs mutation (it
-# runs while tests are written and judged, at the end of an unattended run,
-# and in the scheduled full pass, `mutants-all`). It reads git's pre-push refs
-# on stdin, as `push-check` does; for the current branch against origin:
+# Mutation-test what the commit changes, while tests are written and
+# judged; no git hook runs it, and nothing runs it by hand: `mutants-batch`
+# drives it at close-out. Cherenkov (debugger-driven mutation testing,
+# `cherenkov run`) over the `.rs` source files (not `*.test.rs`) the staged
+# diff changes, in the STAGED tree (`_staged-tree`), judged by
+# `mutation_thresholds`; it fails with the per-tier verdict and the surviving
+# mutants listed. The run is scoped BY FILE (`-f`, one per changed file),
+# never by `--in-diff`, which has mutated files outside the diff
+# (`_cherenkov-judge`). Cherenkov's events are the log, converted to the
+# verdict's input (`gates/cherenkov-outcomes.sh`) and kept in
+# target/logs/mutants-staged/; its config (excludes, test_workspace) is the
+# repository's .cargo/mutants.toml, which Cherenkov reads as cargo-mutants
+# does. A missing cherenkov (on PATH, with gdb 14 or later) fails rather than
+# skipping: a mutation run that passes by not running tested nothing.
 #
-#     echo "refs/heads/B $(git rev-parse HEAD) refs/heads/B 0" | just mutants-push origin
-#
-# For each ref given, `cargo mutants --in-diff` over the diff
-# from the base `_push-base` names to the commit pushed, in that commit's tree
-# checked out alone (`_commit-tree`), judged by `mutation_thresholds` per
-# crate path; the push is refused with the per-tier verdict and the surviving
-# mutants listed. A deleted ref, and a ref whose diff touches no Rust source,
-# pass at once. cargo-mutants' own output is the log, and its mutants.out is
-# kept in target/logs/mutants-push/ (the last ref judged); its config
-# (excludes, test_workspace) is the repository's .cargo/mutants.toml. A
-# missing cargo-mutants fails rather than skipping: a mutation run that passes
-# by not running tested nothing. `lefthook` is ignored.
-#
-# A red commit fails it, on every branch: when the pushed commit's tests fail
-# unmutated (cargo-mutants' baseline, exit 4), no mutant can be judged, and a
-# run that judged nothing has shown nothing. No hook runs it, so failing it
-# keeps no red commit off a branch (`push-check` allows those); judge the
-# commit that turns the tests green.
-#
-# A pushed commit is judged by its own tree's recipes, so a commit from before
-# this recipe existed cannot be: rebase it first.
-[positional-arguments]
+# Red tests fail it, on every branch: when the staged tree's tests fail
+# unmutated (Cherenkov's `program.failed`, exit 4 here), no mutant can be
+# judged, and a run that judged nothing has shown nothing; judge the commit
+# that turns the tests green. A non-empty `feature_rules` is refused before
+# anything runs (`_mutants-no-features`).
 [no-exit-message]
-mutants-push remote *lefthook:
+[private]
+[group('hook')]
+[doc("Mutation-test the staged diff against the tier thresholds (closeout drives it)")]
+mutants-staged: _mutants-no-features
     #!/usr/bin/env bash
     set -euo pipefail
-    root='{{gates_root}}'
-    remote=$1
-    just --justfile "$root/justfile" _require-mutants mutants-push
-    work=$(mktemp -d)
-    trap 'rm -rf "$work"' EXIT
-    pushed=0
-    while read -r local_ref local_sha remote_ref remote_sha; do
-        [ -n "${local_sha:-}" ] || continue
-        [ "${local_sha//0/}" = "" ] && continue  # a deletion
-        pushed=1
-        target=${remote_ref#refs/heads/}
-        base=$(just --justfile "$root/justfile" _push-base "$remote" "$local_sha" "${remote_sha:-}") || {
-            echo "FAIL mutants-push: no base to diff $local_ref against: $base" >&2
-            exit 1
-        }
-        range="$(git -C "$root" rev-parse --short "$base")..$(git -C "$root" rev-parse --short "$local_sha") to $remote/$target"
-        if [ -z "$(git -C "$root" diff --name-only "$base" "$local_sha" -- '*.rs' ':(exclude)*.test.rs')" ]; then
-            echo "ok   mutants-push ($range: no mutants, the push touches no Rust source)"
-            continue
-        fi
-        git -C "$root" diff --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/ \
-            "$base" "$local_sha" -- '*.rs' > "$work/push.patch"
-        just --justfile "$root/justfile" _commit-tree "$local_sha" _mutants-pushed "$range" "$work/push.patch"
-    done
-    [ "$pushed" = 1 ] || echo "ok   mutants-push (no commit pushed, only deletions or nothing: nothing to mutate)"
-
-# The commit a pushed ref's diff starts from, printed: the merge base of the
-# commit pushed and the remote's current tip of that ref, when the remote has
-# the ref and its tip is here (a fast-forward's base is that tip itself; a
-# forced push is judged on what it adds over their common history, not on
-# what it drops). A new ref, or a remote tip not fetched, starts from the
-# merge base with the remote's default branch (`_default-branch <remote>`),
-# its remote-tracking branch if there is one, else the local branch. Exits 1,
-# printing why, when there is no such base.
-[positional-arguments]
-[no-exit-message]
-_push-base remote local_sha remote_sha="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    cd '{{gates_root}}'
-    remote=$1 local_sha=$2 remote_sha=${3:-}
-    if [ -n "$remote_sha" ] && [ -n "${remote_sha//0/}" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-        git merge-base "$remote_sha" "$local_sha" && exit 0
-    fi
-    if ! default=$(just --justfile '{{gates_root}}/justfile' _default-branch "$remote"); then
-        echo "the remote's tip is unknown here and $remote has no default branch (git remote set-head $remote --auto)"
-        exit 1
-    fi
-    for ref in "refs/remotes/$remote/$default" "refs/heads/$default"; do
-        if git rev-parse --verify --quiet "$ref^{commit}" > /dev/null; then
-            git merge-base "$ref" "$local_sha" && exit 0
-        fi
-    done
-    echo "$local_sha shares no history with $default"
-    exit 1
-
-# Inside a pushed commit's tree (`_commit-tree`): `_mutants-judge` over the
-# push's diff, run as the gate.
-[positional-arguments]
-[no-exit-message]
-_mutants-pushed scope patch:
-    @just --justfile '{{gates_root}}/justfile' _run mutants-push "$1" mutants just --justfile '{{gates_root}}/justfile' _mutants-judge mutants-push "$2"
-
-# Mutation-test what the commit will contain, by hand: `cargo mutants
-# --in-diff` over the staged diff, in the STAGED tree (`_staged-tree`), judged
-# by `mutation_thresholds` as `mutants-push` is. No hook runs it; it is the
-# quick check of a change's tests before committing, its mutants.out kept in
-# target/logs/mutants-staged/.
-#
-# Red tests fail it, as they do `mutants-push`, on every branch: when the
-# staged tree's tests fail unmutated (cargo-mutants' baseline, exit 4), no
-# mutant can be judged.
-[no-exit-message]
-mutants-staged:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    just --justfile '{{gates_root}}/justfile' _require-mutants mutants-staged
+    just --justfile '{{gates_root}}/justfile' _require-cherenkov mutants-staged
     if [ -z "$(git -C '{{gates_root}}' diff --cached --name-only HEAD -- '*.rs' ':(exclude)*.test.rs')" ]; then
         echo "ok   mutants-staged (no mutants: the staged change touches no Rust source)"
         exit 0
     fi
+    # The run's memory cap (gates/memory-cap.sh), before the staged tree is
+    # built: no user bus is a failure here, never an uncapped run.
+    '{{gates_root}}/gates/memory-cap.sh' mutants-staged '{{mutants_memory_max}}' '{{mutants_swap_max}}' --check
     exec just --justfile '{{gates_root}}/justfile' _staged-tree _mutants-affected
 
-# The full pass, for the scheduled CI run (.github/workflows/mutation.yml) or
-# by hand; slow, minutes per crate. HEAD's tree checked out alone
-# (`_commit-tree`, so no uncommitted edit counts), every mutant cargo-mutants
-# finds, judged per tier by `mutation_thresholds` as `mutants-push` is. The
-# kill rate by tier is printed pass or fail; mutants.out is kept in
-# target/logs/mutants-all/. Red tests (cargo-mutants' baseline) fail it on
-# any branch: a full pass judges the tree as it stands.
-# Mutation-test the whole workspace (HEAD), judged per tier.
+# Fail, never skip, when cherenkov is missing (the debugger-driven mutation
+# tester, on PATH; it needs gdb 14 or later).
+[positional-arguments]
 [no-exit-message]
-mutants-all:
+_require-cherenkov gate:
     #!/usr/bin/env bash
     set -euo pipefail
-    root='{{gates_root}}'
-    just --justfile "$root/justfile" _require-mutants mutants-all
-    rc=0
-    just --justfile "$root/justfile" _commit-tree HEAD _mutants-whole || rc=$?
-    log=${GATE_LOG_DIR:-$root/target/logs}/mutants-all.log
-    [ "$rc" -eq 0 ] && sed -n '/kill rate by tier:/,$p' "$log" | grep -E '^(mutants-all: kill|  (pass|FAIL) )' || true
-    [ "$rc" -eq 4 ] && echo "FAIL mutants-all: the tests are red; a full pass needs them green" >&2
-    exit "$rc"
-
-# Inside HEAD's tree (`_commit-tree`): `_mutants-judge` over the whole
-# workspace, run as the gate.
-[no-exit-message]
-_mutants-whole:
-    @just --justfile '{{gates_root}}/justfile' _run mutants-all workspace mutants just --justfile '{{gates_root}}/justfile' _mutants-judge mutants-all ""
-
-# Fail, never skip, when cargo-mutants is missing (`cargo install
-# cargo-mutants --locked`).
-[no-exit-message]
-_require-mutants gate:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if ! cargo mutants --version >/dev/null 2>&1; then
-        echo "FAIL {{gate}}: cargo-mutants is not installed; the mutation gate cannot pass by not running." >&2
-        echo "Install it: cargo install cargo-mutants --locked" >&2
+    if ! cherenkov --version >/dev/null 2>&1; then
+        echo "FAIL $1: cherenkov is not installed; the mutation gate cannot pass by not running." >&2
+        echo "Install cherenkov (on PATH, with gdb 14 or later)." >&2
         exit 1
     fi
 
-# Inside the staged tree: `_mutants-judge` over the staged diff, run as the gate.
+# No feature rule reaches the mutation run (owner ruling 99): a feature rule
+# for one crate is a configuration error for every other (the hollow pass of
+# 2026-11-10, 300 builds unviable). A crate whose tests need a feature of its
+# own turns it on through a dev-dependency on itself.
+[no-exit-message]
+_mutants-no-features:
+    #!/usr/bin/env bash
+    if [ -n "{{feature_rules}}" ]; then
+        echo "FAIL mutants-staged: feature_rules is set (\"{{feature_rules}}\"), and no feature rule may reach the mutation run; a crate turns its own features on for its tests through a dev-dependency on itself" >&2
+        exit 1
+    fi
+
+# Inside the staged tree: `_cherenkov-judge` over the staged diff's changed
+# source files, run as the gate.
 [no-exit-message]
 _mutants-affected:
     #!/usr/bin/env bash
     set -euo pipefail
-    patch=$(mktemp)
-    trap 'rm -f "$patch"' EXIT
-    git diff --cached --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/ HEAD -- '*.rs' > "$patch"
-    just --justfile '{{gates_root}}/justfile' _run mutants-staged "staged diff" mutants just --justfile '{{gates_root}}/justfile' _mutants-judge mutants-staged "$patch"
+    files=$(mktemp)
+    trap 'rm -f "$files"' EXIT
+    git -C '{{gates_root}}' diff --cached --name-only --no-renames --diff-filter=d HEAD -- '*.rs' ':(exclude)*.test.rs' > "$files"
+    just --justfile '{{gates_root}}/justfile' _run mutants-staged "staged diff" mutants just --justfile '{{gates_root}}/justfile' _cherenkov-judge mutants-staged "$files"
 
-# Mutate the diff `patch` (a/ and b/ paths, the tree's own lines on the b
-# side), or the whole workspace when `patch` is "", in place (the tree is
-# throwaway) and judge each tier's kill rate, as
-# `gate`, whose log directory (<GATE_LOG_DIR>/<gate>/) holds mutants.out.
-# `feature_rules` turns on the features of the packages whose sources the diff
-# touches, after `features_prepare`. Killed = caught or timed out (a mutant
-# the tests could not finish under changed behaviour); unviable mutants (did
-# not build) count neither way. A failing verdict goes to verdict.txt beside
-# mutants.out: its summary line, then the kill rate by tier, for
-# `_extract-mutants`. Mutants run under `cargo test`, not nextest: a process
-# per test only slows a run that rebuilds for each mutant. Exits 4,
-# cargo-mutants' own code, when the tree's tests fail unmutated.
+# Run Cherenkov over exactly the files listed in `files` (one path a line,
+# relative to the tree's root), in place in this throwaway tree, and judge each
+# tier's kill rate (`_mutants-verdict`) as `gate`, whose log directory
+# (<GATE_LOG_DIR>/<gate>/, or `out` when given) holds the events, the
+# converted mutants.out and verdict.txt. One Cherenkov run per family
+# (`mutation_families`), each with its family's config
+# (.cargo/mutants.<family>.toml; the crates of no family are the default's,
+# .cargo/mutants.toml) and a `-f` for each changed file of its crates; a file
+# belongs to the crate whose directory is its longest prefix. Each mutant is
+# judged by its own crate's tests alone (`--test-workspace false`, whatever
+# the config says): the thresholds judge whether a crate tests itself.
+# Exit 4 when the tree's tests fail unmutated (`program.failed`).
 #
-# cargo mutants runs in a session of its own (setsid), and whatever is left
-# in that session when it ends, or when the gate is interrupted, is killed
-# (`reap`) and named in the log. A test that times out under a mutant is
-# killed by cargo-mutants (SIGTERM to the test's process group), but a
-# process the test spawned outlives it when the mutant broke that process's
-# own way to stop (a server with its SIGTERM handler installed and its stop
-# condition mutated): re-parented, it would run until the machine
-# restarts. No such process can hold the throwaway tree's lock either: fd 9 is
-# closed for the run. Only the session's processes are touched; nothing
-# started outside the run is in it.
+# Guards on the tool itself, each a FAIL, never a pass: a mutant decided in a
+# file outside the list fails the gate (exit 5: `cherenkov run --in-diff` was
+# seen to mutate files outside its diff, so scope is checked, not trusted); an
+# `error` verdict, or one the converter does not know, fails it (exit 1); any
+# change to the tree beyond target/ (from the tree as the run found it) once
+# the run ends fails it (exit 7:
+# Cherenkov mutates in the debugger and must leave every file as it found
+# it); and a file `cherenkov plan` has mutants for that the run planned none
+# of fails it (exit 8: not built, a feature or cfg off; a gate that passes by
+# not judging has shown nothing). A mutant it cannot run (`unsupported`)
+# counts neither way, as an unviable one does, and is listed in
+# unsupported.txt; a run whose every mutant is such judged nothing and fails.
+# A Cherenkov that fails before a verdict (no program run, no event stream) is
+# exit 1.
+#
+# `verdict` "no" (the nightly's shards) stops after the conversion: the
+# shards' mutants.out are scored together by `mutants-score`.
+#
+# The run is in a session of its own (setsid) under the mutation run's memory
+# cap (gates/memory-cap.sh: a systemd user scope, MemoryMax=
+# `mutants_memory_max`, MemorySwapMax=`mutants_swap_max`, OOMPolicy=continue),
+# so a mutant whose test grows without bound is killed by the cap's OOM killer
+# (its test fails: caught) and the run goes on; `mutants_memory_max` `none`
+# opts out, and says so. AFTER EACH MUTANT (owner ruling 2026-11-25),
+# `MEMORY_CAP_REAP=3` makes the cap's watcher kill, every 3 s, whatever the
+# scope's cgroup holds beyond Cherenkov's own process tree (a detached
+# leftover of a finished mutant's test), logging each. Whatever is left in
+# the session when the run ends, or when the gate is interrupted, is killed
+# (`reap`) and named in the log. No such process can hold the throwaway
+# tree's lock either: fd 9 is closed for the run.
 [positional-arguments]
 [no-exit-message]
-_mutants-judge gate patch:
+_cherenkov-judge gate files out="" verdict="yes": _mutants-no-features
     #!/usr/bin/env bash
     set -euo pipefail
-    gate=$1
+    gate=$1 files=$2 out=${3:-} judge=${4:-yes}
     root='{{gates_root}}'
-    out=${GATE_LOG_DIR:-$root/target/logs}/$gate
+    [ -n "$out" ] || out=${GATE_LOG_DIR:-$root/target/logs}/$gate
     rm -rf "$out"
-    mkdir -p "$out"
-    verdict() { printf '%s\n' "$@" | tee -a "$out/verdict.txt"; }
+    mkdir -p "$out" "$out/events"
     work=$(mktemp -d)
-    # The run's session id: its leader's pid, written by the leader.
     session="$work/session"
     reap() {
         local sid left
@@ -575,85 +757,191 @@ _mutants-judge gate patch:
     }
     trap 'reap; rm -rf "$work"' EXIT
     trap 'exit 130' INT TERM HUP
-    # No patch: the whole workspace is mutated (`mutants-all`), every
-    # feature rule turned on.
-    diff=()
-    if [ -n "$2" ]; then
-        cp "$2" "$work/staged.patch"
-        diff=(--in-diff "$work/staged.patch")
-    fi
-    read -ra rules <<< "{{feature_rules}}"
-    features=()
-    if [ "${#rules[@]}" -gt 0 ]; then
-        declare -A dir_of=()
-        while IFS=$'\t' read -r name dir; do dir_of[$name]=$dir; done < <(cargo metadata --format-version 1 --no-deps \
-            --offline --manifest-path "$root/Cargo.toml" | jq -r --arg root "$root/" \
-            '.packages[] | "\(.name)\t\(.manifest_path | ltrimstr($root) | rtrimstr("/Cargo.toml"))"')
-        for rule in "${rules[@]}"; do
-            dir=${dir_of[${rule%%=*}]:-}
-            if [ -n "$dir" ] && { [ -z "$2" ] || grep -qF "+++ b/$dir/" "$work/staged.patch"; }; then
-                features+=(--features "${rule#*=}")
-            fi
+    cp "$files" "$out/files.txt"
+    # The tree as it stands (a staged tree holds the staged change as its own
+    # modifications): the run must leave exactly this.
+    git -C "$root" status --porcelain --untracked-files=all | grep -v ' target/' > "$work/tree.before" || true
+    # package name -> directory, and the family of each package.
+    declare -A family_of=() dir_of=()
+    for entry in {{mutation_families}}; do
+        for crate in $(tr ',' ' ' <<< "${entry#*=}"); do family_of[$crate]=${entry%%=*}; done
+    done
+    while read -r name dir; do dir_of[$name]=${dir#"$root"/}; done < <(
+        cargo metadata --format-version 1 --no-deps --offline --manifest-path "$root/Cargo.toml" \
+            | jq -r '.packages[] | "\(.name) \(.manifest_path | sub("/Cargo.toml$"; ""))"')
+    declare -A files_of=()
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        best= bestlen=0
+        for name in "${!dir_of[@]}"; do
+            d=${dir_of[$name]}
+            if [[ $file == "$d"/* && ${#d} -gt $bestlen ]]; then best=$name bestlen=${#d}; fi
         done
-    fi
-    if [ "${#features[@]}" -gt 0 ] && [ -n "{{features_prepare}}" ]; then
-        just --justfile "$root/justfile" {{features_prepare}}
-    fi
+        fam=default
+        [ -z "$best" ] || fam=${family_of[$best]:-default}
+        files_of[$fam]+="$file"$'\n'
+    done < "$files"
+    config_of() { if [ "$1" = default ]; then echo "$root/.cargo/mutants.toml"; else echo "$root/.cargo/mutants.$1.toml"; fi; }
     rc=0
-    # In the background, so an interrupt is handled at once rather than once
-    # the run ends: the trap's exit reaps the session, cargo mutants too.
-    setsid --wait bash -c 'echo $$ > "$1"; shift; exec "$@"' mutants-session "$session" \
-        cargo mutants --dir "$root" --in-place --workspace "${features[@]}" "${diff[@]}" \
-        --output "$out" --colors never 9>&- &
-    wait "$!" || rc=$?
-    reap
+    for fam in "${!files_of[@]}"; do
+        config=$(config_of "$fam")
+        scope=()
+        while IFS= read -r file; do [ -z "$file" ] || scope+=(-f "$file"); done <<< "${files_of[$fam]}"
+        fam_rc=0
+        setsid --wait bash -c 'echo $$ > "$1"; shift; exec "$@"' cherenkov-session "$session" \
+            env MEMORY_CAP_REAP=3 "$root/gates/memory-cap.sh" "$gate" '{{mutants_memory_max}}' '{{mutants_swap_max}}' \
+            cherenkov run --format json --ephemeral --config "$config" --test-workspace false "${scope[@]}" "$root" \
+            > "$out/events/$fam.jsonl" 2> "$out/events/$fam.stderr" 9>&- &
+        wait "$!" || fam_rc=$?
+        reap
+        # Anything the run's wrapper said on its stdout (the memory cap's peak
+        # line) is not an event: it is told, and kept apart from the stream.
+        grep -v '^{' "$out/events/$fam.jsonl" > "$out/events/$fam.said" || true
+        if [ -s "$out/events/$fam.said" ]; then
+            cat "$out/events/$fam.said"
+            grep '^{' "$out/events/$fam.jsonl" > "$work/events.only" || true
+            mv "$work/events.only" "$out/events/$fam.jsonl"
+        fi
+        if [ "$fam_rc" -ne 0 ] || jq -e 'select(.event == "program.failed" or (.event == "run.finished" and .status == "failed"))' "$out/events/$fam.jsonl" >/dev/null 2>&1; then
+            if jq -e 'select(.event == "program.failed" and .output_tail != null)' "$out/events/$fam.jsonl" >/dev/null 2>&1; then
+                # A test program failed unmutated and said what it printed: a red baseline.
+                rc=4
+                mkdir -p "$out/mutants.out/log"
+                jq -r 'select(.event == "program.failed") | (.reason // ""), (.output_tail // "")' "$out/events/$fam.jsonl" >> "$out/mutants.out/log/baseline.log"
+            else
+                # The debugger could not run a program (no test output): not a verdict on the tests.
+                jq -r 'select(.event == "program.failed") | "cherenkov could not run \(.program // "a test program"): \(.reason)"' "$out/events/$fam.jsonl" >> "$out/run-failure.txt" 2>/dev/null || true
+                [ "$rc" = 4 ] || rc=1
+                echo "cherenkov ($fam) exit $fam_rc; stderr tail:" >> "$out/run-failure.txt"
+                tail -n 20 "$out/events/$fam.stderr" >> "$out/run-failure.txt"
+            fi
+        fi
+    done
+    # A file `cherenkov plan` has mutants for but the run planned none of is a
+    # file the run did not build (a cargo feature off, a cfg): its mutants were
+    # not judged, and a gate that passes by not judging has shown nothing.
+    if [ "$rc" = 0 ]; then
+        for fam in "${!files_of[@]}"; do
+            config=$(config_of "$fam")
+            scope=()
+            while IFS= read -r file; do [ -z "$file" ] || scope+=(-f "$file"); done <<< "${files_of[$fam]}"
+            cherenkov plan --names --config "$config" --exclude '*.test.rs' "${scope[@]}" "$root" 2>/dev/null | grep -E '^[^ ]+\.rs:[0-9]+:[0-9]+: replace ' | cut -d: -f1 | sort -u > "$work/expected" || true
+            jq -r 'select(.event == "mutant.planned") | .file' "$out/events/$fam.jsonl" | sort -u > "$work/got"
+            comm -23 "$work/expected" "$work/got" >> "$out/unbuilt.txt"
+        done
+        if [ -s "$out/unbuilt.txt" ]; then
+            { echo "cherenkov planned mutants for these files but the run judged none of them (feature-gated or cfg'd out of the build?):"; sed 's/^/  /' "$out/unbuilt.txt"; } | tee "$out/verdict.txt"
+            exit 8
+        fi
+    fi
+    # The tree must be as it was: Cherenkov leaves every file alone.
+    git -C "$root" status --porcelain --untracked-files=all | grep -v ' target/' > "$work/tree.after" || true
+    dirty=$(diff "$work/tree.before" "$work/tree.after" || true)
+    if [ -n "$dirty" ]; then
+        { echo "cherenkov changed the tree beyond target/ (it must leave every file as it found it):"; sed 's/^/  /' <<< "$dirty"; } | tee "$out/verdict.txt"
+        exit 7
+    fi
+    if [ "$rc" = 0 ] || [ "$rc" = 4 ]; then
+        events=("$out"/events/*.jsonl)
+        conv=0
+        if [ "$rc" = 0 ]; then
+            "$root/gates/cherenkov-outcomes.sh" "$out/files.txt" "$out" "${events[@]}" || conv=$?
+        fi
+        case "$conv" in
+            0) ;;
+            5) { echo "cherenkov judged files outside the changed files:"; sed 's/^/  /' "$out/outside.txt"; } | tee "$out/verdict.txt"; exit 5 ;;
+            *) { echo "cherenkov could not judge or errored on mutants:"; sed 's/^/  /' "$out/errors.txt" 2>/dev/null || echo "  (its event stream did not convert)"; } | tee "$out/verdict.txt"; exit 1 ;;
+        esac
+    else
+        { echo "cherenkov failed before a verdict"; cat "$out/run-failure.txt" 2>/dev/null; } | tee "$out/verdict.txt"
+        exit 1
+    fi
+    if [ -s "$out/mutants.out/unsupported.txt" ]; then
+        echo "$gate: $(wc -l < "$out/mutants.out/unsupported.txt") mutants cherenkov could not run (counted neither way): see $out/mutants.out/unsupported.txt"
+    fi
+    if [ "$judge" != yes ]; then
+        [ "$rc" = 0 ] || exit "$rc"
+        exit 0
+    fi
+    just --justfile "$root/justfile" _mutants-verdict "$out" "$rc"
+
+# The mutation verdict, from the mutants.out `_cherenkov-judge` converted
+# from Cherenkov's events (the shape cargo-mutants wrote: outcomes.json) and
+# the run's exit code alone (owner ruling 99: no log is read). `rc` 4, the
+# baseline (the tests fail unmutated), is the gate's exit too; any but 0, 2
+# and 3 is a run that ended before a verdict. Then every mutant found
+# (`total_mutants`) must have been tested (an entry of `outcomes[]`), each
+# mutant's file must be under a threshold (the longest prefix of
+# `thresholds` it is under), and each tier must reach its threshold. Killed
+# = caught or timed out (a mutant the tests could not finish under changed
+# behaviour); unviable (did not build) counts neither way, but a run that
+# found mutants and judged none of them at all (every one unviable) has shown
+# nothing, and fails (owner ruling 120, amending 99: the whole run's rule; a
+# tier all unviable beside one that judged passes, its row saying it judged
+# none). A failing
+# verdict goes to <out>/verdict.txt beside mutants.out: its summary line, then
+# the kill rate by tier, for `_extract-mutants`. Its self-test is
+# scripts/mutants-verdict.selftest.sh (`just selftest`).
+[no-exit-message]
+_mutants-verdict out rc thresholds=mutation_thresholds:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out='{{out}}' rc='{{rc}}'
+    outcomes=$out/mutants.out/outcomes.json
+    verdict() { printf '%s\n' "$@" | tee -a "$out/verdict.txt"; }
     case "$rc" in
         0|2|3) ;;
         4)
-            verdict "the tree's tests fail unmutated (cargo-mutants baseline); fix them first" \
-                "baseline log: target/logs/$gate/mutants.out/log/baseline.log"
-            # cargo-mutants' own code for it, which every caller fails on.
+            verdict "the tree's tests fail unmutated (the mutation baseline); fix them first" \
+                "baseline log: target/logs/mutants-staged/mutants.out/log/baseline.log"
             exit 4 ;;
         *)
-            verdict "cargo mutants failed before a verdict (exit $rc)"
+            verdict "the mutation run failed before a verdict (exit $rc)"
             exit 1 ;;
     esac
-    # Every mutant found must have been tested: a run that found some and
-    # judged fewer (its baseline failing under an exit code that did not say
-    # so, or cut short) has not shown the tests catch them, so it fails
-    # rather than passing on the ones it never ran.
-    found=0
-    [ -f "$out/mutants.out/mutants.json" ] && found=$(jq length "$out/mutants.out/mutants.json")
-    if [ "$found" -eq 0 ]; then
-        echo "$gate: no mutants: the diff changes no mutable code."
+    if [ ! -f "$outcomes" ] || [ "$(jq '.total_mutants // 0' "$outcomes")" -eq 0 ]; then
+        echo "mutants-staged: no mutants: the staged diff changes no mutable code."
         exit 0
     fi
-    outcomes="$out/mutants.out/outcomes.json"
-    judged='[.outcomes[] | select(.scenario | type == "object") | {name: .scenario.Mutant.name, file: .scenario.Mutant.file, summary}]'
-    tested=0
-    [ -f "$outcomes" ] && tested=$(jq "$judged | length" "$outcomes")
+    # Each mutant judged, with its tier (null: under no threshold); then the
+    # count found, the count judged, the untiered files and each tier's tally.
+    judged=$(jq --arg tiers '{{thresholds}}' '
+        ($tiers | split(" ") | map(select(. != "") | split("=") | {prefix: .[0], min: (.[1] | tonumber)})) as $t
+        | [.outcomes[] | select(.scenario | type == "object") | {file: .scenario.Mutant.file, summary}
+            | . as $m | . + {tier: ([$t[] | select(. as $tier | $m.file | startswith($tier.prefix + "/"))] | max_by(.prefix | length))}]
+        | {tested: length, untiered: (map(select(.tier == null) | .file) | unique),
+           tiers: (map(select(.tier != null)) | group_by(.tier.prefix) | map({prefix: .[0].tier.prefix, min: .[0].tier.min,
+               killed: (map(select(.summary == "CaughtMutant" or .summary == "Timeout")) | length),
+               missed: (map(select(.summary == "MissedMutant")) | length),
+               unviable: (map(select(.summary == "Unviable")) | length),
+               timeout: (map(select(.summary == "Timeout")) | length),
+               found: length}))}' "$outcomes")
+    found=$(jq '.total_mutants' "$outcomes")
+    tested=$(jq '.tested' <<< "$judged")
     if [ "$tested" -ne "$found" ]; then
-        verdict "$found mutants found but $tested tested (cargo mutants exit $rc); nothing is judged until every one is" \
-            "run log: target/logs/$gate.log"
+        verdict "$found mutants found but $tested tested (exit $rc); nothing is judged until every one is" \
+            "run log: target/logs/mutants-staged.log"
         exit 1
     fi
-    read -ra tiers <<< "{{mutation_thresholds}}"
-    # Each mutant's tier: the longest threshold prefix its file is under.
-    tiered=$(jq --arg tiers "${tiers[*]}" "$judged"' | ($tiers | split(" ") | map(split("=") | {prefix: .[0], min: (.[1] | tonumber)})) as $t
-        | map(. as $m | . + {tier: ([$t[] | . as $tier | select($m.file | startswith($tier.prefix + "/"))] | max_by(.prefix | length))})' "$outcomes")
-    untiered=$(jq -r '.[] | select(.tier == null) | .file' <<< "$tiered" | sort -u)
+    untiered=$(jq -r '.untiered | join(" ")' <<< "$judged")
     if [ -n "$untiered" ]; then
-        verdict "no threshold in mutation_thresholds (justfile) for: $(paste -sd ' ' <<< "$untiered")"
+        verdict "no threshold in mutation_thresholds (justfile) for: $untiered"
         exit 1
     fi
-    report=$(jq -r 'group_by(.tier.prefix)[] | (map(select(.summary == "CaughtMutant" or .summary == "Timeout")) | length) as $killed
-        | (map(select(.summary == "MissedMutant")) | length) as $missed | ($killed + $missed) as $viable
-        | .[0].tier as $tier | (if $viable == 0 then 100 else ($killed * 100 / $viable | floor) end) as $rate
-        | "\(if $killed * 100 >= $tier.min * $viable then "pass" else "FAIL" end)  \($tier.prefix): \($killed)/\($viable) killed (\($rate)%), threshold \($tier.min)%"
-            + (map(select(.summary == "Unviable")) | length | if . > 0 then "; \(.) unviable, not counted" else "" end)
-            + (map(select(.summary == "Timeout")) | length | if . > 0 then "; \(.) timed out, counted killed" else "" end)' <<< "$tiered")
-    echo "$gate: kill rate by tier:"
+    report=$(jq -r '.tiers[] | (.killed + .missed) as $viable
+        | "\(if .killed * 100 >= .min * $viable then "pass" else "FAIL" end)  \(.prefix): "
+            + (if $viable == 0 then "none judged"
+               else "\(.killed)/\($viable) killed (\(.killed * 100 / $viable | floor)%), threshold \(.min)%" end)
+            + (if .unviable > 0 then "; \(.unviable) unviable, not counted" else "" end)
+            + (if .timeout > 0 then "; \(.timeout) timed out, counted killed" else "" end)' <<< "$judged")
+    echo "mutants-staged: kill rate by tier:"
     sed 's/^/  /' <<< "$report"
+    if [ "$(jq '[.tiers[] | .killed + .missed] | add' <<< "$judged")" -eq 0 ]; then
+        verdict "the run judged nothing: $found mutants found and none judged (every one unviable)" \
+            "a mutant that cannot build is skipped by #[cfg_attr(test, mutants::skip)] with its reason, never by a lower bar" \
+            "kill rate by tier:" "$(sed 's/^/  /' <<< "$report")"
+        exit 1
+    fi
     if grep -q '^FAIL' <<< "$report"; then
         verdict "below the kill-rate threshold: $(grep '^FAIL' <<< "$report" | sed 's/^FAIL  //; s/;.*//' | paste -sd ';' | sed 's/;/; /g')" \
             "kill rate by tier:" "$(sed 's/^/  /' <<< "$report")"
@@ -678,10 +966,18 @@ _commit-tree commit +recipe:
 
 # The throwaway worktree of `_staged-tree` (`source` is `staged`) and
 # `_commit-tree` (`source` is the commit). It is at `staged_tree`. Its name is
-# fixed per checkout and the run holds a lock, so builds reuse one target dir
-# (target/staged) across commits. Its recipes are its own tree's, so a staged
-# change to these gates is run by the gates it stages. Gate logs go to this
-# checkout's target/logs (GATE_LOG_DIR), not the throwaway tree's.
+# fixed per checkout, and every build of it, in every checkout and worktree of
+# the user, goes into ONE target dir, `<cache>/staged-target`, under ONE lock,
+# `<cache>/staged-tree.lock`, so a second committer waits (and says so) and
+# the disk holds one staged build, not one per worktree (a staged target is
+# 13-66 GB). `<cache>` is `$GATES_STAGED_CACHE` (the self-tests' seam), else
+# `${XDG_CACHE_HOME:-<the account's home>/.cache}/ctxloom/gates`, the account's
+# home from the passwd database and never from `$HOME`, which a session may
+# have relocated (gates/account-cache.sh, shared with tests-lock.sh).
+# Worktrees' trees differ, so cargo rebuilds what changed.
+# Its recipes are its own tree's, so a staged change to these gates is run by
+# the gates it stages. Gate logs go to this checkout's target/logs
+# (GATE_LOG_DIR), not the throwaway tree's.
 [positional-arguments]
 [no-exit-message]
 _scratch-tree source +recipe:
@@ -697,19 +993,26 @@ _scratch-tree source +recipe:
     # real index. git names its own repository-locating variables.
     scrub=(env)
     while IFS= read -r var; do scrub+=(-u "$var"); done < <(git rev-parse --local-env-vars)
-    mkdir -p "$top/target"
-    exec 9> "$top/target/.staged-tree.lock"
-    flock 9
+    cache=${GATES_STAGED_CACHE:-$("$top/gates/account-cache.sh")}
+    mkdir -p "$top/target" "$cache"
+    lock=$cache/staged-tree.lock
+    # `>>`, never `>`: opening must not truncate the holder's note away.
+    exec 9>> "$lock"
+    if ! flock -n 9; then
+        holder=$(head -c 512 "$lock" 2> /dev/null | tr -d '\n' || true)
+        echo "wait staged-tree: another commit gate holds the staged-tree lock shared by every checkout $lock (${holder:-pid unknown}); waiting for it" >&2
+        flock 9
+    fi
+    printf 'pid %s: %s in %s\n' "$$" "$source" "$top" > "$lock"
     relative='{{staged_tree}}'
     tree=$(realpath -m "$top/${relative//\{name\}/$(basename "$top")}")
     scratch=$(mktemp -d)
-    remove_tree() {
-        if [ -e "$tree" ]; then
-            "${scrub[@]}" git -C "$top" worktree remove --force "$tree" >/dev/null 2>&1 || rm -rf "$tree"
-        fi
-        "${scrub[@]}" git -C "$top" worktree prune
-    }
-    trap 'remove_tree; rm -rf "$scratch"' EXIT
+    # Only this tree and its own record: never a repository-wide prune, which
+    # in a container that mounts only this checkout deletes every other
+    # worktree's record (gates/drop-worktree.sh).
+    remove_tree() { "${scrub[@]}" "$top/gates/drop-worktree.sh" "$top" "$tree"; }
+    # Still holding the lock: the next holder writes its own note.
+    trap 'remove_tree; rm -rf "$scratch"; : > "$lock"' EXIT
     remove_tree
     base=HEAD
     if [ "$source" = staged ]; then
@@ -731,12 +1034,19 @@ _scratch-tree source +recipe:
         "${scrub[@]}" git -C "$tree" apply --index --binary --whitespace=nowarn "$scratch/staged.patch"
     fi
     cd "$tree"
-    "${scrub[@]}" "CARGO_TARGET_DIR=$top/target/staged" "GATE_LOG_DIR=$top/target/logs" just --justfile "$tree/justfile" "$@"
+    # The lock is this shell's alone (9>&-): bash opens it without
+    # close-on-exec, so a recipe given it would hand it to everything it
+    # starts, and a process that outlives the gate (a test's detached
+    # daemon) would hold the next commit's gate (2026-11-15).
+    # The staged tree is built once per commit and thrown away, so rustc's
+    # incremental cache (over half a target's size) is written and never
+    # read: off (2026-11-27, the owner's ruling).
+    "${scrub[@]}" "CARGO_TARGET_DIR=$cache/staged-target" "CARGO_INCREMENTAL=0" "GATE_LOG_DIR=$top/target/logs" just --justfile "$tree/justfile" "$@" 9>&-
 
 # The red-on-branches rule: red tests may be committed on any branch but the
 # default one, and never reach it. `test-commit` allows them off it;
-# `push-check` (pre-push) refuses a push to it, and `merge-check`
-# (post-merge) reports a fast-forward of it, whose tests fail.
+# `push-check` (pre-push) refuses a push to it, and
+# `merge-check` (post-merge) reports a fast-forward of it, whose tests fail.
 # A merge commit into it is `test-commit`'s (pre-merge-commit).
 
 # The default branch: <remote>/HEAD when the remote has one (`git remote
@@ -803,6 +1113,9 @@ _red-allowed:
 # is what lefthook.yml passes to stop lefthook skipping it, and is ignored.
 [positional-arguments]
 [no-exit-message]
+[private]
+[group('hook')]
+[doc("pre-push: refuse red tests on a push to the default branch")]
 push-check remote *lefthook:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -815,6 +1128,14 @@ push-check remote *lefthook:
         [ "${local_sha//0/}" = "" ] && continue  # a deletion
         if [ -n "$default" ] && [ "$remote_ref" != "refs/heads/$default" ]; then continue; fi
         target=${remote_ref#refs/heads/}
+        # The pushed commit's tree already passed the landing gate's whole
+        # workspace run (gates/tree-stamp.sh): the same content is not tested
+        # twice. Any other tree, or a stamp that is not whole, tests as ever.
+        if stamp=$("$root/gates/tree-stamp.sh" check "$root" "$(git -C "$root" rev-parse "$local_sha^{tree}")"); then
+            echo "ok   push-check ($stamp)"
+            tested=1
+            continue
+        fi
         just --justfile "$root/justfile" _require-nextest push-check
         rc=0
         just --justfile "$root/justfile" _commit-tree "$local_sha" _test-workspace push-check \
@@ -830,12 +1151,22 @@ push-check remote *lefthook:
     done
     [ "$tested" = 1 ] || echo "ok   push-check (no push to $remote/${default:-?}: nothing to test)"
 
-# Inside a commit's tree (`_commit-tree`): every test of the workspace, as
-# the gate named.
+# Every test of the workspace, as the gate named: `test`, `test-staged`'s
+# workspace leg, and inside a commit's tree (`_commit-tree`) `push-check`'s
+# and `merge-check`'s. Under the machine-wide test lock
+# (gates/tests-lock.sh), taken outside `_run` so that a run waiting on it
+# says so on the terminal, not in the gate's log, and so that the gate's
+# duration is the run's, not the wait's. `narrow`, `test-staged`'s alone,
+# is `--filter=<set>` (`staged_tests_filter`'s).
 [positional-arguments]
 [no-exit-message]
-_test-workspace gate scope:
-    @just --justfile '{{gates_root}}/justfile' _run "$1" "$2" tests just --justfile '{{gates_root}}/justfile' _tests --workspace
+_test-workspace gate scope *narrow:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    gate=$1 scope=$2
+    shift 2
+    exec '{{gates_root}}/gates/tests-lock.sh' "$gate" just --justfile '{{gates_root}}/justfile' _run "$gate" "$scope" tests \
+        just --justfile '{{gates_root}}/justfile' _tests"$([ "$gate" != test-staged ] || echo -checked)" "$@" --workspace
 
 # lefthook's post-merge step. A fast-forward runs no hook git has, so no
 # hook can refuse one; this checks the default branch just after one. When a
@@ -846,6 +1177,9 @@ _test-workspace gate scope:
 # (pre-merge-commit), and a squash merge commits through pre-commit.
 [positional-arguments]
 [no-exit-message]
+[private]
+[group('hook')]
+[doc("post-merge: test a fast-forward of the default branch")]
 merge-check squash="0":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -908,7 +1242,15 @@ _run gate scope extractor +command:
     extract=$(just --justfile '{{gates_root}}/justfile' _extract-"$extractor" "$log" "$rc" 2>&1) || true
     printf 'FAIL %s: %s (full log: target/logs/%s.log)\n' "$gate" "${extract%%$'\n'*}" "$gate" >&2
     if [ "${VERBOSE:-}" != 1 ] && [[ $extract == *$'\n'* ]]; then
-        printf '%s\n' "${extract#*$'\n'}" >&2
+        # At most GATE_EXTRACT_MAX lines (default 40) of extract: the rest is
+        # in the log, named by the FAIL line.
+        body=${extract#*$'\n'}
+        cap=${GATE_EXTRACT_MAX:-40}
+        total=$(grep -c '' <<< "$body")
+        # A here-string, not a pipe: head stopping early would SIGPIPE the
+        # writer, and under pipefail the gate would exit 141, not "$rc".
+        head -n "$cap" <<< "$body" >&2
+        [ "$total" -le "$cap" ] || printf '+%d more lines, see the log\n' $((total - cap)) >&2
     fi
     exit "$rc"
 
@@ -916,7 +1258,8 @@ _run gate scope extractor +command:
 # then the part of the log worth reading. Each gate runs its tool in a terse
 # or structured mode, so an extract is that output, not a search of prose.
 
-# cargo build/clippy with --message-format=short: a line per diagnostic.
+# cargo build/clippy with --message-format=short: a line per diagnostic. Only
+# the diagnostics (file:line:col: error|warning: message), the first 20.
 [positional-arguments]
 _extract-cargo log rc:
     #!/usr/bin/env bash
@@ -927,6 +1270,17 @@ _extract-cargo log rc:
         1) echo "1 error" ;;
         *) echo "$errors errors" ;;
     esac
+    diag=$(grep -E '^[^ ]+:[0-9]+:[0-9]+: (error|warning)|^error(\[[A-Z0-9]+\])?: ' "$1" || true)
+    if [ -z "$diag" ]; then tail -n 20 "$1"; exit 0; fi
+    head -n 20 <<< "$diag"
+    total=$(grep -c '' <<< "$diag")
+    [ "$total" -le 20 ] || echo "+$((total - 20)) more, see the log"
+
+# path-deps-check.sh prints its own summary line, then a line per finding.
+[positional-arguments]
+_extract-path-deps log rc:
+    #!/usr/bin/env bash
+    set -euo pipefail
     cat "$1"
 
 # rustfmt -l: a line per file it would change.
@@ -953,10 +1307,18 @@ _extract-tests log rc:
     case "$2" in
         100) echo "tests failed: $(grep -m1 -E '^ *Summary \[' "$1" | sed 's/^.*\] *//')" ;;
         101) echo "the tests did not build ($(grep -cE '^[^ ]+:[0-9]+:[0-9]+: error' "$1" || true) errors)" ;;
-        102) echo "doc tests failed: $(grep -m1 -E '^test result: FAILED' "$1" || echo 'see the log')" ;;
+        120) echo "doc tests failed: $(grep -m1 -E '^test result: FAILED' "$1" || echo 'see the log')" ;;
+        121) echo "the test runner failed, not a test: $(grep -m1 -oE '^nextest exited [0-9]+' "$1" || echo 'see the log')" ;;
+        122) echo "not red tests, the environment's failure: $(grep -m1 -E '^red-sanity: ' "$1" | sed 's/^red-sanity: //' || echo 'see the log')" ;;
         *) echo "the test run failed (exit $2)" ;;
     esac
-    cat "$1"
+    # The failing tests' names first (never a passing one), then their output;
+    # `_run` caps the whole.
+    grep -E '^ +(FAIL|SIGABRT|TIMEOUT|SIGSEGV) ' "$1" | sed 's/^ *//; s/ *\[[^]]*\] */ /' | sort -u | head -n 15 || true
+    # The panic and assertion output only: the harness chatter, separators,
+    # run header, per-test banners (the thread line names the test), blank
+    # lines and the backtrace hint are dropped.
+    grep -vE '^ +(PASS|SLOW|LEAK|START|Starting|Compiling|Finished|FAIL|SIGABRT|TIMEOUT|SIGSEGV|Summary|Nextest run)|^─+$|^ +(stdout|stderr) ─|^ *running [0-9]+ tests?$|^ *test .* \.\.\. (FAILED|ok)$|^ *failures:$|^ *tests::|^ *test result:|RUST_BACKTRACE|^ *$' "$1" || true
 
 # cargo-deny: its own rendering at error level, without the inclusion graphs,
 # offline, from the database the run just fetched; its last line is deny's
@@ -986,16 +1348,18 @@ _extract-mutants log rc:
     #!/usr/bin/env bash
     set -euo pipefail
     dir=${1%.log}
-    if [ -s "$dir/verdict.txt" ]; then cat "$dir/verdict.txt"; else echo "cargo mutants failed (exit $2)"; fi
+    if [ -s "$dir/verdict.txt" ]; then cat "$dir/verdict.txt"; else echo "the mutation run failed (exit $2)"; fi
     missed=$dir/mutants.out/missed.txt timeout=$dir/mutants.out/timeout.txt
     if [ -s "$missed" ]; then
-        echo "surviving mutants (no test failed with the change applied):"
-        sed 's/^/  /' "$missed"
+        n=$(grep -c . "$missed")
+        echo "surviving mutants ($n; no test failed with the change applied):"
+        head -n 15 "$missed" | sed 's/^/  /'
+        [ "$n" -le 15 ] || echo "  +$((n - 15)) more: target/logs/mutants-staged/mutants.out/missed.txt"
     fi
     if [ -s "$timeout" ]; then
         echo "timed out (counted killed):"
         sed 's/^/  /' "$timeout"
     fi
     if [ -s "$missed" ]; then
-        echo "Add or sharpen the test that would kill each survivor, commit it, and push (or commit) again."
+        echo "Add or sharpen the test that would kill each survivor, stage it, and commit again."
     fi

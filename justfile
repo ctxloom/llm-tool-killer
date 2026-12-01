@@ -1,7 +1,7 @@
 # The git-hook gates and their recipes (fmt, fmt-check, fmt-staged, test,
 # test-staged, mutants-push, mutants-staged, mutants-all, lint-deps,
 # secrets-scan-staged and the `_run` machinery and extractors) are
-# gates/gates.just, imported below, copied from Rust taskloom's (L2); this
+# gates/gates.just, imported below, copied from ctxloom's (L2); this
 # file gives them ltk's parameters and keeps its own recipes (`build`,
 # `lint`, `install`).
 # cargo-deny's duplicate-version warnings stay in target/logs/lint-deps.log,
@@ -10,6 +10,13 @@
 TOP := `git rev-parse --show-toplevel`
 
 import 'gates/gates.just'
+import 'gates/os-gates.just'
+import 'gates/fixture-gates.just'
+# Cross-project dependency automation (repin, land, pins-check): the shared
+# dev module of rust-support's tools/dev, linked as .dev (gitignored;
+# `tools/dev/install.sh` in a rust-support checkout). Optional: absent in a
+# clone or CI without the sibling.
+mod? dev '.dev'
 
 # The staged tree is a sibling of the checkout, not under target/: cargo
 # reads .cargo/config.toml from every parent directory, so under the checkout
@@ -20,6 +27,15 @@ staged_tree := "../.{name}.staged"
 # No feature is turned on by what a commit changes.
 feature_rules := ""
 features_prepare := ""
+
+# Where this machine's checkout of rust-support's templates/clippy-disallowed.toml
+# is, the canonical OS and filesystem list `lint-clippy-sync` compares
+# clippy.toml with. RUST_SUPPORT_TEMPLATE names it elsewhere.
+clippy_template := env("RUST_SUPPORT_TEMPLATE", TOP + "/../rust-support/templates/clippy-disallowed.toml")
+
+# No judge of a red commit, and no narrowing of the pre-commit test run.
+red_judge := ""
+staged_tests_filter := ""
 
 # Mutation kill-rate thresholds, percent, by crate path: the one place they
 # are stated. A mutant is judged by the longest prefix its file matches; one
@@ -33,6 +49,22 @@ mutation_thresholds := "crates/core/domain=90 crates/core/ports=90 crates/core/a
 # tests (bash globs, `*` crossing `/`): one of these staged tests the whole
 # workspace.
 workspace_wide := "Cargo.toml Cargo.lock rust-toolchain.toml .cargo/config.toml .cargo/config"
+
+# The mutation run's memory cap (gates/memory-cap.sh): a systemd user scope
+# with MemoryMax and MemorySwapMax, OOMPolicy=continue. MUTANTS_MEMORY_MAX=none
+# opts out, said in the run's log.
+mutants_memory_max := env("MUTANTS_MEMORY_MAX", "8G")
+mutants_swap_max := env("MUTANTS_SWAP_MAX", "2G")
+# The test gates' memory cap, the same scope; the whole-workspace runs also
+# take the machine-wide test lock (gates/tests-lock.sh). TESTS_MEMORY_MAX=none
+# opts out.
+tests_memory_max := env("TESTS_MEMORY_MAX", "16G")
+tests_swap_max := env("TESTS_SWAP_MAX", "2G")
+# Cherenkov is run once per family, each with its own config: ltk has one.
+mutation_families := ""
+# The cargo arguments `check-windows` (gates/os-gates.just) compiles for a
+# Windows target.
+windows_packages := "-p guard-cli -p ltk"
 
 # Build every crate. Needs access to github.com (the pinned shared crates).
 [no-exit-message]
@@ -71,29 +103,6 @@ lint:
     exec just --justfile {{TOP}}/justfile _run lint workspace cargo \
         cargo clippy "${terse[@]}" --manifest-path {{TOP}}/Cargo.toml --workspace --all-targets -- -D warnings
 
-# Nothing in this workspace names an operating system: that is
-# rust-support's os crate's alone: no cfg naming one, `cfg!(`, `std::os::`, `split_paths` or
-# target-specific dependency, tests included, but the allowlist's
-# (scripts/os-cfg-allow.txt). `just lint` runs it first.
-[no-exit-message]
-lint-os:
-    @{{TOP}}/scripts/os-cfg-check.sh
-
-# The crates over the platform crates, compiled for a Windows target but
-# not run: the quick check a Linux host can make before CI's Windows runner
-# builds and tests the whole workspace natively (see
-# .github/workflows/ci.yml). Needs the x86_64-pc-windows-gnu target
-# (`rustup target add`); no linker, since nothing is linked.
-[no-exit-message]
-check-windows:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    terse=(-q --message-format=short)
-    [ "${VERBOSE:-}" = 1 ] && terse=()
-    exec just --justfile {{TOP}}/justfile _run check-windows platform cargo \
-        cargo check "${terse[@]}" --manifest-path {{TOP}}/Cargo.toml --target x86_64-pc-windows-gnu \
-        -p guard-cli -p ltk --all-targets
-
 # Where `just install` puts the Rust ltk (ruling L11): a cargo root of its
 # own, the binary in <root>/bin, which the owner puts FIRST on PATH, ahead
 # of the Go ltk (~/go/bin): the hook runs whatever `ltk` is first on PATH.
@@ -121,3 +130,13 @@ hooks-install:
 test-pkg +packages:
     @just --justfile '{{TOP}}/justfile' _require-nextest test-pkg
     @just --justfile '{{TOP}}/justfile' _run test-pkg "{{packages}}" tests just --justfile '{{TOP}}/justfile' _tests {{packages}}
+
+# No tracked Cargo.toml or .cargo/*.toml holds a dependency path outside the
+# repository, and no .cargo/config.toml is tracked (scripts/path-deps-check.sh):
+# it judges the staged index. Local sibling checkouts go in the gitignored
+# .cargo/local-pins.toml (`cargo local-pins`).
+[group('check')]
+[doc("No dependency path reaches outside the repository")]
+[no-exit-message]
+lint-path-deps:
+    @just --justfile {{TOP}}/justfile _run path-deps staged path-deps {{TOP}}/scripts/path-deps-check.sh {{TOP}}
