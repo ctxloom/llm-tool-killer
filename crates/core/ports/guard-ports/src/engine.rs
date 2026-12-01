@@ -30,6 +30,27 @@ pub struct Uninstalled {
     pub removed: bool,
 }
 
+/// Who wrote an installed hook, as far as its shape tells.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum HookSource {
+    /// Written the way `manage install` writes it: an entry of one matcher
+    /// and the one command hook, nothing else in either.
+    Ltk,
+    /// Anything else: by hand, or by another tool, or edited since.
+    Other,
+}
+
+/// What an engine's settings hold for ltk's hook.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct HookStatus {
+    /// The command the hook runs.
+    pub command: String,
+    /// Whether its matcher is the one `manage install` writes now: an older,
+    /// narrower one leaves tools ungated.
+    pub matcher_current: bool,
+    pub source: HookSource,
+}
+
 /// An LLM agent whose pre-tool hook `manage` installs.
 pub trait Engine {
     /// The name `--engine` takes, exactly.
@@ -67,4 +88,12 @@ pub trait Engine {
     /// # Errors
     /// The settings are not a document this can read.
     fn uninstall(&self, settings: &[u8], command: &str) -> Result<Uninstalled, EngineError>;
+
+    /// What `settings` (the file's bytes, empty when there is none) hold for
+    /// ltk's hook: none when no hook of ltk's is there. It reads and changes
+    /// nothing.
+    ///
+    /// # Errors
+    /// The settings are not a document this can read.
+    fn status(&self, settings: &[u8]) -> Result<Option<HookStatus>, EngineError>;
 }

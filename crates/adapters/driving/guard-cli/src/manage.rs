@@ -4,6 +4,7 @@
 
 use std::io::Write;
 
+use crate::companion::Format;
 use guard_application::{Action, Notice, Request, Services};
 use presentation::Catalog;
 
@@ -27,4 +28,13 @@ pub(crate) fn run(
         Some(settings) => out.write_all(&settings).map_err(output_failed),
         None => Ok(()),
     }
+}
+
+/// `manage status` in `format`: JSON, or a line for each file.
+pub(crate) fn status(
+    _services: &Services<'_>,
+    _format: Format,
+    _out: &mut dyn Write,
+) -> Result<(), CliError> {
+    todo!()
 }

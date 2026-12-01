@@ -362,6 +362,8 @@ dependencies = [
  "guard-ports",
  "os",
  "presentation",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -369,6 +371,7 @@ name = "guard-cli"
 version = "0.1.0"
 dependencies = [
  "coded-diagnostic",
+ "command-graph",
  "file-system",
  "fluent-syntax",
  "go-text",

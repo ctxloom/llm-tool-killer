@@ -11,7 +11,7 @@ mod settings;
 use std::path::{Component, Path, PathBuf};
 
 use file_system::{Fs, Kind};
-use guard_ports::{Engine, EngineError, Installed, Uninstalled};
+use guard_ports::{Engine, EngineError, HookStatus, Installed, Uninstalled};
 
 /// Claude Code.
 #[derive(Copy, Clone, Debug, Default)]
@@ -68,6 +68,10 @@ impl Engine for ClaudeCode {
 
     fn uninstall(&self, settings: &[u8], command: &str) -> Result<Uninstalled, EngineError> {
         settings::uninstall(settings, command)
+    }
+
+    fn status(&self, _settings: &[u8]) -> Result<Option<HookStatus>, EngineError> {
+        todo!()
     }
 }
 

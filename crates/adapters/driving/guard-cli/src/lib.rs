@@ -19,6 +19,7 @@
 //!   toml, clifmt's `{"error": ...}` envelope in that format, as cobrafmt's
 //!   `Report` writes it.
 
+mod capabilities;
 mod cobra;
 mod companion;
 mod error;
@@ -112,6 +113,10 @@ pub enum Command {
     Install(Request),
     /// Remove it.
     Uninstall(Request),
+    /// What each engine's settings hold for ltk's hook, read-only.
+    ManageStatus,
+    /// What this binary can do.
+    Capabilities,
 }
 
 /// What a command found runs: the tree's actions.
@@ -122,6 +127,8 @@ enum Action {
     ConfigSchema,
     Install,
     Uninstall,
+    ManageStatus,
+    Capabilities,
 }
 
 /// The name of the root's `--format`, and of `loadout`'s own.
@@ -223,11 +230,33 @@ fn manage_commands() -> Spec<Action> {
                 "Remove the pre-tool hook from the LLM config",
                 Action::Uninstall,
             ),
+            Spec {
+                long: "status reports, for each engine and for its project and its user settings, whether ltk's pre-tool hook is installed, the command it runs, whether its matcher is the one `manage install` writes now (an older one leaves tools ungated) and whether it is written the way `manage install` writes it. It reads, and writes nothing."
+                    .to_string(),
+                ..command(
+                    "status",
+                    "Report where the pre-tool hook is installed".to_string(),
+                    Kind::RunsWithoutArgs(Action::ManageStatus),
+                )
+            },
         ],
         ..command(
             "manage",
             "Install or remove the pre-tool hook in your LLM agent's config".to_string(),
             Kind::Group,
+        )
+    }
+}
+
+/// `capabilities`: what this binary can do.
+fn capabilities_command() -> Spec<Action> {
+    Spec {
+        long: "capabilities prints what this ltk can do, for a client to ask before it relies on a command or a format: its version, the generations of the config it reads and writes a schema for, its commands, the formats it answers in, the engines it installs into, the shells it parses and the features it has."
+            .to_string(),
+        ..command(
+            "capabilities",
+            "Print what this ltk can do".to_string(),
+            Kind::RunsWithoutArgs(Action::Capabilities),
         )
     }
 }
@@ -259,15 +288,29 @@ fn manage_request(values: &cobra::Values) -> Request {
     }
 }
 
-/// The commands of `program`, Go ltk's texts with its name in them, added
-/// in Go's order (cobra adds `help` last).
-fn commands(program: &str) -> Spec<Action> {
-    let version = command(
-        "version",
-        format!("Print the {program} version"),
-        Kind::Runs(Action::Version),
-    );
-    let loadout = Spec {
+/// The command the action `action` of the line `values` reads.
+fn command_read(action: Action, values: &cobra::Values) -> Command {
+    match action {
+        Action::Version => Command::Version,
+        Action::Loadout => Command::Loadout {
+            format: values.text(FORMAT).unwrap_or_default().to_string(),
+        },
+        Action::Install => Command::Install(manage_request(values)),
+        Action::Uninstall => Command::Uninstall(manage_request(values)),
+        Action::ManageStatus => Command::ManageStatus,
+        Action::Capabilities => Command::Capabilities,
+        Action::ConfigSchema => Command::ConfigSchema {
+            schema_version: values
+                .text(SCHEMA_VERSION)
+                .filter(|text| !text.is_empty())
+                .map(str::to_string),
+        },
+    }
+}
+
+/// `loadout`, the companion contract's document.
+fn loadout_command(program: &str) -> Spec<Action> {
+    Spec {
         long: format!(
             "loadout prints the ctxloom loadout {program} contributes \u{2014} a document with the RUN
 bundle a session consumes and the typed INIT section setup consumes \u{2014} for
@@ -292,7 +335,18 @@ prints."
             ),
             Kind::Runs(Action::Loadout),
         )
-    };
+    }
+}
+
+/// The commands of `program`, Go ltk's texts with its name in them, added
+/// in Go's order (cobra adds `help` last).
+fn commands(program: &str) -> Spec<Action> {
+    let version = command(
+        "version",
+        format!("Print the {program} version"),
+        Kind::Runs(Action::Version),
+    );
+    let loadout = loadout_command(program);
     let schema = Spec {
         long: format!(
             "schema prints the JSON Schema of a generation of {program}'s config, to check
@@ -355,7 +409,14 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![manage, version, loadout, config, help],
+        commands: vec![
+            manage,
+            capabilities_command(),
+            version,
+            loadout,
+            config,
+            help,
+        ],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -383,20 +444,7 @@ pub fn parse(
     let tree = commands(context.program);
     match cobra::read(&tree, &words) {
         Reading::Run { action, values, .. } => Ok(Invocation {
-            command: match action {
-                Action::Version => Command::Version,
-                Action::Loadout => Command::Loadout {
-                    format: values.text(FORMAT).unwrap_or_default().to_string(),
-                },
-                Action::Install => Command::Install(manage_request(&values)),
-                Action::Uninstall => Command::Uninstall(manage_request(&values)),
-                Action::ConfigSchema => Command::ConfigSchema {
-                    schema_version: values
-                        .text(SCHEMA_VERSION)
-                        .filter(|text| !text.is_empty())
-                        .map(str::to_string),
-                },
-            },
+            command: command_read(*action, &values),
             globals: Globals {
                 format: values.on_root(FORMAT).map(str::to_string),
             },
@@ -464,29 +512,43 @@ pub fn run(
         Command::ConfigSchema { schema_version } => {
             schema::print(wiring.schemas, schema_version.as_deref(), out)
         }
-        Command::Install(request) => manage::run(
+        Command::Install(request) => manage_run(
             guard_application::install,
             &request,
-            wiring.manage,
-            context,
-            catalog,
+            wiring,
+            (context, catalog),
             out,
             err,
         ),
-        Command::Uninstall(request) => manage::run(
+        Command::Uninstall(request) => manage_run(
             guard_application::uninstall,
             &request,
-            wiring.manage,
-            context,
-            catalog,
+            wiring,
+            (context, catalog),
             out,
             err,
         ),
+        Command::ManageStatus => Format::chosen(asked, context.stdout)
+            .and_then(|format| manage::status(wiring.manage, format, out)),
+        Command::Capabilities => Format::chosen(asked, context.stdout)
+            .and_then(|format| capabilities::run(context, wiring, format, out)),
     };
     match result {
         Ok(()) => 0,
         Err(error) => report(&error, asked, context, catalog, err),
     }
+}
+
+/// `manage install` or `manage uninstall` over the wiring's services.
+fn manage_run(
+    action: guard_application::Action,
+    request: &Request,
+    wiring: &Wiring<'_>,
+    (context, catalog): (&Context, &Catalog),
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), CliError> {
+    manage::run(action, request, wiring.manage, context, catalog, out, err)
 }
 
 /// Say `error` on `err`, exit 1: in clifmt's envelope when the root's

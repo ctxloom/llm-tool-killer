@@ -12,6 +12,8 @@ coded-diagnostic.workspace = true
 presentation.workspace = true
 # The use cases `manage` runs, and the ports their errors are worded by.
 guard-application.workspace = true
+# The dialects `capabilities` lists.
+command-graph.workspace = true
 guard-ports.workspace = true
 # Go's quoting and encoders, as Go ltk's answers carry them.
 go-text.workspace = true
