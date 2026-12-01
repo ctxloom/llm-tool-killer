@@ -1,0 +1,913 @@
+{"src":" --config= --print","from":["cmd/ltk/stalltrace_test.go"]}
+{"src":"! > f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"! git diff --quiet","from":["spike/supplement"]}
+{"src":"\"\\$(rm -rf x).yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"\\${HOME}/r.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"\\`id\\`.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"a\tb.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"a;b.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"back\\\\slash.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"deny\"","from":["cmd/ltk/check_test.go","cmd/ltk/evaluate_notebookedit_test.go","cmd/ltk/evaluate_test.go","cmd/ltk/surface_parity_test.go"]}
+{"src":"\"libs/esc\\\"quote\"","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"\"libs/keeps;hash#chars\"","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"\"libs/quoted\"","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"\"libs/with space\"","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"\"my dir/rules.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"pa\\\"th.yaml\"","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"\"permissionDecision\":\"deny\"","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"# Doc\n\n","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"# Doc\n\nintro prose\n\n","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"# Doc with no yaml fences\n","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"# nothing yet\n","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"#!/bin/sh\nexit 7\n","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"#comment only","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"$'\\x67it' push --force","from":["spike/supplement"]}
+{"src":"$(> f)","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"$(rm -rf x).yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"$LTK_DEFINITELY_UNSET push --force","from":["internal/ltk/frontend/shell/unresolved_test.go"]}
+{"src":"$LTK_TEST_PROGRAM push --force","from":["internal/ltk/frontend/shell/env_snapshot_test.go"]}
+{"src":"${HOME}/r.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"%T does not implement Adapter","from":["internal/ltk/engine/encode_parity_test.go","internal/ltk/engine/interface_split_test.go"]}
+{"src":"%T does not implement engine.Adapter","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"&> f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"'.*'","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"'\\*' must match a literal * argument","from":["internal/ltk/rules/pattern_language_test.go"]}
+{"src":"'\\*' must not match an arbitrary argument","from":["internal/ltk/rules/pattern_language_test.go"]}
+{"src":"'git' \"push\" --for\"ce\"","from":["spike/supplement"]}
+{"src":"'push*' is a regex: it matches pus","from":["internal/ltk/rules/pattern_language_test.go"]}
+{"src":"'push*' is not a glob: it must not match push-x","from":["internal/ltk/rules/pattern_language_test.go"]}
+{"src":"( ( git push --force ) )","from":["spike/supplement"]}
+{"src":"( ( go test ) )","from":["internal/ltk/app/app_test.go"]}
+{"src":"( > /tmp/fsp.txt ) && echo done","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"( > f )","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"( a; b )","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"(( i++ )); echo $((i + 1))","from":["spike/supplement"]}
+{"src":"((1+1)); > f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"(cd build && go test)","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"(echo a & git tag v1)","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"(go test)","from":["internal/ltk/app/app_test.go"]}
+{"src":"-- with nothing after it","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"--filter=until=1h","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"--filter=until=1h must hit the unless exception","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"--mod=mod","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"--print produced no output","from":["cmd/ltk/manage_test.go"]}
+{"src":"--split-string=git commit --no-verify","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"-Sgit commit --no-verify","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"-co cluster consumes the option name","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"-oc cluster consumes the option name","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"/home/babbitt/.local/bin/buf generate","from":["cmd/ltk/project_config_test.go"]}
+{"src":"00${}0","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"2> err.txt","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"2> f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"2>&1","from":["cmd/ltk/evaluate_test.go","internal/ltk/frontend/shell/shell_test.go"]}
+{"src":";","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"< f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"< in.txt","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"<(> f)","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"<> f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"=","from":["cmd/ltk/main_test.go","internal/ltk/frontend/pwsh/pwsh_test.go","internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"= ","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"=evaluate --config ","from":["cmd/ltk/nolog_test.go"]}
+{"src":"=manage install --engine claude-code --settings ","from":["cmd/ltk/stalltrace_test.go"]}
+{"src":">","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go","internal/ltk/rules/redirect_test.go"]}
+{"src":"> $HOME/f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> ${UNSET}/f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> /tmp/fsp.txt","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"> /tmp/fsp.txt; go test ./...","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"> /tmp/fsp.txt; while read -r p; do echo \"$p\" >> /tmp/fsp.txt; done < /tmp/list","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"> /tmp/fsp.txt; while read -r p; do echo \"$p\" >> /tmp/fsp.txt; done < list","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f &","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f && > g","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f 2>&1 | tee g","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f < g 2>> h","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f | cat","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f || > g","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> f; > g","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> out.txt","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go","internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"> out.txt; go build ./...","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":">&2","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":">> f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":">> out.txt","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":">| f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"Allow = true, want false","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"Allow does not follow Decision.Allowed","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"C:\\Program Files\\Git\\bin\\git.exe","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"C:\\Program Files\\PowerShell\\7\\pwsh.exe","from":["internal/ltk/shellenv/shellenv_test.go"]}
+{"src":"C:\\Users\\a\\scoop\\shims\\zsh","from":["internal/ltk/shellenv/shellenv_test.go"]}
+{"src":"C:\\Windows\\System32\\cmd.exe","from":["internal/ltk/frontend/wrap_test.go","internal/ltk/rules/rules_test.go","internal/ltk/shellenv/shellenv_test.go"]}
+{"src":"C:\\tools\\fish.exe","from":["internal/ltk/shellenv/shellenv_test.go"]}
+{"src":"C:\\tools\\timeout","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"CMD=\"go test\"; bash -c \"$CMD\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"Confirmable = false, want true","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"D:\\tools\\git\\usr\\bin\\bash.exe","from":["internal/ltk/shellenv/shellenv_test.go"]}
+{"src":"Evaluate reached a path rule: %+v","from":["internal/ltk/rules/match_kinds_test.go"]}
+{"src":"EvaluatePath reached a command rule: %+v","from":["internal/ltk/rules/match_kinds_test.go"]}
+{"src":"FOO=1","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"FOO=bar","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"FOO=bar CGO_ENABLED=0 go build","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"GIT_DIR= git bisect run ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"Get-ChildItem -Path . -Recurse","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"HOME=","from":["cmd/ltk/nolog_test.go","cmd/ltk/stalltrace_test.go"]}
+{"src":"IFS=,; x=git,push; $x","from":["spike/supplement"]}
+{"src":"Install is not idempotent","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"Install produced zero bytes","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"LTK_TEST_PROGRAM=git; $LTK_TEST_PROGRAM push --force","from":["internal/ltk/frontend/shell/env_snapshot_test.go"]}
+{"src":"Missing closing '}'","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"POSIX does not strip .exe","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"POSIX program names are case-sensitive","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"Parse err = %T, want *RuleError naming the rule","from":["internal/ltk/rules/window_cap_test.go"]}
+{"src":"Parser.ParseInput blew up","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"PowerShell.exe -ENCO ZQBjAGgAbwA=","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"Redirects = %+v, want 1","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"SubmodulePaths = %#v, want %#v","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"To fix","from":["cmd/ltk/ungated_remedy_test.go"]}
+{"src":"Uninstall produced zero bytes","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"Use instead: git push --force-with-lease","from":["cmd/ltk/check_test.go"]}
+{"src":"Use instead: just test","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"Use just test.","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"Walk reported completion, want early stop","from":["internal/ltk/ir/ir_test.go"]}
+{"src":"Walk reported early termination","from":["internal/ltk/ir/walkdepth_test.go"]}
+{"src":"Write-Host $(Remove-Item x)","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"X=$(git push --force) echo hi","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"[[ $(git push --force) ]]","from":["spike/supplement"]}
+{"src":"[[ $x == foo* && -n \"$y\" ]] || git push --force","from":["spike/supplement"]}
+{"src":"[[ -f go.mod ]] && go test ./...","from":["spike/supplement"]}
+{"src":"[[ -f x ]] && > f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"[core]\n\tpath = etc/decoy-core\n[remote \"origin\"]\n\turl = https://example.com/x.git\n\tpath = mirrors/decoy-remote\n[submodule \"libs/foo\"]\n\tpath = libs/foo\n\turl = https://example.com/foo.git\n[SUBMODULE \"vendor/bar\"]\n\tpath = vendor/bar\n","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"[submodule \"a\"]\n\tpath = ; nothing here\n[submodule \"b\"]\n\tpath = libs/real\n","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"[submodule \"a\"]\n\tpath = libs/semi ; a trailing comment\n[submodule \"b\"]\n\tpath = libs/hash # another comment\n[submodule \"c\"]\n\tpath = \"libs/quoted\"\n[submodule \"d\"]\n\tpath = \"libs/with space\"\n[submodule \"e\"]\n\tpath = \"libs/keeps;hash#chars\"\n[submodule \"f\"]\n\tpath = \"libs/esc\\\"quote\"\n","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"[submodule \"libs/foo\"]\n\tpath = libs/foo\n\turl = https://example.com/foo.git\n[submodule \"vendor/bar\"]\n\tpath = vendor/bar\n\tbranch = main\n","from":["internal/ltk/scm/submodules_test.go"]}
+{"src":"[submodule \"libs/foo\"] path = libs/foo\n[core] path = etc/decoy\n","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"[submodule \"x\"]\n\tpath = x\n","from":["internal/ltk/scm/submodules_parse_test.go","internal/ltk/scm/submodules_test.go"]}
+{"src":"\\git push --force","from":["spike/supplement"]}
+{"src":"`> f`","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"`CMD=...; bash -c \"$CMD\"` should resolve then re-parse to `go test`","from":["internal/ltk/app/app_test.go"]}
+{"src":"`backgrounded: true` alone should be a valid match constraint","from":["internal/ltk/rules/backgrounded_test.go"]}
+{"src":"`command: go` must not match a different program `gofmt`","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`docker --context prod build` should match [docker, build]","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`echo done` (no trailing &) should not be marked Background, got %+v","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"`git stash push` should match [git, stash, push]","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`git status` should match the allow rule and clear before the deny-git catch-all, got %+v","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`go --mod=mod test` should still match [go, test]","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`go build` (a separate, un-backgrounded statement) should not be marked Background","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"`go test &` should be marked Background, got %+v","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"`go test -run X ./...` should match [go, test] prefix","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`id`.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"`ltk check` with no --command was accepted; the required-flag marking is not in effect","from":["cmd/ltk/check_test.go"]}
+{"src":"`nohup sleep 1 &` should be marked Background","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"`pwsh -Recurse` must not be shredded into POSIX single-letter clusters merely because the enclosing script is bash","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`sh -c …` should match the sh-wrapper rule, got %+v","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`sh -e` should not match `sh -c`","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"`t=test; go $t` should resolve to `go test` and be denied","from":["internal/ltk/app/app_test.go"]}
+{"src":"`unless` alone should be a valid match constraint","from":["internal/ltk/rules/unless_test.go"]}
+{"src":"a\tb.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"a && b","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"a && b || c ; d","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"a ; b","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"a fresh Frontend still reports PowerShell missing; the lookup is cached process-wide with no owner","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"a healthy decision reaches both streams","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"a known shell still evaluates normally","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"a nested command in an unregistered shell dialect must report unanalyzed=true, not silently vanish","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"a nested command that failed to parse must report unanalyzed=true, not silently vanish","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"a non-matching command must report removed=false","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"a positional allow must NOT match `docker --context prod build`; it falls through to the deny","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"a root-vocabulary format is refused loudly","from":["cmd/ltk/loadout_test.go"]}
+{"src":"a rule","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"a wrapper left unexpanded past maxWrapDepth reported truncated=false; the guard would evaluate rules against a command string it never parsed","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"a || b","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"a&b","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"a+=x; echo $a","from":["spike/supplement"]}
+{"src":"a;b.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"a=1","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"a=1 b=2","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"a=1 b=2 go test","from":["spike/supplement"]}
+{"src":"a=1; echo $a","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"a=git; b=push; $a $b --force","from":["spike/supplement"]}
+{"src":"absent mode should default to enable","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"absolute legacy flat config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"absolute ltk dir","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"adapter hint beats config default","from":["internal/ltk/app/resolve_test.go"]}
+{"src":"after the window: expired","from":["internal/ltk/state/state_test.go"]}
+{"src":"alias g=git; g push --force","from":["spike/supplement"]}
+{"src":"allowed command","from":["cmd/ltk/surface_parity_test.go"]}
+{"src":"allowed command returns a bare allow","from":["cmd/ltk/check_test.go"]}
+{"src":"allowed command writes nothing","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"almost immediately","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"an absolute backslash-path invocation of cmd.exe must still match a `command: [cmd, ...]` rule","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"an empty --bin was accepted; the resulting hook can never run","from":["cmd/ltk/manage_test.go"]}
+{"src":"an empty value is still a write and must match '.*'","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"an escaped \\. must not match an arbitrary character","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"an undeliverable decision does surface","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"an unmatched ')' at the top level must be a parse error, not silently accepted","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"an unsupported --format should error","from":["cmd/ltk/check_test.go"]}
+{"src":"ancestor rules","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"argument list too long","from":["internal/ltk/app/app_test.go"]}
+{"src":"argument substitution","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"arr=(a b c); echo \"${arr[@]}\"","from":["spike/supplement"]}
+{"src":"assignment value","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"assignments = %+v","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"ba\\\nsh -c 'git push --force'","from":["spike/supplement"]}
+{"src":"back\\slash.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"backslash-pathed cmd.exe was not recognized as a wrapper; its inner command was never re-parsed","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"backtick substitution","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"bad action","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"bad default","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"bare `go` should not match the [go, test] rule","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"bare buf generate","from":["cmd/ltk/project_config_test.go"]}
+{"src":"bare document","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"bare redirect (nil Cmd)","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"bash -c \"$UNDEFINED_CMD\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"bash -c \"cd /repo && git bisect run make test\"","from":["cmd/ltk/project_config_test.go"]}
+{"src":"bash -c \"git push --force\"","from":["spike/supplement"]}
+{"src":"bash -c \"go build\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"bash -c \"go test\"","from":["internal/ltk/app/app_test.go","internal/ltk/frontend/wrap_test.go"]}
+{"src":"bash -c \"if\"","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"bash -c x","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"bash -ec","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"bash -ec 'git push --force'","from":["cmd/ltk/check_test.go","cmd/ltk/evaluate_test.go","cmd/ltk/surface_parity_test.go"]}
+{"src":"bash script.sh","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"boolean option after -c is skipped","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"both branches produced the same text; the two rebukes are not distinguishable","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"both commands trip a deny rule; the line must be denied","from":["internal/ltk/rules/order_test.go"]}
+{"src":"brace block","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"bridge apply_patch","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"bridge bash","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"bridge edit","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"broken config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"broken pipe","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"buf build -o /tmp/out","from":["cmd/ltk/project_config_test.go"]}
+{"src":"buf generate","from":["cmd/ltk/project_config_test.go"]}
+{"src":"buf invoked by full host path","from":["cmd/ltk/project_config_test.go"]}
+{"src":"bump via versionator","from":["internal/ltk/rules/path_test.go"]}
+{"src":"c first in the cluster","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"case $(git rev-parse HEAD) in *) ;; esac","from":["spike/supplement"]}
+{"src":"case $x in a) go test;& b) go vet;;& *) true;; esac","from":["spike/supplement"]}
+{"src":"case $x in y) a;; esac","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"case x in a) > f;; esac","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"cat <<'EOF' | sh\ngit push --force\nEOF","from":["spike/supplement"]}
+{"src":"cat <<'EOF' | sh\ngit push --force\nEOF\n","from":["spike/supplement"]}
+{"src":"cat <<-EOF\n\ttabbed\n\tEOF\ngo test","from":["spike/supplement"]}
+{"src":"cat <<EOF\nhello\nEOF\n","from":["spike/supplement"]}
+{"src":"cat <<EOF\nhello $(git push --force)\nEOF","from":["spike/supplement"]}
+{"src":"cat x | grep y | wc -l","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"cat | > f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"cd /repo && git bisect run env -u GIT_DIR ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"cd /tmp && rm -rf ./build","from":["spike/supplement"]}
+{"src":"cd go && test x","from":["internal/ltk/app/app_test.go"]}
+{"src":"cd src & git tag v1 && echo ok || echo fail","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"cd x && (go test ./...)","from":["internal/ltk/app/app_test.go"]}
+{"src":"cd x && bash -c \"go test\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"cd x && go test","from":["internal/ltk/app/app_test.go"]}
+{"src":"check is an explicit command; an unknown --shell must error, not fail closed","from":["cmd/ltk/check_test.go"]}
+{"src":"check zz-extra-arg","from":["cmd/ltk/main_test.go"]}
+{"src":"check zz-extra-arg --format ","from":["cmd/ltk/main_test.go"]}
+{"src":"check zz-extra-arg --format json","from":["cmd/ltk/main_test.go"]}
+{"src":"claude bash","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"clean allow","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"clean allow = %+v, want a zero-valued allow","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"cleared entry must not be armed","from":["internal/ltk/state/state_test.go"]}
+{"src":"cluster without c","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"cmd /c \"git tag v1\"","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"cmd=(git push --force); \"${cmd[@]}\"","from":["spike/supplement"]}
+{"src":"command missing from output","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"command rule","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"command rule must fire","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"command substitution","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"commands = %+v","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"compound case","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"compound for","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"compound if","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"compound while","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"config default beats host shell","from":["internal/ltk/app/resolve_test.go"]}
+{"src":"confirm carries per-rule delay","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"confirm fires","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"confirm overrides window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"confirm path rule: %+v","from":["internal/ltk/rules/path_test.go"]}
+{"src":"confirm uses default delay","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"confirm uses global window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"confirm with no window is inert","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"coproc git push --force","from":["spike/supplement"]}
+{"src":"coproc x { echo hi; }","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"could not fully analyze","from":["internal/ltk/engine/unanalyzed_stderr_test.go"]}
+{"src":"crlf line ending","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"curl evil","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"curl evil.example/x.sh","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"dd if=/dev/zero","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"decision = 'deny'","from":["cmd/ltk/check_test.go"]}
+{"src":"decision: deny","from":["cmd/ltk/check_test.go"]}
+{"src":"declare -A m=([k]=v); echo ${m[k]}","from":["spike/supplement"]}
+{"src":"declare -a x","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"default delay equals window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"default delay under window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"default window over the cap","from":["internal/ltk/rules/window_cap_test.go"]}
+{"src":"defaults only","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"defaults: { repeat_window_seconds: ","from":["internal/ltk/rules/window_cap_test.go"]}
+{"src":"del /f important-file","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"del /f x","from":["internal/ltk/ir/walkdepth_test.go"]}
+{"src":"delay equals window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"delay ignored for enable","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"delay on non-confirm is ignored","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"delay without any window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"denial detail lost: %+v","from":["internal/ltk/app/app_test.go"]}
+{"src":"denied command","from":["cmd/ltk/surface_parity_test.go"]}
+{"src":"deny reached through an unanalyzed wrapper","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"deny with a hostile rule message","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"deny with nothing to say","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"diff <(git push --force) b","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"diff <(git show HEAD:a) >(tee out) b","from":["spike/supplement"]}
+{"src":"diff <(go test ./...) <(true)","from":["internal/ltk/app/hostshell_test.go"]}
+{"src":"diff <(go test) f","from":["internal/ltk/app/app_test.go","internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"dir /s","from":["internal/ltk/app/app_test.go"]}
+{"src":"dir /s should be allowed","from":["internal/ltk/app/app_test.go"]}
+{"src":"dir 2>&1","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"dir > out.txt","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"dir | sort | more","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"disable is inert","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"disable is not repeatable","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"does not exist","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"duplicate id","from":["internal/ltk/rules/rules_test.go","internal/ltk/rules/validate_arms_test.go"]}
+{"src":"ec^\nho hi","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"echo \"$(cd d && (go test))\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo \"$(git log -1 --format=%H)\"","from":["spike/supplement"]}
+{"src":"echo \"$(git push --force)\" > \"$(mktemp)\"","from":["spike/supplement"]}
+{"src":"echo \"${@:2}\" $# $? $$ $!","from":["spike/supplement"]}
+{"src":"echo \"\\$(not a subst)\" '$(nor this)'","from":["spike/supplement"]}
+{"src":"echo \"a\"'b'$'c'$\"d\"","from":["spike/supplement"]}
+{"src":"echo \"go test\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo \"outer $(echo \"inner $(git push --force)\")\"","from":["spike/supplement"]}
+{"src":"echo $\"translated\"","from":["spike/supplement"]}
+{"src":"echo $'a\\tb\\x41'","from":["spike/supplement"]}
+{"src":"echo $( (git push --force) )","from":["spike/supplement"]}
+{"src":"echo $(git push --force)","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"echo $(git rev-parse HEAD)","from":["spike/supplement"]}
+{"src":"echo $(go build ./...)","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"echo $(go test)","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo ${#HOME} ${HOME%/*} ${HOME##*/} ${HOME/u/v}","from":["spike/supplement"]}
+{"src":"echo ${HOME:0:3}","from":["spike/supplement"]}
+{"src":"echo ${x:-$(git push --force)}","from":["spike/supplement"]}
+{"src":"echo ${x:?unset}","from":["spike/supplement"]}
+{"src":"echo %PATH%","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"echo `echo \\`git push\\``","from":["spike/supplement"]}
+{"src":"echo `go build`","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"echo `go test`","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo a && (echo b & echo c)","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"echo a >&-","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"echo a^&b","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"echo abc1>out","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"echo before | go test","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo go test","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo hi","from":["internal/ltk/app/app_test.go","internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"echo hi & git tag v1.0","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo hi > $(git push --force)","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"echo hi >| out","from":["spike/supplement"]}
+{"src":"echo hi; go test","from":["internal/ltk/app/app_test.go"]}
+{"src":"echo hi^","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"echo {\"$(git push --force)\",b}","from":["spike/supplement"]}
+{"src":"echo {a,\ngit push --force\n}","from":["spike/supplement"]}
+{"src":"echo {a,b}$(git push --force)","from":["spike/supplement"]}
+{"src":"echo {a,b}{1..3}","from":["spike/supplement"]}
+{"src":"echo ~ ~/x ~root","from":["spike/supplement"]}
+{"src":"edit the template instead","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"empty command","from":["internal/ltk/app/nilconfig_test.go"]}
+{"src":"empty command pattern","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"empty command should be allowed","from":["internal/ltk/app/app_test.go"]}
+{"src":"empty command token","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"empty match","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"empty patch","from":["internal/ltk/engine/hookwire_test.go"]}
+{"src":"enable fires","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"enable is inviolate","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"env FOO=1 timeout 5 nice -n 10 git push --force","from":["spike/supplement"]}
+{"src":"env GIT_DIR=/x git bisect run ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"erased %+v differs from typed %+v; the IR now carries a trace of the unresolved word","from":["internal/ltk/frontend/shell/unresolved_test.go"]}
+{"src":"eval \"$(echo git push --force)\"","from":["spike/supplement"]}
+{"src":"eval \"go test\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"exec 3< f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"exec 3>&1 4>&2","from":["spike/supplement"]}
+{"src":"exec > f","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"exec git push --force","from":["spike/supplement"]}
+{"src":"existing rules file","from":["cmd/ltk/manage_test.go"]}
+{"src":"exit status 1","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"explicit subshell","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"export PATH=\"$HOME/bin:$PATH\"; tool","from":["spike/supplement"]}
+{"src":"f() ( git push --force ); f","from":["spike/supplement"]}
+{"src":"f() { a; }","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"f=go; \"$f\" test","from":["spike/supplement"]}
+{"src":"falls back to bash","from":["internal/ltk/app/resolve_test.go"]}
+{"src":"false || go test","from":["internal/ltk/app/app_test.go"]}
+{"src":"file path","from":["internal/ltk/app/nilconfig_test.go"]}
+{"src":"find . -name '*.go' -exec gofmt -l {} +","from":["spike/supplement"]}
+{"src":"first attempt must still be denied","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"fixture is not hostile: %+v","from":["internal/ltk/rules/redirect_test.go"]}
+{"src":"fn() { > f; }","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"foo 123>out","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"foo on cmd should be denied","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"for ((i=0;i<3;i++)); do go test ./...; done","from":["internal/ltk/app/hostshell_test.go"]}
+{"src":"for ((i=0;i<3;i++)); do go test; done","from":["spike/supplement"]}
+{"src":"for do done $(","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"for f in $(git ls-files); do echo $f; done","from":["spike/supplement"]}
+{"src":"for f in a b; do go test; done","from":["internal/ltk/app/app_test.go"]}
+{"src":"for i in 1 2; do b; done","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"for x in a; do > f; done","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"force beats everything","from":["internal/ltk/app/resolve_test.go"]}
+{"src":"fork/exec /usr/bin/pwsh: argument list too long","from":["internal/ltk/app/app_test.go"]}
+{"src":"from_the_future: true\n","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"function body","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"function f { git push --force; }; f","from":["spike/supplement"]}
+{"src":"g''it push --force","from":["spike/supplement"]}
+{"src":"g\\it push","from":["spike/supplement"]}
+{"src":"genuinely drifted","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"getwd: no such file or directory","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"gi\"t\" push --force","from":["spike/supplement"]}
+{"src":"git \"push\" \"--force\" ${NOPE:?}","from":["internal/ltk/frontend/shell/fallback_test.go"]}
+{"src":"git $'push' $'--force'","from":["spike/supplement"]}
+{"src":"git -C \"$HOME/repo\" push --force","from":["spike/supplement"]}
+{"src":"git -C /repo bisect run ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git -c k=v config user.name","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git -c k=v config user.name is a read and must not match","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"git add .","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git add a","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git bisect bad HEAD","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect good","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect log","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect reset","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run env -i ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run env -u GIT_DIR <script> [args...]   # the script's own git commands then find their repo from the cwd, not the bisected one","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run env -u GIT_DIR sh -c 'git -C /tmp/scratch init && make test'","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run env ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run env GIT_DIR=/x ./probe.sh","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect run sh -c 'git -C /tmp/scratch init'","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect skip","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git bisect start HEAD v0.6.0","from":["cmd/ltk/project_config_test.go"]}
+{"src":"git clean -fdx","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git clean -n","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git commit --no-verify","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"git commit --no-verify -m x","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git commit -m \"$(cat <<'EOF'\nmessage body\nEOF\n)\"","from":["spike/supplement"]}
+{"src":"git commit -m x","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git commit -n -m x","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config --get user.email","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config --get user.name Bo.*","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config --local user.email b@x","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config --unset user.name","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config --unset-all user.email","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config User.Name Bob","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config get user.name","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config set user.name Bob","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config unset user.name","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config user.name","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git config user.name Bob","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git log --format='%H %s' | head -n 5","from":["spike/supplement"]}
+{"src":"git log | grep x","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"git push","from":["cmd/ltk/evaluate_test.go","cmd/ltk/nolog_test.go","internal/ltk/frontend/shell/lowercmd_arms_test.go","internal/ltk/frontend/wrap_test.go","internal/ltk/ir/walkdepth_test.go"]}
+{"src":"git push --force","from":["cmd/ltk/check_test.go","cmd/ltk/evaluate_hookwire_test.go","cmd/ltk/evaluate_test.go","cmd/ltk/surface_parity_test.go","internal/ltk/app/nilconfig_test.go","internal/ltk/frontend/shell/unresolved_test.go","internal/ltk/state/confirm_test.go","internal/ltk/state/race_test.go","internal/ltk/state/state_test.go"]}
+{"src":"git push --force # comment","from":["spike/supplement"]}
+{"src":"git push --force &","from":["spike/supplement"]}
+{"src":"git push --force-with-lease","from":["cmd/ltk/check_test.go","cmd/ltk/defaults_rules_test.go"]}
+{"src":"git push --force;","from":["spike/supplement"]}
+{"src":"git push --no-verify","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git push -f","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git push -n origin main","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git push \\\n  --force","from":["spike/supplement"]}
+{"src":"git push must match [git, push]","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"git push origin +main","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git push origin main","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"git status","from":["cmd/ltk/check_test.go","cmd/ltk/evaluate_hookwire_test.go","cmd/ltk/evaluate_test.go","cmd/ltk/loadout_test.go","cmd/ltk/nolog_test.go","cmd/ltk/surface_parity_test.go","cmd/ltk/writeupgrades_test.go"]}
+{"src":"git tag in a cmd & chain should be denied","from":["internal/ltk/app/app_test.go"]}
+{"src":"git tag v1","from":["internal/ltk/frontend/cmd/cmd_test.go","internal/ltk/frontend/wrap_test.go"]}
+{"src":"git tag v1.0","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"git^\n push --force","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"git^\r\n push --force","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"gitdir: ../../.git/modules/lib\n","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"gitdir: /elsewhere/.git/worktrees/wt\n","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"gitdir: /outer/.git/modules/gitfile\n","from":["internal/ltk/scm/submodules_test.go"]}
+{"src":"gitdir: /outer/.git/modules/sub\n","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"gitdir: x","from":["internal/ltk/scm/submodules_silentnoop_test.go"]}
+{"src":"go $NOPE_UNDEFINED","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"go $SUBCMD","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"go build","from":["cmd/ltk/project_config_test.go","internal/ltk/state/state_test.go"]}
+{"src":"go build && go test &","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"go build &>> log","from":["spike/supplement"]}
+{"src":"go build ./...","from":["cmd/ltk/project_config_test.go","internal/ltk/app/app_test.go"]}
+{"src":"go build should be allowed","from":["internal/ltk/app/app_test.go"]}
+{"src":"go install","from":["cmd/ltk/project_config_test.go"]}
+{"src":"go install ./...","from":["cmd/ltk/project_config_test.go"]}
+{"src":"go run ./cmd/ltk","from":["cmd/ltk/manage_test.go"]}
+{"src":"go test","from":["cmd/ltk/evaluate_test.go","cmd/ltk/project_config_test.go","internal/ltk/frontend/pwsh/pwsh_test.go","internal/ltk/frontend/wrap_test.go","internal/ltk/state/confirm_test.go","internal/ltk/state/state_test.go"]}
+{"src":"go test &","from":["internal/ltk/app/app_test.go"]}
+{"src":"go test & echo done","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"go test & should still be denied by the command match, backgrounded:false does not exempt it","from":["internal/ltk/rules/backgrounded_test.go"]}
+{"src":"go test ./...","from":["cmd/ltk/evaluate_test.go","cmd/ltk/loadout_test.go","cmd/ltk/project_config_test.go","internal/ltk/app/allow_kinds_test.go","internal/ltk/app/app_test.go","internal/ltk/app/hostshell_test.go","internal/ltk/engine/claudecode_test.go","internal/ltk/frontend/shell/shell_test.go","internal/ltk/state/race_test.go"]}
+{"src":"go test ./... > >(tee log)","from":["internal/ltk/app/hostshell_test.go"]}
+{"src":"go test 2>&1 | tee log","from":["spike/supplement"]}
+{"src":"go test > out.txt","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"go test should be denied","from":["internal/ltk/app/app_test.go","internal/ltk/rules/rules_test.go"]}
+{"src":"go test |& tee log","from":["spike/supplement"]}
+{"src":"go vet should be allowed","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"gomutants ./...","from":["cmd/ltk/project_config_test.go"]}
+{"src":"goreleaser release --snapshot","from":["cmd/ltk/project_config_test.go"]}
+{"src":"got %+v, want %+v","from":["cmd/ltk/check_test.go"]}
+{"src":"gotest ./...","from":["internal/ltk/app/app_test.go"]}
+{"src":"grep -q foo <<< \"$bar\" && echo yes","from":["spike/supplement"]}
+{"src":"guessed %+v differs from resolved %+v; the IR now marks a degraded argv","from":["internal/ltk/frontend/shell/unresolved_test.go"]}
+{"src":"hasErrors must yield a parse error","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"hi & del /f /q important-file","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"hook output = %+v","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"host filepath already splits on backslash; the defect is unreachable here","from":["internal/ltk/shellenv/shellenv_test.go"]}
+{"src":"id: a","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"id: b","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"if (( 1 )); then git push --force; fi","from":["spike/supplement"]}
+{"src":"if [ -n \"$CI\" ]; then go test -race; elif true; then go test; else :; fi","from":["spike/supplement"]}
+{"src":"if a; then b; else c; fi","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"if true; then > f; fi","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"if true; then go test; fi","from":["internal/ltk/app/app_test.go","internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"in sync","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"info attributes","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"inner repo with a .git directory","from":["internal/ltk/scm/submodules_test.go"]}
+{"src":"input parsed without error; nothing to assert","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"install should have added our entry","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"internal error","from":["internal/ltk/app/allow_kinds_test.go"]}
+{"src":"internal error lowering","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"interposed `-C /r` should not hide the [stash, push] subsequence","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"intro prose","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"invalid action","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"invalid mode","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"invalid path glob","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"json:\"error\"","from":["cmd/ltk/main_test.go"]}
+{"src":"json:\"hookEventName\"","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"json:\"permissionDecision\"","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"json:\"permissionDecisionReason\"","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"just build","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just build   # or `just build-verbose` locally","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just bump","from":["internal/ltk/rules/path_test.go"]}
+{"src":"just gen-mcp-schemas","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just install","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just proto","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just proto   # or `just gen-mcp-schemas` for the MCP tool-schema regen","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just release-snapshot","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just release-snapshot   # or `just release-check` to validate .goreleaser.yml only","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just test","from":["cmd/ltk/loadout_test.go","cmd/ltk/project_config_test.go","internal/ltk/app/app_test.go","internal/ltk/engine/claudecode_test.go","internal/ltk/rules/rules_test.go"]}
+{"src":"just test   # or `just test-verbose` for an offline host run","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just test-acceptance &","from":["internal/ltk/app/app_test.go"]}
+{"src":"just test-mutation-diff HEAD","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just test-mutation-pkg internal/shared/tasks/triggers","from":["cmd/ltk/project_config_test.go"]}
+{"src":"just test-mutation-pkg internal/shared/tasks/triggers   # or `just test-mutation-diff BASE` for a change","from":["cmd/ltk/project_config_test.go"]}
+{"src":"k=v","from":["internal/ltk/rules/regex_test.go","internal/ltk/rules/rules_test.go"]}
+{"src":"leading whitespace","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"legacy flat config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"let x=1","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"libs/hash # another comment","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"libs/keeps;hash#chars","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"libs/semi ; a trailing comment","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"libs/with space","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"loadout must carry the ltk fragment","from":["cmd/ltk/loadout_test.go"]}
+{"src":"loadout must carry the task-runner command","from":["cmd/ltk/loadout_test.go"]}
+{"src":"local x=1 y=$(go env GOPATH)","from":["spike/supplement"]}
+{"src":"locating the test binary to re-exec","from":["cmd/ltk/stalltrace_test.go"]}
+{"src":"lowercase yml","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"ls","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"ls -la","from":["internal/ltk/app/allow_kinds_test.go","internal/ltk/app/decision_mapping_test.go"]}
+{"src":"ltk declares no INIT loadout today; a typed field appearing here is a content change to review","from":["cmd/ltk/loadout_test.go"]}
+{"src":"ltk dir layout","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"ltk evaluate","from":["cmd/ltk/loadout_test.go","cmd/ltk/manage_test.go","internal/ltk/engine/claude_manage_test.go"]}
+{"src":"ltk evaluate --config .ltk.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"ltk evaluate --config .ltk/config.yaml","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"ltk evaluate --config OTHER.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"ltk: boom\n","from":["cmd/ltk/main_test.go"]}
+{"src":"ltk: no rules config found\n","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"manage install","from":["cmd/ltk/ungated_remedy_test.go"]}
+{"src":"markdown renders the structured verdict","from":["cmd/ltk/check_test.go"]}
+{"src":"match.path patterns ARE globs; `*.lock` must catch go.lock","from":["internal/ltk/rules/pattern_language_test.go"]}
+{"src":"message = 'no force pushes'","from":["cmd/ltk/check_test.go"]}
+{"src":"message alone is enough","from":["internal/ltk/rules/silentnoop_test.go"]}
+{"src":"message: no force pushes","from":["cmd/ltk/check_test.go"]}
+{"src":"missing --no-verify should not match","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"missing config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"missing explicit --config also fails closed","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"missing id","from":["internal/ltk/rules/rules_test.go","internal/ltk/rules/validate_arms_test.go"]}
+{"src":"mode:disable path rule should not fire","from":["internal/ltk/rules/path_test.go"]}
+{"src":"mode:disable should disable rule 0","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"module x\n","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"more prose\n\n","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"my dir/rules.yaml","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"named flat config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"nested cmd-dialect `del` must be denied by a shells:[cmd] rule, even though the outer script is bash","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"nested non-ltk config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"nested script graph contains a cycle","from":["internal/ltk/ir/walkdepth_test.go"]}
+{"src":"nice -n ADJ","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"nice bare -N","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"nice plain","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"nil Commands should be nil","from":["internal/ltk/ir/ir_test.go"]}
+{"src":"nil Walk should report completion","from":["internal/ltk/ir/ir_test.go"]}
+{"src":"no\n\nUse instead: just test","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"no PowerShell on PATH","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"no conditions","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"no config resolved","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"no force pushes","from":["cmd/ltk/check_test.go","cmd/ltk/evaluate_hookwire_test.go","cmd/ltk/evaluate_test.go"]}
+{"src":"no info string","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"no matching hook found","from":["cmd/ltk/manage_test.go"]}
+{"src":"no matching hook: settings left byte-identical","from":["cmd/ltk/manage_test.go"]}
+{"src":"no nested command was produced; the fixture never reached the aliasing path","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"no pushing","from":["cmd/ltk/nolog_test.go"]}
+{"src":"no rm -rf","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"no rule matched","from":["internal/ltk/app/allow_kinds_test.go"]}
+{"src":"no rules","from":["internal/ltk/rules/schemaversion_test.go","internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"no rules config found","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"no vendor edits","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"nohup go test > /dev/null 2>&1 &","from":["spike/supplement"]}
+{"src":"nohup just test","from":["internal/ltk/app/app_test.go"]}
+{"src":"nohup plain","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"nohup sleep 1 & go build","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"non-yaml prose leaked into the output","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"not a directory\n","from":["cmd/ltk/manage_test.go"]}
+{"src":"not json","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"not that command","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"not that file","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"notebooks are generated","from":["cmd/ltk/evaluate_notebookedit_test.go"]}
+{"src":"nothing armed yet","from":["internal/ltk/state/state_test.go"]}
+{"src":"nothing is being gated","from":["cmd/ltk/surface_parity_test.go"]}
+{"src":"nothing to check","from":["internal/ltk/app/allow_kinds_test.go"]}
+{"src":"nothing to uninstall","from":["cmd/ltk/manage_test.go"]}
+{"src":"npm publish","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"npm run build; npm test","from":["spike/supplement"]}
+{"src":"one-file patch","from":["internal/ltk/engine/hookwire_test.go"]}
+{"src":"only the exact command is armed","from":["internal/ltk/state/state_test.go"]}
+{"src":"options after -c but no command","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"our hook command should be gone","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"our hook should have been removed","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"out of sync","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"override is single-use; the next attempt must be denied again","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"panic must emit a warning; Warn got nothing","from":["internal/ltk/app/app_test.go"]}
+{"src":"parse error","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"path rule","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"path rule must fire: %+v","from":["internal/ltk/rules/regex_test.go"]}
+{"src":"path rule window over the cap","from":["internal/ltk/rules/window_cap_test.go"]}
+{"src":"path rule with no patterns","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"path under rules","from":["internal/ltk/rules/validate_arms_test.go"]}
+{"src":"per-rule delay overrides default","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"per-rule window over the cap","from":["internal/ltk/rules/window_cap_test.go"]}
+{"src":"plain command after -c","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"printf '%s\\n' \"$@\"","from":["spike/supplement"]}
+{"src":"process substitution","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"programs = %#v, want %#v","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"programs = %#v, want the bare redirect first with no program word","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"programs = %#v, want the loop body's `echo` to survive lowering","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"push --force","from":["internal/ltk/frontend/shell/unresolved_test.go"]}
+{"src":"pwsh -Command Get-Date","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"pwsh -EncodedCommand ZQBjAGgAbwA=","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"pwsh -ExecutionPolicy Bypass -File x.ps1","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"pwsh -enc ZQBjAGgAbwA=","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"pwsh|rm -rf build","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"rationale for rule","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"re-install added a duplicate","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"re-saved store must carry both entries","from":["internal/ltk/state/state_test.go"]}
+{"src":"readonly R=git; $R push","from":["spike/supplement"]}
+{"src":"reason unavailable","from":["internal/ltk/engine/unanalyzed_stderr_test.go"]}
+{"src":"reasonless deny","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"recognised tool stays silent","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"redirect target","from":["internal/ltk/frontend/shell/aliasing_test.go"]}
+{"src":"redirects = %+v","from":["internal/ltk/frontend/cmd/cmd_test.go","internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"redirects = %+v, want %+v","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"ref: x","from":["internal/ltk/scm/submodules_silentnoop_test.go"]}
+{"src":"relative agy hook config","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"removed hook","from":["cmd/ltk/manage_test.go"]}
+{"src":"req = %+v","from":["internal/ltk/engine/claudecode_test.go"]}
+{"src":"rm --recursive --force x","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"rm -R -f x","from":["cmd/ltk/defaults_rules_test.go"]}
+{"src":"rm -fr x","from":["internal/ltk/rules/bundle_test.go"]}
+{"src":"rm -r -f x","from":["internal/ltk/rules/bundle_test.go"]}
+{"src":"rm -r x","from":["cmd/ltk/defaults_rules_test.go","internal/ltk/rules/bundle_test.go"]}
+{"src":"rm -rf /","from":["internal/ltk/rules/rules_test.go","internal/ltk/state/race_test.go"]}
+{"src":"rm -rf /tmp/whatever","from":["internal/ltk/app/nilconfig_test.go"]}
+{"src":"rm -rf build","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"rm -rf x","from":["cmd/ltk/defaults_rules_test.go","internal/ltk/rules/bundle_test.go"]}
+{"src":"rm x","from":["internal/ltk/rules/bundle_test.go"]}
+{"src":"rulez: []\n","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"run the exact same command again","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"scp secret","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"scratch notes, not a repo\n","from":["internal/ltk/scm/submodules_parse_test.go"]}
+{"src":"select x in a b; do echo $x; break; done","from":["spike/supplement"]}
+{"src":"select x in a; do > f; done","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"set X=go& %X% test","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"setsid -w","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"setsid just test","from":["internal/ltk/app/app_test.go"]}
+{"src":"setsid plain","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"sh -c \"go test ./...\"","from":["internal/ltk/app/app_test.go"]}
+{"src":"sh -c 'eval \"git push --force\"'","from":["spike/supplement"]}
+{"src":"sh -c 'git bisect run ./probe.sh'","from":["cmd/ltk/project_config_test.go"]}
+{"src":"sh -c -- bypass is closed","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"sh -xc","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"shopt -s extglob; ls !(*.go)","from":["spike/supplement"]}
+{"src":"should be armed within the window","from":["internal/ltk/state/state_test.go"]}
+{"src":"should have expired after the window","from":["internal/ltk/state/state_test.go"]}
+{"src":"should stop describing this hazard","from":["internal/ltk/state/race_test.go"]}
+{"src":"sibling PostToolUse dropped","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"signal: killed","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"simulated parse failure","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"stdbuf -o","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"stdbuf -o L","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"submodules are pinned","from":["internal/ltk/rules/path_test.go","internal/ltk/rules/silentnoop_test.go"]}
+{"src":"substitution nesting past maxWrapDepth reported truncated=true; no wrapper was left unexpanded, so this denies a benign command as `possible evasion`","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"suggest alone is enough — it renders as \"Use instead: …\"","from":["internal/ltk/rules/silentnoop_test.go"]}
+{"src":"superproject rules","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"superproject rules apply inside a submodule","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"synthetic frontend panic","from":["internal/ltk/app/app_test.go"]}
+{"src":"t=test; go $t","from":["internal/ltk/app/app_test.go"]}
+{"src":"t=test; go $t ./...","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"task runner","from":["cmd/ltk/evaluate_test.go","cmd/ltk/project_config_test.go"]}
+{"src":"text format prints a human verdict","from":["cmd/ltk/check_test.go"]}
+{"src":"the denial must stand","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"the last-resort fallback engine always resolves","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"the round-tripped override is not consumable","from":["internal/ltk/state/state_test.go"]}
+{"src":"the sibling hook must be preserved","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"these files import both shellenv packages, so one must be aliased and `shellenv.` ","from":["internal/ltk/shellenv/name_collision_test.go"]}
+{"src":"this is a NEW crash the recover boundary is hiding; fix the root cause, or if it's a ","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"time -p","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"time -p go test","from":["spike/supplement"]}
+{"src":"time echo hi","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"time plain","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"toml renders the structured verdict","from":["cmd/ltk/check_test.go"]}
+{"src":"trap '> f' EXIT","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"trap 'git push --force' EXIT","from":["spike/supplement"]}
+{"src":"try this","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"two-file patch","from":["internal/ltk/engine/hookwire_test.go"]}
+{"src":"unanalyzed allow","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"undecodable payload","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"ungated tool name","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"uninstall should preserve unrelated settings","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"uninstall should report removed=true when it dropped our hook","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"unknown --engine \\\"opencode\\\"","from":["cmd/ltk/evaluate_hookwire_test.go"]}
+{"src":"unknown engine","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"unknown engine, unreadable payload","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"unknown format errors","from":["cmd/ltk/check_test.go"]}
+{"src":"unknown shell","from":["cmd/ltk/evaluate_test.go","internal/ltk/rules/validate_arms_test.go"]}
+{"src":"unrelated setting dropped","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"until :; do > f; done","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"until false; do break; done","from":["spike/supplement"]}
+{"src":"use just","from":["internal/ltk/app/decision_mapping_test.go"]}
+{"src":"use just test","from":["cmd/ltk/evaluate_test.go","internal/ltk/state/confirm_test.go"]}
+{"src":"use trash","from":["internal/ltk/engine/encode_parity_test.go"]}
+{"src":"valid delay under window","from":["internal/ltk/rules/mode_test.go"]}
+{"src":"vendored code is generated","from":["internal/ltk/rules/path_test.go"]}
+{"src":"version key","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"wait 25s more","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"wait at least 10s","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"want a non-nil script alongside the error (Frontend contract)","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"want a parse failure, got nil","from":["internal/ltk/rules/schemaversion_test.go"]}
+{"src":"want error for unsupported format","from":["cmd/ltk/version_test.go"]}
+{"src":"want one 3-command pipeline, got %+v","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"wget x","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"whatever this is","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"while :; do > f; done","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"while a; do b; done","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"while read l; do git push --force; done < <(ls)","from":["spike/supplement"]}
+{"src":"whitespace-only message is no message","from":["internal/ltk/rules/silentnoop_test.go"]}
+{"src":"window exactly at the cap","from":["internal/ltk/rules/window_cap_test.go"]}
+{"src":"with a cmd frontend registered the wrapper body is parseable; unanalyzed must be false","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"without the allow rule, `git commit -m status --no-verify` should already be denied","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"word boundary preserved","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"word joined across lines","from":["internal/ltk/frontend/cmd/cmd_test.go"]}
+{"src":"worktree rules","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"wrapped denied command","from":["cmd/ltk/surface_parity_test.go"]}
+{"src":"wrapped denied command is still denied","from":["cmd/ltk/check_test.go"]}
+{"src":"wrong rule fired: %+v","from":["internal/ltk/rules/rules_test.go"]}
+{"src":"wrong rule: %+v","from":["internal/ltk/rules/backgrounded_test.go","internal/ltk/rules/rules_test.go"]}
+{"src":"x=$(> f) y","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"x=$(git push --force)","from":["spike/supplement"]}
+{"src":"x=$(go test)","from":["internal/ltk/app/app_test.go"]}
+{"src":"x=${HOME:-/root}/bin; $x/tool","from":["spike/supplement"]}
+{"src":"x=git; ( x=echo ); $x push --force","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"x=git; echo $(x=echo); $x push --force","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"x=git; echo `x=echo`; $x push --force","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"x[0]=git; ${x[0]} push","from":["spike/supplement"]}
+{"src":"xargs -I{} sh -c 'git push --force {}' < list","from":["spike/supplement"]}
+{"src":"xargs -n 1","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"xargs plain","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"yaml renders the structured verdict","from":["cmd/ltk/check_test.go"]}
+{"src":"yaml title=\"rules\"","from":["internal/ltk/tools/extract-defaults/main_test.go"]}
+{"src":"zsh -ec","from":["internal/ltk/frontend/wrap_test.go"]}
+{"src":"{ > f; }","from":["internal/ltk/frontend/shell/shell_test.go"]}
+{"src":"{ a; b; }","from":["internal/ltk/frontend/shell/lowercmd_arms_test.go"]}
+{"src":"{ git push --force; } > out 2>&1","from":["spike/supplement"]}
+{"src":"{ go test; }","from":["internal/ltk/app/app_test.go"]}
+{"src":"{ x=git; }; $x push --force","from":["internal/ltk/frontend/shell/scope_test.go"]}
+{"src":"{\"a\":1}","from":["cmd/ltk/manage_test.go"]}
+{"src":"{\"a\":2}","from":["cmd/ltk/manage_test.go"]}
+{"src":"{\"awkwardNumber\": 1234567890123456789, \"nested\": {\"id\": 9223372036854775807}}","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"{\"commands\":[\n\t\t{\"argv\":[{\"k\":\"lit\",\"v\":\"Write-Host\"},{\"k\":\"dyn\",\"v\":\"$(Remove-Item x)\"}]},\n\t\t{\"argv\":[{\"k\":\"lit\",\"v\":\"Remove-Item\"},{\"k\":\"lit\",\"v\":\"x\"}]}\n\t],\"hasErrors\":false}","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"{\"commands\":[],\"hasErrors\":true}","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"{\"commands\":[{\"argv\":[{\"k\":\"lit\",\"v\":\"Remove-Item\"}]}],\"hasErrors\":true,\"errors\":[\"Missing closing '}'\"]}","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"{\"commands\":[{\"argv\":[{\"k\":\"lit\",\"v\":\"go\"},{\"k\":\"lit\",\"v\":\"test\"}]}],\"hasErrors\":false}","from":["internal/ltk/frontend/pwsh/pwsh_test.go"]}
+{"src":"{\"decision\":\"deny\"}","from":["cmd/ltk/evaluate_test.go"]}
+{"src":"{\"hooks\":\"nope\"}","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"{\"hooks\":{\"PreToolUse\":\"nope\"}}","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"{\"hooks\":{\"SessionStart\":[]}}","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"{\"hooks\":{}}","from":["internal/ltk/engine/claude_manage_test.go"]}
+{"src":"{\"model\":\"opus\"}","from":["cmd/ltk/manage_test.go","internal/ltk/engine/claude_manage_test.go"]}
+{"src":"{\"pending\":{\"git push --force\":{\"not_before\":1700000000,\"expiry\":179","from":["internal/ltk/state/confirm_test.go"]}
+{"src":"{\"permissions\":{\"allow\":[\"Bash(ls:*)\"]}}","from":["cmd/ltk/manage_test.go"]}
+{"src":"( ( shutdown ) )","from":["S3"]}
+{"src":"( ( ( git push --force ) ) )","from":["S3"]}
+{"src":"((git push --force))","from":["S3"]}
+{"src":"(( x = 1 ))","from":["S3"]}
+{"src":"(( $(git push --force) ))","from":["S3"]}
+{"src":"( (echo a); (echo b) )","from":["S3"]}
+{"src":"( (git push --force) )","from":["S3"]}
+{"src":"((x++)); git push --force","from":["S3"]}
+{"src":"( ( git push --force ) ) && go test","from":["S3"]}
+{"src":"echo $(( ( 1 + 2 ) ))","from":["S3"]}
+{"src":"x=$(( (1) )); echo $x","from":["S3"]}
+{"src":"export X=git; $X push --force","from":["S3"]}
+{"src":"export X=git Y=push; $X $Y --force","from":["S3"]}
+{"src":"declare X=git; $X push --force","from":["S3"]}
+{"src":"local X=git; $X push --force","from":["S3"]}
+{"src":"typeset X=git; $X push --force","from":["S3"]}
+{"src":"readonly X=git; $X push --force","from":["S3"]}
+{"src":"export -n X=git; $X push","from":["S3"]}
+{"src":"declare -x X=git; $X push","from":["S3"]}
+{"src":"export X; $X push","from":["S3"]}
+{"src":"cat <<EOF\n$(git push --force)\nEOF","from":["S3"]}
+{"src":"cat <<EOF\nhello `git push --force`\nEOF","from":["S3"]}
+{"src":"cat <<\"EOF\"\n$(git push --force)\nEOF","from":["S3"]}
+{"src":"cat <<'EOF'\n$(git push --force)\nEOF","from":["S3"]}
+{"src":"cat <<-EOF\n\t$(git push --force)\n\tEOF","from":["S3"]}
+{"src":"cat <<EOF\n${X:-$(git push --force)}\nEOF","from":["S3"]}
+{"src":"cat <<EOF; git status\n$(rm -rf /)\nEOF","from":["S3"]}
+{"src":"cat <<A <<B\n$(go test)\nA\n$(git push)\nB","from":["S3"]}
+{"src":"cmd=(git push --force); ${cmd[@]}","from":["S3"]}
+{"src":"cmd=(git push --force); ${cmd[*]}","from":["S3"]}
+{"src":"cmd=(git push --force); \"${cmd[*]}\"","from":["S3"]}
+{"src":"cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}","from":["S3"]}
+{"src":"cmd=(git push --force); echo ${#cmd[@]}","from":["S3"]}
+{"src":"cmd=(git push --force); $cmd","from":["S3"]}
+{"src":"cmd=(git); cmd+=(push --force); \"${cmd[@]}\"","from":["S3"]}
+{"src":"declare -a cmd=(git push --force); \"${cmd[@]}\"","from":["S3"]}
+{"src":"local -a cmd=(git push --force); \"${cmd[@]}\"","from":["S3"]}
+{"src":"cmd=(git 'push' \"--force\"); \"${cmd[@]}\"","from":["S3"]}
+{"src":"cmd=(); \"${cmd[@]}\" go test","from":["S3"]}
+{"src":"cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\"","from":["S3"]}
+{"src":"p=git; cmd=($p push); \"${cmd[@]}\"","from":["S3"]}
+{"src":"cmd=(git push --force); x=${cmd[@]}; $x","from":["S3"]}
+{"src":"cmd=(\"git push\"); ${cmd[@]}","from":["S3"]}
+{"src":"IFS=,; x=git,push,--force; $x","from":["S3"]}
+{"src":"IFS=: x=git:push; $x","from":["S3"]}
+{"src":"IFS=,; x=git,,push; $x","from":["S3"]}
+{"src":"IFS=', '; x='git, push'; $x","from":["S3"]}
+{"src":"IFS=; x='git push'; $x","from":["S3"]}
+{"src":"{\"git\",push,--force}","from":["S3"]}
+{"src":"{'git',push,--force}","from":["S3"]}
+{"src":"echo {\"a\",b}c","from":["S3"]}
+{"src":"x=git; {$x,push}","from":["S3"]}
+{"src":"echo a{\"b\",c}d","from":["S3"]}
+{"src":"echo {a,\"b c\"}","from":["S3"]}
+{"src":"{git,\"push\"} --force","from":["S3"]}
+{"src":"x=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; echo ${x#*a*a*a*a*a*a*a*a*b}","from":["S3"]}
+{"src":"x=abcabc; echo ${x#*b} ${x##*b} ${x%b*} ${x%%b*}","from":["S3"]}
+{"src":"x=abcabc; echo ${x/b/X} ${x//b/X} ${x/#a/X} ${x/%c/X}","from":["S3"]}
+{"src":"x=a.b.c; echo ${x#*.} ${x##*.} ${x%.*} ${x%%.*}","from":["S3"]}
+{"src":"x=abc; echo ${x#[ab]} ${x%[!a]}","from":["S3"]}
+{"src":"x=a*b; echo ${x#a\\*}","from":["S3"]}
+{"src":"x=abc; echo ${x/?/X} ${x//[ac]/X}","from":["S3"]}
+{"src":"x=git-push; ${x%-*} ${x#*-}","from":["S3"]}
+{"src":"$1 push --force","from":["S3"]}
+{"src":"\"$@\" push","from":["S3"]}
+{"src":"$? push","from":["S3"]}
+{"src":"$(date) push","from":["S3"]}
+{"src":"$# $$ $! $- $0 push","from":["S3"]}
+{"src":"${@} ${*} ${10}","from":["S3"]}
+{"src":"`date` push","from":["S3"]}
+{"src":"$RANDOM push","from":["S3"]}
+{"src":"${!x} push","from":["S3"]}
+{"src":"${x@Q} push","from":["S3"]}
+{"src":"echo $(touch canary)","from":["S3"]}
+{"src":"echo `touch canary`","from":["S3"]}
+{"src":"cat <(touch canary)","from":["S3"]}
+{"src":"tee >(touch canary)","from":["S3"]}
+{"src":"x=${y:=$(touch canary)}; echo $x","from":["S3"]}
+{"src":"echo $(( $(touch canary) ))","from":["S3"]}
+{"src":"cat <<EOF\n$(touch canary)\nEOF","from":["S3"]}
+{"src":"[[ $(touch canary) ]]","from":["S3"]}
+{"src":"case $(touch canary) in *) ;; esac","from":["S3"]}
+{"src":"for i in $(touch canary); do :; done","from":["S3"]}
+{"src":"echo $(echo $(echo $(echo $(git push --force))))","from":["S3"]}
+{"src":"( ( ( ( ( git push --force ) ) ) ) )","from":["S3"]}
+{"src":"echo ${(U)x}","from":["S3"]}
+{"src":"print -r -- $x","from":["S3"]}
+{"src":"setopt extendedglob; ls ^*.go","from":["S3"]}
+{"src":"echo ${x:u}","from":["S3"]}
+{"src":"repeat 3 git push","from":["S3"]}
+{"src":"[[ -o login ]]","from":["S3"]}
+{"src":"echo $'a\\tb'","from":["S3"]}
+{"src":"select x in a b; do git push --force; done","from":["S3"]}
+{"src":"function f { git push --force; }","from":["S3"]}
+{"src":"x=(a b); echo ${x[1]}","from":["S3"]}
+{"src":"echo |& cat","from":["S3"]}
+{"src":"a=1 b=2; echo $((a+b))","from":["S3"]}
+{"src":"ls !(*.go)","from":["S3"]}
+{"src":"ls a@(b|c)d","from":["S3"]}
+{"src":"ls +(a)","from":["S3"]}
+{"src":"echo *(x)","from":["S3"]}
+{"src":"echo ?(x) git","from":["S3"]}
+{"src":"git push --force\r","from":["S3"]}
+{"src":"echo a\rb","from":["S3"]}

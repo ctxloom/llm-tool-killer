@@ -61,6 +61,10 @@ claude-hook = { path = "crates/adapters/driving/claude-hook" }
 guard-lib = { path = "crates/root/lib/guard-lib" }
 
 # Third-party.
+# The POSIX frontend's parser (the 10-21 parser ruling, kept in the plan's
+# section 0): pinned exactly, every upgrade a deliberate commit the lowering
+# corpus judges.
+brush-parser = "=0.4.0"
 # The catalogs' tests read each catalog's messages and variables.
 fluent-syntax = "0.11"
 # Rule patterns (plan §3.3): RE2 expressions, translated from RE2's
@@ -82,3 +86,26 @@ non_ascii_literal = "deny"
 cognitive_complexity = "warn"
 too_many_lines = "warn"
 excessive_nesting = "warn"
+
+# The regular-expression engine and the shell parser are built optimized
+# under test, as they ship: the POSIX frontend's tests time the engine's
+# linear match over a 1 MB value against a bound (plan §S3, 50 ms) and the
+# refusal of a 100k-deep command line, which judge the algorithms, not a
+# debug build of a dependency. Dependencies only, built once; no crate of
+# this workspace is.
+[profile.dev.package.regex]
+opt-level = 3
+[profile.dev.package.regex-automata]
+opt-level = 3
+[profile.dev.package.regex-syntax]
+opt-level = 3
+[profile.dev.package.aho-corasick]
+opt-level = 3
+[profile.dev.package.memchr]
+opt-level = 3
+[profile.dev.package.brush-parser]
+opt-level = 3
+[profile.dev.package.peg-runtime]
+opt-level = 3
+[profile.dev.package.cached]
+opt-level = 3

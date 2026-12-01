@@ -14,6 +14,8 @@
 #   configs:  the name of a case in rules-config's fixtures/configs (Go's
 #             verdicts: fixtures/go/configs.jsonl)
 #   patterns: a pattern in command-rules' fixtures/go/patterns.jsonl
+#   lowering: a [dialect, command line] pair of posix-frontend's
+#             fixtures/go/lowering.jsonl
 #
 # An entry with no list is a difference no recorded case reaches yet (a
 # slice still to come, or something no fixture can show); its slice adds
@@ -153,3 +155,178 @@ divergences:
     ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the operating system's account of a failed read. ESCALATED (S2): confirm the reading"
     go: "A .gitmodules or .git that exists and cannot be read is refused with Go's os error: `read /repo/.gitmodules: open /repo/.gitmodules: permission denied`."
     rust: "The same refusal, at the same path, with Rust's account of the failure in place of Go's (`read /repo/.gitmodules: Permission denied (os error 13)`)."
+  - id: posix-declaration-assignments-seen
+    ruling: "a gap Go has, closed in the port only (10-21 decision, kept in the plan's section 0): assignments in declarations"
+    go: "A declaration builtin's assignments (`export X=git`, `declare`, `local`, `typeset`, `readonly`) are walked for the calls in them and recorded nowhere, so `export X=git; $X push --force` runs `push --force`."
+    rust: "The same walk, and the assignments recorded: later commands expand against them, so that line runs `git push --force`. An associative array (`declare -A`) is still recorded nowhere."
+    lowering:
+      - [bash, "readonly R=git; $R push"]
+      - [zsh, "readonly R=git; $R push"]
+      - [mksh, "readonly R=git; $R push"]
+      - [bash, "export X=git; $X push --force"]
+      - [zsh, "export X=git; $X push --force"]
+      - [mksh, "export X=git; $X push --force"]
+      - [bash, "export X=git Y=push; $X $Y --force"]
+      - [zsh, "export X=git Y=push; $X $Y --force"]
+      - [mksh, "export X=git Y=push; $X $Y --force"]
+      - [bash, "declare X=git; $X push --force"]
+      - [zsh, "declare X=git; $X push --force"]
+      - [bash, "local X=git; $X push --force"]
+      - [zsh, "local X=git; $X push --force"]
+      - [mksh, "local X=git; $X push --force"]
+      - [bash, "typeset X=git; $X push --force"]
+      - [zsh, "typeset X=git; $X push --force"]
+      - [mksh, "typeset X=git; $X push --force"]
+      - [bash, "readonly X=git; $X push --force"]
+      - [zsh, "readonly X=git; $X push --force"]
+      - [mksh, "readonly X=git; $X push --force"]
+      - [bash, "export -n X=git; $X push"]
+      - [zsh, "export -n X=git; $X push"]
+      - [mksh, "export -n X=git; $X push"]
+      - [bash, "declare -x X=git; $X push"]
+      - [zsh, "declare -x X=git; $X push"]
+  - id: posix-here-doc-bodies-captured
+    ruling: "a gap Go has, closed in the port only (10-21 decision, kept in the plan's section 0): here-doc bodies"
+    go: "An unquoted here-document's body is not expanded for the command it feeds, so `cat <<EOF` over a body holding `$(git push --force)` has no nested script."
+    rust: "The body is expanded as Go's Document expands one, and each substitution in it is a nested script of the command it feeds; a quoted delimiter's body is literal, as in Go. The redirect itself is Go's."
+    lowering:
+      - [sh, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [bash, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [zsh, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [mksh, "cat <<EOF\nhello $(git push --force)\nEOF"]
+      - [sh, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [bash, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [zsh, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [mksh, "cat <<EOF\n$(git push --force)\nEOF"]
+      - [sh, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [bash, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [zsh, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [mksh, "cat <<EOF\nhello `git push --force`\nEOF"]
+      - [sh, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [bash, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [zsh, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [mksh, "cat <<-EOF\n\t$(git push --force)\n\tEOF"]
+      - [sh, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [bash, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [zsh, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [mksh, "cat <<EOF\n${X:-$(git push --force)}\nEOF"]
+      - [sh, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [bash, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [zsh, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [mksh, "cat <<EOF; git status\n$(rm -rf /)\nEOF"]
+      - [sh, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [bash, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [zsh, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [mksh, "cat <<A <<B\n$(go test)\nA\n$(git push)\nB"]
+      - [sh, "cat <<EOF\n$(touch canary)\nEOF"]
+      - [bash, "cat <<EOF\n$(touch canary)\nEOF"]
+      - [zsh, "cat <<EOF\n$(touch canary)\nEOF"]
+      - [mksh, "cat <<EOF\n$(touch canary)\nEOF"]
+  - id: posix-arrays-expand
+    ruling: "a gap Go has, closed in the port only (10-21 decision, kept in the plan's section 0): array expansion"
+    go: "An array assignment (`cmd=(git push --force)`) records the empty string, so `\"${cmd[@]}\"`, `${cmd[0]}`, `$cmd` and `${#cmd[@]}` expand as an unset variable's."
+    rust: "The array keeps its elements (by index, `+=` appending, `declare -a` and `local -a` too), and each expansion gives bash's answer: the elements, one, the first, the count. The assignment in the graph is still Go's empty value."
+    lowering:
+      - [bash, "arr=(a b c); echo \"${arr[@]}\""]
+      - [zsh, "arr=(a b c); echo \"${arr[@]}\""]
+      - [mksh, "arr=(a b c); echo \"${arr[@]}\""]
+      - [bash, "cmd=(git push --force); \"${cmd[@]}\""]
+      - [zsh, "cmd=(git push --force); \"${cmd[@]}\""]
+      - [mksh, "cmd=(git push --force); \"${cmd[@]}\""]
+      - [bash, "cmd=(git push --force); ${cmd[@]}"]
+      - [zsh, "cmd=(git push --force); ${cmd[@]}"]
+      - [mksh, "cmd=(git push --force); ${cmd[@]}"]
+      - [bash, "cmd=(git push --force); ${cmd[*]}"]
+      - [zsh, "cmd=(git push --force); ${cmd[*]}"]
+      - [mksh, "cmd=(git push --force); ${cmd[*]}"]
+      - [bash, "cmd=(git push --force); \"${cmd[*]}\""]
+      - [zsh, "cmd=(git push --force); \"${cmd[*]}\""]
+      - [mksh, "cmd=(git push --force); \"${cmd[*]}\""]
+      - [bash, "cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}"]
+      - [zsh, "cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}"]
+      - [mksh, "cmd=(git push --force); ${cmd[0]} ${cmd[1]} ${cmd[2]}"]
+      - [bash, "cmd=(git push --force); echo ${#cmd[@]}"]
+      - [zsh, "cmd=(git push --force); echo ${#cmd[@]}"]
+      - [mksh, "cmd=(git push --force); echo ${#cmd[@]}"]
+      - [bash, "cmd=(git push --force); $cmd"]
+      - [zsh, "cmd=(git push --force); $cmd"]
+      - [mksh, "cmd=(git push --force); $cmd"]
+      - [bash, "cmd=(git); cmd+=(push --force); \"${cmd[@]}\""]
+      - [zsh, "cmd=(git); cmd+=(push --force); \"${cmd[@]}\""]
+      - [mksh, "cmd=(git); cmd+=(push --force); \"${cmd[@]}\""]
+      - [bash, "declare -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [zsh, "declare -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [bash, "local -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [zsh, "local -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [mksh, "local -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [bash, "cmd=(git 'push' \"--force\"); \"${cmd[@]}\""]
+      - [zsh, "cmd=(git 'push' \"--force\"); \"${cmd[@]}\""]
+      - [mksh, "cmd=(git 'push' \"--force\"); \"${cmd[@]}\""]
+      - [bash, "cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\""]
+      - [zsh, "cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\""]
+      - [mksh, "cmd=([0]=git [2]=--force [1]=push); \"${cmd[@]}\""]
+      - [bash, "p=git; cmd=($p push); \"${cmd[@]}\""]
+      - [zsh, "p=git; cmd=($p push); \"${cmd[@]}\""]
+      - [mksh, "p=git; cmd=($p push); \"${cmd[@]}\""]
+      - [bash, "cmd=(git push --force); x=${cmd[@]}; $x"]
+      - [zsh, "cmd=(git push --force); x=${cmd[@]}; $x"]
+      - [mksh, "cmd=(git push --force); x=${cmd[@]}; $x"]
+      - [bash, "cmd=(\"git push\"); ${cmd[@]}"]
+      - [zsh, "cmd=(\"git push\"); ${cmd[@]}"]
+      - [mksh, "cmd=(\"git push\"); ${cmd[@]}"]
+      - [bash, "x=(a b); echo ${x[1]}"]
+      - [zsh, "x=(a b); echo ${x[1]}"]
+      - [mksh, "x=(a b); echo ${x[1]}"]
+  - id: posix-zsh-and-mksh-as-bash
+    ruling: "L4 (a): zsh and mksh are parsed as bash; their own syntax is a parse failure, which on_parse_error decides"
+    go: "zsh is parsed as mvdan's zsh variant and mksh as its MirBSD Korn: zsh-only syntax (`${(U)x}`, `$\"...\"` kept literal, extended globs as literal text) and mksh's (`|&` as a coprocess, no `declare`, no `<( )`, no c-style for) are read as those shells read them."
+    rust: "Both are read as bash, the script stamped with the asked dialect: where bash and the dialect read a line differently, the line lowers as bash lowers it, or is refused where bash refuses it."
+    lowering:
+      - [zsh, "00${}0"]
+      - [zsh, "bare redirect (nil Cmd)"]
+      - [zsh, "case $x in a) go test;& b) go vet;;& *) true;; esac"]
+      - [mksh, "case $x in a) go test;& b) go vet;;& *) true;; esac"]
+      - [zsh, "coproc git push --force"]
+      - [mksh, "coproc git push --force"]
+      - [zsh, "coproc x { echo hi; }"]
+      - [mksh, "coproc x { echo hi; }"]
+      - [mksh, "diff <(git push --force) b"]
+      - [mksh, "diff <(git show HEAD:a) >(tee out) b"]
+      - [mksh, "diff <(go test ./...) <(true)"]
+      - [mksh, "diff <(go test) f"]
+      - [zsh, "echo \"a\"'b'$'c'$\"d\""]
+      - [zsh, "echo $\"translated\""]
+      - [mksh, "for ((i=0;i<3;i++)); do go test ./...; done"]
+      - [mksh, "for ((i=0;i<3;i++)); do go test; done"]
+      - [mksh, "go test ./... > >(tee log)"]
+      - [mksh, "go test |& tee log"]
+      - [zsh, "shopt -s extglob; ls !(*.go)"]
+      - [zsh, "want a non-nil script alongside the error (Frontend contract)"]
+      - [mksh, "while read l; do git push --force; done < <(ls)"]
+      - [zsh, "${!x} push"]
+      - [zsh, "${x@Q} push"]
+      - [mksh, "cat <(touch canary)"]
+      - [mksh, "tee >(touch canary)"]
+      - [zsh, "echo ${(U)x}"]
+      - [mksh, "echo |& cat"]
+      - [zsh, "ls !(*.go)"]
+      - [zsh, "ls a@(b|c)d"]
+      - [zsh, "ls +(a)"]
+      - [zsh, "echo *(x)"]
+      - [zsh, "echo ?(x) git"]
+      - [mksh, "declare -A m=([k]=v); echo ${m[k]}"]
+      - [mksh, "declare -a x"]
+      - [mksh, "declare -a cmd=(git push --force); \"${cmd[@]}\""]
+      - [mksh, "declare X=git; $X push --force"]
+      - [mksh, "declare -x X=git; $X push"]
+  - id: posix-brush-refuses
+    ruling: "the 10-21 parser ruling (brush-parser =0.4.0; the spike's corpus run found these refused, spike/README.md), with nothing in the three mitigations to cover them"
+    go: "mvdan parses a process substitution holding only a redirect as a command (`<(> f)`), and `in` as a command's name (`in sync`)."
+    rust: "brush refuses both: a parse failure, which on_parse_error decides."
+    lowering:
+      - [bash, "<(> f)"]
+      - [sh, "in sync"]
+      - [bash, "in sync"]
+      - [zsh, "in sync"]
+      - [mksh, "in sync"]
+      - [zsh, "<(> f)"]

@@ -19,6 +19,15 @@ allow = [
 ]
 confidence-threshold = 0.9
 
+# brush-parser 0.4.0 (the POSIX frontend's ruled parser) depends on insta
+# outside dev, which brings pest's stack guard: psm, whose build script
+# links ar_archive_writer, Apache-2.0 with LLVM's exception (a wider grant
+# than Apache-2.0's alone). A build dependency only, never linked into ltk.
+# Taken in S3 for the owner's confirmation.
+[[licenses.exceptions]]
+crate = "ar_archive_writer"
+allow = ["Apache-2.0 WITH LLVM-exception"]
+
 [licenses.private]
 # Not ignored: the git dependencies (rust-support's crates) are
 # `publish = false` too, and their licences are exactly what

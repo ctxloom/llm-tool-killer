@@ -28,6 +28,9 @@
 #   crates/adapters/driven/gitmodules/fixtures/go/gitmodules.jsonl
 #       the submodule paths Go reads from each .gitmodules case of
 #       gitmodules' fixtures/gitmodules
+#   crates/adapters/driven/posix-frontend/fixtures/go/lowering.jsonl
+#       Go's IR for every case of posix-frontend's fixtures/lowering.jsonl
+#       in each POSIX dialect (sh, bash, zsh, mksh), or its refusal (S3)
 #   crates/adapters/driving/guard-cli/fixtures/go/surface.jsonl
 #       the S0 surface Rust ltk keeps parity with (the owner's ruling,
 #       2026-11-02: "parity with golang version"): one line per case, its
@@ -41,8 +44,9 @@
 # outside it.
 # The rule-language and matcher fixtures come from Go's own code:
 # scripts/go-rules/*_test.go, laid into the Go checkout's
-# internal/ltk/rules, and scripts/go-scm/scm_dump_test.go into its
-# internal/ltk/scm, with `go test -overlay`, so the checkout is not
+# internal/ltk/rules, scripts/go-scm/scm_dump_test.go into its
+# internal/ltk/scm and scripts/go-posix/lowering_dump_test.go into its
+# internal/ltk/frontend/shell, with `go test -overlay`, so the checkout is not
 # written. GO_CTXLOOM names that checkout (default ~/workspace/ctxloom/
 # ctxloom/main); Go's build cache and temporary files go under TMPDIR, and
 # the module cache is only read (GOFLAGS=-mod=readonly, GOPROXY=off).
@@ -263,24 +267,29 @@ if [ ! -d "$go_checkout/internal/ltk/rules" ]; then
     exit 1
 fi
 gitmodules_fixtures=$top/crates/adapters/driven/gitmodules/fixtures
-printf '{"Replace":{"%s":"%s","%s":"%s","%s":"%s"}}' \
+posix_fixtures=$top/crates/adapters/driven/posix-frontend/fixtures
+printf '{"Replace":{"%s":"%s","%s":"%s","%s":"%s","%s":"%s"}}' \
     "$go_checkout/internal/ltk/rules/zz_rules_dump_test.go" "$top/scripts/go-rules/rules_dump_test.go" \
     "$go_checkout/internal/ltk/rules/zz_matcher_dump_test.go" "$top/scripts/go-rules/matcher_dump_test.go" \
     "$go_checkout/internal/ltk/scm/zz_scm_dump_test.go" "$top/scripts/go-scm/scm_dump_test.go" \
+    "$go_checkout/internal/ltk/frontend/shell/zz_lowering_dump_test.go" "$top/scripts/go-posix/lowering_dump_test.go" \
     > "$work/overlay.json"
-mkdir "$work/rules" "$work/scm" "$work/gocache"
+mkdir "$work/rules" "$work/scm" "$work/posix" "$work/gocache"
 (cd "$go_checkout" && GOCACHE=$work/gocache GOTMPDIR=$work GOFLAGS=-mod=readonly GOPROXY=off \
     GO_RULES_CONFIGS=$rules_fixtures/configs GO_RULES_PATTERNS=$patterns_fixtures/patterns.json \
     GO_MATCHER_CASES=$patterns_fixtures/matcher.json GO_GLOB_CASES=$patterns_fixtures/globs.json \
     GO_RULES_OUT=$work/rules GO_SCM_CASES=$gitmodules_fixtures/gitmodules GO_SCM_OUT=$work/scm \
-    go test -count=1 -overlay "$work/overlay.json" -run '^(TestDumpRules|TestDumpMatcher|TestDumpGitmodules)$' \
-    ./internal/ltk/rules/ ./internal/ltk/scm/ \
+    GO_LOWERING_CASES=$posix_fixtures/lowering.jsonl GO_LOWERING_OUT=$work/posix \
+    go test -count=1 -overlay "$work/overlay.json" \
+    -run '^(TestDumpRules|TestDumpMatcher|TestDumpGitmodules|TestDumpLowering)$' \
+    ./internal/ltk/rules/ ./internal/ltk/scm/ ./internal/ltk/frontend/shell/ \
     > "$work/go-test.log" 2>&1) || { cat "$work/go-test.log" >&2; exit 1; }
-mkdir -p "$rules_fixtures/go" "$patterns_fixtures/go" "$gitmodules_fixtures/go"
+mkdir -p "$rules_fixtures/go" "$patterns_fixtures/go" "$gitmodules_fixtures/go" "$posix_fixtures/go"
 cp "$work/rules/configs.jsonl" "$rules_fixtures/go/configs.jsonl"
 cp "$work/rules/patterns.jsonl" "$patterns_fixtures/go/patterns.jsonl"
 cp "$work/rules/decisions.jsonl" "$work/rules/submodules.jsonl" "$work/rules/globs.jsonl" "$patterns_fixtures/go/"
 cp "$work/scm/gitmodules.jsonl" "$gitmodules_fixtures/go/gitmodules.jsonl"
+cp "$work/posix/lowering.jsonl" "$posix_fixtures/go/lowering.jsonl"
 cp "$work/no-config-note.txt" "$rules_fixtures/go/no-config-note.txt"
 
 mkdir -p "$fixtures"
@@ -288,4 +297,4 @@ cp "$work/loadout.yaml.out" "$fixtures/loadout.yaml"
 cp "$work/version.json.out" "$fixtures/version.json"
 cp "$work/surface.jsonl" "$fixtures/surface.jsonl"
 echo "go-ltk-fixtures: wrote $fixtures from $go_ltk ($(run version --format text))"
-echo "go-ltk-fixtures: wrote $rules_fixtures/go, $patterns_fixtures/go and $gitmodules_fixtures/go from $go_checkout ($(git -C "$go_checkout" rev-parse --short HEAD))"
+echo "go-ltk-fixtures: wrote $rules_fixtures/go, $patterns_fixtures/go, $gitmodules_fixtures/go and $posix_fixtures/go from $go_checkout ($(git -C "$go_checkout" rev-parse --short HEAD))"
