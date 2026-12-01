@@ -9,20 +9,20 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-angzarr-presentation.workspace = true
+presentation.workspace = true
 # Its LOCK_PROTOCOL, which `version` reports.
 file-lock.workspace = true
 guard-cli.workspace = true
 
 [dev-dependencies]
-angzarr-diagnostic.workspace = true
+coded-diagnostic.workspace = true
 file-system = { workspace = true, features = ["test-support"] }
 os = { workspace = true, features = ["test-support"] }
 serde.workspace = true
 serde_json.workspace = true
 # Dependencies already, here again for their test-support: every crate's
 # diagnostic_samples for the catalog test.
-angzarr-presentation = { workspace = true, features = ["test-support"] }
+presentation = { workspace = true, features = ["test-support"] }
 guard-cli = { workspace = true, features = ["test-support"] }
 
 [lints]

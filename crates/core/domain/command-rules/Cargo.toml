@@ -8,27 +8,27 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-angzarr-diagnostic.workspace = true
+coded-diagnostic.workspace = true
 # The dialects a rule names, and the command graph rules are matched over.
 command-graph.workspace = true
 # Go's %q, as every refusal naming a value writes it.
 go-text.workspace = true
 regex.workspace = true
 regex-syntax.workspace = true
-# The document the config reader decodes into (strictly, by angzarr-yaml).
+# The document the config reader decodes into (strictly, by serde-saphyr).
 serde.workspace = true
 
 [dev-dependencies]
 # The tests write their documents as YAML, read as the config reader reads
 # them.
-angzarr-yaml.workspace = true
-angzarr-presentation = { workspace = true, features = ["test-support"] }
+serde-saphyr.workspace = true
+presentation = { workspace = true, features = ["test-support"] }
 fluent-syntax.workspace = true
 # Go's recorded pattern verdicts read back.
 serde_json.workspace = true
 
 [build-dependencies]
-angzarr-diagnostic = { workspace = true, features = ["build"] }
+coded-diagnostic = { workspace = true, features = ["build"] }
 
 [features]
 # `diagnostic_samples`, for other crates' catalog tests.

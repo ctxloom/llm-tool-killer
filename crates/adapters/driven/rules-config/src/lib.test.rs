@@ -6,14 +6,13 @@
 
 use std::path::{Path, PathBuf};
 
-use angzarr_diagnostic::{Arg, Diagnostic};
-use angzarr_presentation::Catalog;
-use angzarr_yaml::versioned::{LoadError, LoadProblem};
+use coded_diagnostic::{Arg, Diagnostic};
 use command_rules::{Action, Background, Config, Mode};
 use file_system::{Fs, Perms, Rooted};
+use presentation::Catalog;
 use serde_json::{json, Value};
 
-use super::{discover, parse, read, NoConfig, ReadError, SEARCHED};
+use super::{discover, parse, read, LoadError, LoadProblem, NoConfig, ReadError, SEARCHED};
 
 /// Go's verdict on one config case.
 #[derive(serde::Deserialize, Debug)]
@@ -51,24 +50,26 @@ fn case(name: &str) -> String {
 
 /// The config cases fixtures/divergences.yaml lists.
 fn divergent() -> Vec<String> {
-    let doc = angzarr_yaml::parse(include_str!("../../../../../fixtures/divergences.yaml"))
-        .expect("fixtures/divergences.yaml parses");
+    let doc = serde_saphyr::from_str::<serde_json::Value>(include_str!(
+        "../../../../../fixtures/divergences.yaml"
+    ))
+    .expect("fixtures/divergences.yaml parses");
     let mut listed = Vec::new();
     for entry in doc
         .get("divergences")
-        .and_then(angzarr_yaml::Value::as_seq)
+        .and_then(|v| v.as_array().map(Vec::as_slice))
         .unwrap_or_default()
     {
         assert!(
             entry
                 .get("ruling")
-                .and_then(angzarr_yaml::Value::as_str)
+                .and_then(serde_json::Value::as_str)
                 .is_some(),
             "every divergence names its ruling"
         );
         for name in entry
             .get("configs")
-            .and_then(angzarr_yaml::Value::as_seq)
+            .and_then(|v| v.as_array().map(Vec::as_slice))
             .unwrap_or_default()
         {
             listed.push(name.as_str().expect("a case name").to_string());
@@ -79,7 +80,7 @@ fn divergent() -> Vec<String> {
 
 /// Every message a refusal here can carry.
 fn catalog() -> Catalog {
-    Catalog::en_us(&[super::EN_US, command_rules::EN_US, angzarr_yaml::EN_US]).expect("the catalog")
+    Catalog::en_us(&[super::EN_US, command_rules::EN_US]).expect("the catalog")
 }
 
 /// A config's meaning in the shape Go's harness writes it.
@@ -142,7 +143,7 @@ fn meaning(config: &Config) -> Value {
 }
 
 /// The rule language's own refusal inside a load refusal, if it is one.
-fn rule_language(error: &LoadError) -> Option<&angzarr_diagnostic::Report> {
+fn rule_language(error: &LoadError) -> Option<&coded_diagnostic::Report> {
     match &error.problem {
         LoadProblem::Decode(report) if report.code().starts_with("command-rules-") => Some(report),
         _ => None,
@@ -259,13 +260,13 @@ fn test_configs_are_read_to_the_versioning_rule() {
     }
     assert_eq!(parse(None, ""), Ok(Config::empty()));
     assert!(parse(None, "schema_version: 1\n").is_ok());
-    assert_eq!(refused("schema_version: 0\n"), "angzarr-yaml-too-old");
-    assert_eq!(refused("schema_version: 2\n"), "angzarr-yaml-too-new");
+    assert_eq!(refused("schema_version: 0\n"), "rules-config-too-old");
+    assert_eq!(refused("schema_version: 2\n"), "rules-config-too-new");
     assert_eq!(
         refused("schema_version: one\n"),
-        "angzarr-yaml-version-not-an-integer"
+        "rules-config-version-not-an-integer"
     );
-    assert_eq!(refused("version: 1\n"), "angzarr-yaml-decode-unknown-key");
+    assert_eq!(refused("version: 1\n"), "rules-config-decode");
     let error = parse(Some(".ltk/config.yaml"), "schema_version: 2\n").expect_err("refused");
     assert_eq!(error.kind, super::KIND);
     assert_eq!(error.source.as_deref(), Some(".ltk/config.yaml"));

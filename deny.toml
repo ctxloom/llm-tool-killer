@@ -20,8 +20,8 @@ allow = [
 confidence-threshold = 0.9
 
 [licenses.private]
-# Not ignored: the git dependencies (angzarr core's and angzarr-platform's
-# crates) are `publish = false` too, and their licences are exactly what
+# Not ignored: the git dependencies (rust-support's crates) are
+# `publish = false` too, and their licences are exactly what
 # must be checked.
 ignore = false
 
@@ -36,9 +36,9 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
-  # angzarr core's shared crates: diagnostics, configs (angzarr-yaml) and
-  # presentation.
-  "https://github.com/angzarr-io/angzarr",
-  # os, file-system and file-lock: the platform crates.
-  "https://github.com/angzarr-io/angzarr-platform",
+  # rust-support's shared crates: coded-diagnostic, presentation, tidemark,
+  # os, file-system and file-lock.
+  "https://github.com/benjaminabbitt/rust-support",
+  # tagma: the tag grammar coded-diagnostic (rust-support) depends on.
+  "https://github.com/benjaminabbitt/tagma",
 ]

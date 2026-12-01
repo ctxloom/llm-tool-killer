@@ -97,7 +97,7 @@ pub(crate) fn version(context: &Context, format: Format, out: &mut dyn Write) ->
         ..
     } = *context;
     match format {
-        Format::Json => angzarr_presentation::write_json(
+        Format::Json => presentation::write_json(
             out,
             &VersionJson {
                 name,

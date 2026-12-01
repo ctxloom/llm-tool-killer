@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use angzarr_diagnostic::{code, Arg, Diagnostic};
+use coded_diagnostic::{code, Arg, Diagnostic};
 use go_text::quote;
 
 use crate::{valid_glob, Config};
@@ -19,7 +19,7 @@ pub struct SubmodulesError {
 
 impl fmt::Display for SubmodulesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        angzarr_diagnostic::display(self, f)
+        coded_diagnostic::display(self, f)
     }
 }
 

@@ -25,7 +25,7 @@ fn test_every_diagnostic_has_a_catalog_message_with_exactly_its_args() {
     for sample in &samples {
         assert_eq!(
             sample.to_string(),
-            angzarr_diagnostic::Report::of(&**sample).to_string()
+            coded_diagnostic::Report::of(&**sample).to_string()
         );
         let message = resource
             .body
@@ -58,7 +58,7 @@ fn test_every_code_is_under_the_crates_name_with_its_message() {
     let (name, text) = crate::EN_US;
     assert_eq!(name, env!("CARGO_PKG_NAME"));
     assert_eq!(
-        angzarr_diagnostic::catalog::check(name, text, &diagnostic_samples()),
+        coded_diagnostic::catalog::check(name, text, &diagnostic_samples()),
         []
     );
 }
@@ -68,7 +68,7 @@ fn test_every_code_is_under_the_crates_name_with_its_message() {
 fn test_a_refusal_renders_as_gos_rule_error() {
     use crate::{At, ConfigError, List, Problem};
 
-    let catalog = angzarr_presentation::Catalog::en_us(&[crate::EN_US]).expect("the catalog");
+    let catalog = presentation::Catalog::en_us(&[crate::EN_US]).expect("the catalog");
     let at = |id: &str, field: &str| At::Rule {
         list: List::Rules,
         index: 2,

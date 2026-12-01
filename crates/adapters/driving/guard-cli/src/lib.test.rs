@@ -12,7 +12,7 @@ const GO_LOADOUT: &str = include_str!("../fixtures/go/loadout.yaml");
 
 /// The `ltk` fragment's content and recorded content_hash in `loadout`.
 fn fragment(loadout: &str) -> (String, String) {
-    let doc = angzarr_yaml::parse(loadout).expect("the loadout parses");
+    let doc = serde_saphyr::from_str::<serde_json::Value>(loadout).expect("the loadout parses");
     let ltk = doc
         .get("run")
         .and_then(|run| run.get("fragments"))

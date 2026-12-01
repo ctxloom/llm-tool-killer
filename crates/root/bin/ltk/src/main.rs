@@ -13,7 +13,7 @@ use guard_cli::{Context, Stdout};
 
 /// The binary's en-US catalog: every diagnostic the command line can
 /// raise.
-fn catalog() -> Result<angzarr_presentation::Catalog, angzarr_presentation::CatalogError> {
+fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
     guard_cli::catalog(&[])
 }
 

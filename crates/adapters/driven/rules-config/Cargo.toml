@@ -1,23 +1,24 @@
 [package]
 name = "rules-config"
 version = "0.1.0"
-description = "The rules source: .ltk/config.yaml found and read through angzarr-yaml"
+description = "The rules source: .ltk/config.yaml found and read through serde-saphyr"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-angzarr-diagnostic.workspace = true
-# The one reader for every Rust config (owner ruling, 2026-10-31): strict,
-# versioned by the config-versioning rule.
-angzarr-yaml.workspace = true
+coded-diagnostic.workspace = true
+# The YAML reader (tidemark-yaml's): strict decode into the rules document,
+# and a tree for the stamp and the removed forms.
+serde-saphyr.workspace = true
+serde_json.workspace = true
 command-rules.workspace = true
 # Every file read goes through the seam.
 file-system.workspace = true
 
 [dev-dependencies]
-angzarr-presentation = { workspace = true, features = ["test-support"] }
+presentation = { workspace = true, features = ["test-support"] }
 command-rules = { workspace = true, features = ["test-support"] }
 file-system = { workspace = true, features = ["test-support"] }
 fluent-syntax.workspace = true
@@ -29,7 +30,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [build-dependencies]
-angzarr-diagnostic = { workspace = true, features = ["build"] }
+coded-diagnostic = { workspace = true, features = ["build"] }
 
 [features]
 # `diagnostic_samples`, for other crates' catalog tests.

@@ -72,7 +72,7 @@ lint:
         cargo clippy "${terse[@]}" --manifest-path {{TOP}}/Cargo.toml --workspace --all-targets -- -D warnings
 
 # Nothing in this workspace names an operating system: that is
-# angzarr-platform's os crate's alone: no cfg naming one, `cfg!(`, `std::os::`, `split_paths` or
+# rust-support's os crate's alone: no cfg naming one, `cfg!(`, `std::os::`, `split_paths` or
 # target-specific dependency, tests included, but the allowlist's
 # (scripts/os-cfg-allow.txt). `just lint` runs it first.
 [no-exit-message]

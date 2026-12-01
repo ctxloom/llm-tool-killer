@@ -1,5 +1,5 @@
 # Messages for the crate's diagnostics. Each id is a code without the
-# crate's name, which the build prefixes (angzarr_diagnostic::build). The
+# crate's name, which the build prefixes (coded_diagnostic::build). The
 # words are Go ltk 0.7's (internal/ltk/scm/submodules.go); the system's
 # account of a failed read is the host's own words, not Go's.
 

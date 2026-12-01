@@ -3,8 +3,8 @@
 
 use std::fmt;
 
-use angzarr_diagnostic::{code, Arg, Diagnostic};
-use angzarr_yaml::versioned::LoadError;
+use crate::load::LoadError;
+use coded_diagnostic::{code, Arg, Diagnostic};
 
 /// A config that could not be read or does not load.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -18,7 +18,7 @@ pub enum ReadError {
 
 impl fmt::Display for ReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        angzarr_diagnostic::display(self, f)
+        coded_diagnostic::display(self, f)
     }
 }
 
@@ -48,7 +48,7 @@ pub struct NoConfig;
 
 impl fmt::Display for NoConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        angzarr_diagnostic::display(self, f)
+        coded_diagnostic::display(self, f)
     }
 }
 
@@ -71,6 +71,7 @@ pub const EN_US: (&str, &str) = (
 /// One value of every diagnostic this crate defines.
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
+    use crate::load::LoadProblem;
     let refused = crate::parse(Some(".ltk/config.yaml"), "schema_version: 2\n")
         .expect_err("a stamp above the current one is refused");
     vec![
@@ -79,6 +80,30 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             detail: "permission denied".to_string(),
         }),
         Box::new(ReadError::Refused(refused)),
+        Box::new(LoadError {
+            kind: crate::KIND.to_string(),
+            source: None,
+            problem: LoadProblem::Yaml {
+                detail: "line 1: unterminated quote".to_string(),
+            },
+        }),
+        Box::new(LoadProblem::NotAMapping),
+        Box::new(LoadProblem::BadVersion {
+            key: crate::STAMP.to_string(),
+            text: "one".to_string(),
+        }),
+        Box::new(LoadProblem::TooNew {
+            found: 2,
+            current: crate::CURRENT,
+        }),
+        Box::new(LoadProblem::TooOld {
+            found: 0,
+            oldest: crate::CURRENT,
+        }),
+        Box::new(LoadProblem::Decode(
+            coded_diagnostic::Report::new(coded_diagnostic::code!("decode"))
+                .arg("ext_err_txt", "unknown field"),
+        )),
         Box::new(NoConfig),
     ]
 }

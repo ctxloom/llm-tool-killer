@@ -8,23 +8,23 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-angzarr-diagnostic.workspace = true
-angzarr-presentation.workspace = true
+coded-diagnostic.workspace = true
+presentation.workspace = true
 # Go's quoting and encoders, as Go ltk's answers carry them.
 go-text.workspace = true
 serde.workspace = true
 # The parity module (`test-support`): Go's recorded surface and the
 # workspace's divergences file, read back.
-angzarr-yaml = { workspace = true, optional = true }
+serde-saphyr = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Rendering the catalog's English (`english_for!`), for the tests that hold
 # it to an expected text.
-angzarr-presentation = { workspace = true, features = ["test-support"] }
+presentation = { workspace = true, features = ["test-support"] }
 # The reviewed loadout fixture read back, its fragment's content_hash
 # recomputed as ctxloom computes it.
-angzarr-yaml.workspace = true
+serde-saphyr.workspace = true
 fluent-syntax.workspace = true
 # Go's recorded surface read back.
 serde_json.workspace = true
@@ -32,14 +32,14 @@ sha2.workspace = true
 
 [build-dependencies]
 # The build writes the catalog's source under the crate's name
-# (angzarr_diagnostic::build): no catalog spells its crate's name.
-angzarr-diagnostic = { workspace = true, features = ["build"] }
+# (coded_diagnostic::build): no catalog spells its crate's name.
+coded-diagnostic = { workspace = true, features = ["build"] }
 
 [features]
 # `diagnostic_samples`, for other crates' catalog tests, and `parity`, Go's
 # recorded surface with the divergences from it, for the binary's: their
 # dev-dependency turns it on, and no build of a binary does.
-test-support = ["dep:angzarr-yaml", "dep:serde_json"]
+test-support = ["dep:serde-saphyr", "dep:serde_json"]
 
 [lints]
 workspace = true

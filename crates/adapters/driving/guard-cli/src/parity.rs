@@ -50,24 +50,26 @@ pub const DIVERGENCES: &str = include_str!("../../../../../fixtures/divergences.
 
 /// Every divergence `DIVERGENCES` lists.
 pub fn divergences() -> Vec<Divergence> {
-    let doc = angzarr_yaml::parse(DIVERGENCES).expect("fixtures/divergences.yaml parses");
-    let words = |value: &angzarr_yaml::Value| -> Vec<String> {
+    let doc = serde_saphyr::from_str::<serde_json::Value>(DIVERGENCES)
+        .expect("fixtures/divergences.yaml parses");
+    let words = |value: &serde_json::Value| -> Vec<String> {
         value
-            .as_seq()
+            .as_array()
+            .map(Vec::as_slice)
             .unwrap_or_default()
             .iter()
             .map(|word| word.as_str().expect("a word").to_string())
             .collect()
     };
     doc.get("divergences")
-        .and_then(angzarr_yaml::Value::as_seq)
+        .and_then(|v| v.as_array().map(Vec::as_slice))
         .expect("a divergences list")
         .iter()
         .map(|entry| {
             let field = |name: &str| {
                 entry
                     .get(name)
-                    .and_then(angzarr_yaml::Value::as_str)
+                    .and_then(serde_json::Value::as_str)
                     .unwrap_or_else(|| panic!("a divergence's {name}"))
                     .to_string()
             };
@@ -76,7 +78,7 @@ pub fn divergences() -> Vec<Divergence> {
                 ruling: field("ruling"),
                 surface: entry
                     .get("surface")
-                    .and_then(angzarr_yaml::Value::as_seq)
+                    .and_then(|v| v.as_array().map(Vec::as_slice))
                     .unwrap_or_default()
                     .iter()
                     .map(words)

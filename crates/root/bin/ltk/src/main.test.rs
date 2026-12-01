@@ -124,9 +124,9 @@ pub(crate) fn run_in(home: &Path, args: &[&str]) -> Ran {
 #[test]
 fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
     let catalog = super::catalog().expect("every catalog loads, no message twice");
-    let samples: Vec<Box<dyn angzarr_diagnostic::Diagnostic>> = [
+    let samples: Vec<Box<dyn coded_diagnostic::Diagnostic>> = [
         guard_cli::diagnostic_samples(),
-        angzarr_presentation::diagnostic_samples(),
+        presentation::diagnostic_samples(),
     ]
     .into_iter()
     .flatten()

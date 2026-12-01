@@ -7,24 +7,19 @@ use crate::{Config, ConfigError};
 
 /// `yaml` decoded as the config reader decodes it, then validated.
 pub(crate) fn config(yaml: &str) -> Result<Config, ConfigError> {
-    let value = match angzarr_yaml::parse(yaml).expect("the test's YAML parses") {
-        // An empty document is an empty mapping, as the versioned loader
-        // makes it.
-        angzarr_yaml::Value::Null => angzarr_yaml::Value::Map(Vec::new()),
-        value => value,
-    };
-    let document: Document = angzarr_yaml::from_value(&value).expect("the test's YAML decodes");
+    // An empty document is an empty mapping, as the config reader makes it.
+    let document: Document = serde_saphyr::from_str::<Option<Document>>(yaml)
+        .expect("the test's YAML decodes")
+        .unwrap_or_default();
     Config::from_document(document)
 }
 
 /// The config `yaml` writes, or why not: its YAML, its decode or its
 /// validation.
 pub(crate) fn read(yaml: &str) -> Result<Config, String> {
-    let value = match angzarr_yaml::parse(yaml).map_err(|e| format!("{e:?}"))? {
-        angzarr_yaml::Value::Null => angzarr_yaml::Value::Map(Vec::new()),
-        value => value,
-    };
-    let document: Document = angzarr_yaml::from_value(&value).map_err(|e| format!("{e:?}"))?;
+    let document: Document = serde_saphyr::from_str::<Option<Document>>(yaml)
+        .map_err(|e| format!("{e:?}"))?
+        .unwrap_or_default();
     Config::from_document(document).map_err(|e| format!("{e:?}"))
 }
 

@@ -20,7 +20,7 @@ fn paths(paths: &[&str]) -> Vec<String> {
 
 /// Go's words for a refusal.
 fn english(error: &SubmodulesError) -> String {
-    angzarr_presentation::Catalog::en_us(&[crate::EN_US])
+    presentation::Catalog::en_us(&[crate::EN_US])
         .expect("the catalog")
         .message(error)
 }

@@ -16,26 +16,29 @@ license = "Apache-2.0 OR BSD-3-Clause"
 publish = false
 
 [workspace.dependencies]
-# angzarr core's shared crates, pinned by full commit at Rust taskloom's
-# pin (origin/main fbcdc06), so a fresh clone builds with no sibling
-# checkouts; bumps are deliberate commits. angzarr-diagnostic is the coded
-# error trait every error here implements; with its `build` feature, the
-# build dependency that writes each crate's catalog under its name.
-angzarr-diagnostic = { git = "https://github.com/angzarr-io/angzarr", rev = "4d7ef3573aad114d789a9c30f9cd702d7bb5c213" }
-# angzarr-yaml, the one reader for every Rust config (owner ruling,
-# 2026-10-31). S0 reads only the loadout fixture with it, in a test.
-angzarr-yaml = { git = "https://github.com/angzarr-io/angzarr", rev = "4d7ef3573aad114d789a9c30f9cd702d7bb5c213" }
-# angzarr-presentation: JSON or UTF-8 text at the driving edge, and
-# diagnostics rendered from the crates' catalogs. Its `test-support`
-# feature renders a diagnostic's English (`english_for!`).
-angzarr-presentation = { git = "https://github.com/angzarr-io/angzarr", rev = "4d7ef3573aad114d789a9c30f9cd702d7bb5c213" }
-# angzarr-platform's crates, at taskloom's pin: `os` (everything that
-# differs between operating systems), `file-system` (the seam all file I/O
-# goes through) and `file-lock` (advisory locks; its LOCK_PROTOCOL is what
-# `version` reports).
-os = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656a780bbde168dfc61d7ea3cb119e96fa0766a2" }
-file-system = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656a780bbde168dfc61d7ea3cb119e96fa0766a2" }
-file-lock = { git = "https://github.com/angzarr-io/angzarr-platform", rev = "656a780bbde168dfc61d7ea3cb119e96fa0766a2" }
+# rust-support's shared crates, pinned by full commit at ctxloom's pin so a
+# fresh clone builds with no sibling checkouts; bumps are deliberate commits.
+# coded-diagnostic: the coded error trait every error here implements; with
+# its `build` feature, the build dependency that writes each crate's catalog.
+coded-diagnostic = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+# presentation: JSON or UTF-8 text at the driving edge, and diagnostics
+# rendered from the crates' catalogs. Its `test-support` feature renders a
+# diagnostic's English (`english_for!`).
+presentation = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+# tidemark-yaml: the one YAML reader (serde-saphyr, YAML 1.2), over tidemark's
+# migration registry and tidemark-files.
+tidemark = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+tidemark-files = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+tidemark-yaml = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+# The YAML reader tidemark-yaml reads with (YAML 1.2 booleans only, a duplicate
+# key refused); used directly for plain strict decodes.
+serde-saphyr = "=2.2.0"
+# The platform crates: `os` (everything that differs between operating
+# systems), `file-system` (the seam all file I/O goes through) and
+# `file-lock` (advisory locks; its LOCK_PROTOCOL is what `version` reports).
+os = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+file-system = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+file-lock = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
 
 # This workspace's crates (ltk-rs-port.plan.md §3.2; the names are the
 # plan's proposals).

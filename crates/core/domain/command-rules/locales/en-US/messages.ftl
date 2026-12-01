@@ -1,5 +1,5 @@
 # Messages for the crate's diagnostics. Each id is a code without the
-# crate's name, which the build prefixes (angzarr_diagnostic::build); the
+# crate's name, which the build prefixes (coded_diagnostic::build); the
 # variables are its args, a value already quoted where Go quotes it. The
 # words are Go ltk 0.7's (internal/ltk/rules/errors.go and the RuleError's
 # own), which the config reader's parity tests hold them to.

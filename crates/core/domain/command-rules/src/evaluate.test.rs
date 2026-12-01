@@ -1018,16 +1018,18 @@ fn go_decision(go: &GoDecisions, id: &Option<String>) -> Decision {
 
 /// The config cases fixtures/divergences.yaml lists.
 fn divergent_configs() -> Vec<String> {
-    let doc = angzarr_yaml::parse(include_str!("../../../../../fixtures/divergences.yaml"))
-        .expect("fixtures/divergences.yaml parses");
+    let doc = serde_saphyr::from_str::<serde_json::Value>(include_str!(
+        "../../../../../fixtures/divergences.yaml"
+    ))
+    .expect("fixtures/divergences.yaml parses");
     doc.get("divergences")
-        .and_then(angzarr_yaml::Value::as_seq)
+        .and_then(|v| v.as_array().map(Vec::as_slice))
         .unwrap_or_default()
         .iter()
         .flat_map(|entry| {
             entry
                 .get("configs")
-                .and_then(angzarr_yaml::Value::as_seq)
+                .and_then(|v| v.as_array().map(Vec::as_slice))
                 .unwrap_or_default()
         })
         .map(|name| name.as_str().expect("a case name").to_string())

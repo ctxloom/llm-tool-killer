@@ -27,7 +27,7 @@ mod help;
 use std::ffi::OsString;
 use std::io::{self, Write};
 
-use angzarr_presentation::{Catalog, CatalogError, Source};
+use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
 pub use companion::{Format, LOADOUT};

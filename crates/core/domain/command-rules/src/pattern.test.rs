@@ -40,18 +40,20 @@ fn go_verdicts() -> Vec<GoVerdict> {
 /// The patterns fixtures/divergences.yaml lists, with the id of the
 /// divergence listing each.
 fn divergent() -> Vec<(String, String)> {
-    let doc = angzarr_yaml::parse(include_str!("../../../../../fixtures/divergences.yaml"))
-        .expect("fixtures/divergences.yaml parses");
+    let doc = serde_saphyr::from_str::<serde_json::Value>(include_str!(
+        "../../../../../fixtures/divergences.yaml"
+    ))
+    .expect("fixtures/divergences.yaml parses");
     let mut listed = Vec::new();
     for entry in doc
         .get("divergences")
-        .and_then(angzarr_yaml::Value::as_seq)
+        .and_then(|v| v.as_array().map(Vec::as_slice))
         .unwrap_or_default()
     {
-        let id = entry.get("id").and_then(angzarr_yaml::Value::as_str);
+        let id = entry.get("id").and_then(serde_json::Value::as_str);
         for pattern in entry
             .get("patterns")
-            .and_then(angzarr_yaml::Value::as_seq)
+            .and_then(|v| v.as_array().map(Vec::as_slice))
             .unwrap_or_default()
         {
             let pattern = pattern.as_str().expect("a pattern");

@@ -10,13 +10,10 @@ use crate::{At, ConfigError, List, Problem};
 
 /// `yaml` decoded as the config reader decodes it, then validated.
 fn config(yaml: &str) -> Result<Config, ConfigError> {
-    let value = match angzarr_yaml::parse(yaml).expect("the test's YAML parses") {
-        // An empty document is an empty mapping, as the versioned loader
-        // makes it.
-        angzarr_yaml::Value::Null => angzarr_yaml::Value::Map(Vec::new()),
-        value => value,
-    };
-    let document: Document = angzarr_yaml::from_value(&value).expect("the test's YAML decodes");
+    // An empty document is an empty mapping, as the config reader makes it.
+    let document: Document = serde_saphyr::from_str::<Option<Document>>(yaml)
+        .expect("the test's YAML decodes")
+        .unwrap_or_default();
     Config::from_document(document)
 }
 
