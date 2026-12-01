@@ -3,9 +3,9 @@
 
 use coded_diagnostic::Diagnostic;
 use file_system::Fs;
-use guard_ports::config::{ConfigSource, Found};
+use guard_ports::config::{ConfigSource, Found, Loaded, RulesSource, Unloaded};
 
-use crate::{discover, inspect, ReadError};
+use crate::{discover, inspect, read, NoConfig, ReadError};
 
 /// The config of `fs`'s working directory, as [`discover`] finds it.
 pub struct FsConfigSource<'a> {
@@ -34,6 +34,33 @@ impl ConfigSource for FsConfigSource<'_> {
             path: shown,
             inspected: inspect(&text),
         }))
+    }
+}
+
+impl RulesSource for FsConfigSource<'_> {
+    fn load(&self, explicit: Option<&str>) -> Result<Loaded, Unloaded> {
+        let path = match explicit.filter(|p| !p.is_empty()) {
+            Some(explicit) => std::path::PathBuf::from(explicit),
+            None => match discover(self.fs) {
+                Some(path) => path,
+                None => {
+                    return Ok(Loaded {
+                        path: None,
+                        config: command_rules::Config::empty(),
+                        note: Some(Box::new(NoConfig)),
+                    })
+                }
+            },
+        };
+        match read(self.fs, &path) {
+            Ok(config) => Ok(Loaded {
+                path: Some(path.display().to_string()),
+                config,
+                note: None,
+            }),
+            Err(e @ ReadError::Unreadable { .. }) => Err(Unloaded::Failed(Box::new(e))),
+            Err(e @ ReadError::Refused(_)) => Err(Unloaded::Declined(Box::new(e))),
+        }
     }
 }
 

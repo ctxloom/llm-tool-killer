@@ -43,6 +43,10 @@ pub enum CliError {
     /// A `--format` the config commands do not answer in (they speak text
     /// and json): the value as written.
     ConfigFormat { value: String },
+    /// `check` with neither `--command` nor `--path`.
+    CheckNeedsTarget,
+    /// `check` with both.
+    CheckTargets,
 }
 
 impl fmt::Display for CliError {
@@ -67,6 +71,8 @@ impl Diagnostic for CliError {
             CliError::LoadoutFormat { .. } => code!("loadout-format"),
             CliError::Output { .. } => code!("output"),
             CliError::ConfigFormat { .. } => code!("config-format"),
+            CliError::CheckNeedsTarget => code!("check-needs-target"),
+            CliError::CheckTargets => code!("check-targets"),
         }
     }
 
@@ -101,6 +107,7 @@ impl Diagnostic for CliError {
             CliError::LoadoutFormat { format } => vec![("format", quoted(format))],
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
             CliError::ConfigFormat { value } => vec![("value", text(value))],
+            CliError::CheckNeedsTarget | CliError::CheckTargets => Vec::new(),
         }
     }
 }
@@ -146,6 +153,8 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             detail: s("broken pipe"),
         }),
         Box::new(CliError::ConfigFormat { value: s("yaml") }),
+        Box::new(CliError::CheckNeedsTarget),
+        Box::new(CliError::CheckTargets),
     ]
 }
 

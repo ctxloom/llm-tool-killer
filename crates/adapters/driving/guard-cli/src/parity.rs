@@ -43,6 +43,9 @@ pub struct Divergence {
     pub surface: Vec<Vec<String>>,
     /// The config cases it accounts for, by their names.
     pub configs: Vec<String>,
+    /// The `check` cases it accounts for, as `<config>/<case id>`
+    /// (`-` for no config).
+    pub checks: Vec<String>,
 }
 
 /// The workspace's divergences file, as written.
@@ -84,6 +87,7 @@ pub fn divergences() -> Vec<Divergence> {
                     .map(words)
                     .collect(),
                 configs: entry.get("configs").map(words).unwrap_or_default(),
+                checks: entry.get("checks").map(words).unwrap_or_default(),
             }
         })
         .collect()

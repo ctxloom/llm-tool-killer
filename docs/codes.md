@@ -78,6 +78,20 @@ on stderr, exit 48), and `ltk config validate` lists them.
 |---|---|---|
 | `guard-application-config-invalid` | the config <path> holds <count> problem(s), so it has no effective rules to show | run `ltk config validate` to list them, with the line each is on |
 
+## What `check` says beside its answer
+
+`ltk check` carries warnings in its answer (`warnings[]`, each `{code, message}`) and on
+stderr, and refuses with the error envelope.
+
+| Code | Message | Fix |
+|---|---|---|
+| `guard-application-unknown-host-shell` | $SHELL is <value>, a shell ltk has no dialect for; the command was parsed as <parsed_as> | set `defaults.shell` in the config, or pass --shell, to name the dialect |
+| `guard-application-internal-error` | internal error while analyzing <subject>: <detail>; recovered and <outcome> this action. This is an ltk bug, not a problem with the command; please report it. |  |
+| `guard-application-no-frontend` | no frontend parses <shell> commands (the command is decided as one that does not parse; this is the parse error's text) |  |
+| `guard-application-unknown-shell` | unknown --shell <value> (known: <known>) | write one of the known dialects, or leave --shell out to follow the config and $SHELL |
+| `guard-cli-check-needs-target` | check needs a target: --command <command> or --path <file> |  |
+| `guard-cli-check-targets` | --command and --path are mutually exclusive: check one or the other |  |
+
 ## Exit codes
 
 | Exit | Meaning |

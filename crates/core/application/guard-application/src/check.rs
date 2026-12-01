@@ -90,7 +90,8 @@ pub struct Warning {
 #[derive(Debug)]
 pub struct Checked {
     pub answer: Check,
-    pub notes: Vec<Box<dyn Diagnostic>>,
+    pub note: Option<Box<dyn Diagnostic>>,
+    pub warnings: Vec<Box<dyn Diagnostic>>,
 }
 
 /// Decide `request` against the config its rules source gives.
@@ -121,9 +122,12 @@ pub fn check(request: CheckRequest<'_>, wiring: &Wiring<'_>) -> Result<Checked, 
         words: wiring.words,
     };
     let verdict = decider.decide(request.target);
-    let mut notes: Vec<Box<dyn Diagnostic>> = loaded.note.into_iter().collect();
-    let answer = answer_of(&config, verdict, loaded.path, wiring.words, &mut notes);
-    Ok(Checked { answer, notes })
+    let (answer, warnings) = answer_of(&config, verdict, loaded.path, wiring.words);
+    Ok(Checked {
+        answer,
+        note: loaded.note,
+        warnings,
+    })
 }
 
 fn answer_of(
@@ -131,8 +135,7 @@ fn answer_of(
     verdict: Verdict,
     config_path: Option<String>,
     words: &dyn Words,
-    notes: &mut Vec<Box<dyn Diagnostic>>,
-) -> Check {
+) -> (Check, Vec<Box<dyn Diagnostic>>) {
     let Verdict {
         allow,
         reason,
@@ -150,7 +153,6 @@ fn answer_of(
             message: words.message(&**w),
         })
         .collect();
-    notes.extend(warnings);
     let place = denial.as_ref().and_then(|d| {
         let rules = config.rules.iter().position(|r| r.rule.id == d.rule_id);
         let paths = config
@@ -167,7 +169,7 @@ fn answer_of(
         Mode::Disable => "disable",
     });
     let confirm = denial.as_ref().and_then(|d| d.confirm);
-    Check {
+    let answer = Check {
         format: FORMAT,
         decision: if allow { "allow" } else { "deny" },
         message: if allow { String::new() } else { reason },
@@ -185,5 +187,10 @@ fn answer_of(
         gating: config_path.is_some(),
         config_path,
         warnings: warned,
-    }
+    };
+    (answer, warnings)
 }
+
+#[cfg(test)]
+#[path = "check.test.rs"]
+mod tests;

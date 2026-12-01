@@ -216,6 +216,28 @@ fn config_value(raw: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The submodules of the repository `fs`'s working directory is in.
+pub struct FsSubmodules<'a> {
+    fs: &'a dyn Fs,
+}
+
+impl<'a> FsSubmodules<'a> {
+    pub fn new(fs: &'a dyn Fs) -> FsSubmodules<'a> {
+        FsSubmodules { fs }
+    }
+}
+
+impl guard_ports::config::Submodules for FsSubmodules<'_> {
+    fn paths(&self) -> Result<Vec<String>, Box<dyn coded_diagnostic::Diagnostic>> {
+        let cwd = self
+            .fs
+            .cwd()
+            .map_err(|_| Box::new(LookupError::NoStart) as Box<dyn coded_diagnostic::Diagnostic>)?;
+        submodule_paths(self.fs, cwd)
+            .map_err(|e| Box::new(e) as Box<dyn coded_diagnostic::Diagnostic>)
+    }
+}
+
 #[cfg(test)]
 #[path = "lib.test.rs"]
 mod tests;

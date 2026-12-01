@@ -59,7 +59,14 @@ fn ran(source: Source, args: &[&str], stdout: Stdout) -> Ran {
         .map(OsString::from);
     let invocation = crate::parse(words, &context, &catalog, &mut out, &mut err)
         .unwrap_or_else(|code| panic!("the line parses (exit {code})"));
-    let code = crate::run_with(invocation, &context, &catalog, &source, &mut out, &mut err);
+    let code = crate::run_with(
+        invocation,
+        &context,
+        &catalog,
+        &crate::Wiring::reading(&source),
+        &mut out,
+        &mut err,
+    );
     Ran {
         code,
         stdout: String::from_utf8(out).expect("utf-8"),

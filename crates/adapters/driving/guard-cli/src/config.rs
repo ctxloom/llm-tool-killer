@@ -16,9 +16,9 @@ use presentation::{Catalog, Format};
 use crate::{CliError, Context, Stdout};
 
 /// The failed exit: something broke.
-const FAILED: u8 = 32;
+pub(crate) const FAILED: u8 = 32;
 /// The declined exit: the request or the state forbids it.
-const DECLINED: u8 = 48;
+pub(crate) const DECLINED: u8 = 48;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Verb {
@@ -26,8 +26,38 @@ pub(crate) enum Verb {
     Validate,
 }
 
-/// A source with no config in it: nothing is found.
+/// Nothing: no config is found, there are no submodules, the environment is
+/// empty.
 pub(crate) struct NoConfig;
+
+impl guard_ports::config::RulesSource for NoConfig {
+    fn load(
+        &self,
+        _explicit: Option<&str>,
+    ) -> Result<guard_ports::config::Loaded, guard_ports::config::Unloaded> {
+        Ok(guard_ports::config::Loaded {
+            path: None,
+            config: command_rules::Config::empty(),
+            note: None,
+        })
+    }
+}
+
+impl guard_ports::config::Submodules for NoConfig {
+    fn paths(&self) -> Result<Vec<String>, Box<dyn Diagnostic>> {
+        Ok(Vec::new())
+    }
+}
+
+impl guard_ports::Environment for NoConfig {
+    fn var(&self, _name: &str) -> Option<String> {
+        None
+    }
+
+    fn home_of(&self, _user: &str) -> Option<String> {
+        None
+    }
+}
 
 impl ConfigSource for NoConfig {
     fn inspect(&self) -> Result<Option<Found>, Box<dyn Diagnostic>> {
@@ -36,7 +66,7 @@ impl ConfigSource for NoConfig {
 }
 
 /// The catalog's words.
-struct CatalogWords<'a>(&'a Catalog);
+pub(crate) struct CatalogWords<'a>(pub(crate) &'a Catalog);
 
 impl Words for CatalogWords<'_> {
     fn message(&self, diagnostic: &dyn Diagnostic) -> String {
@@ -92,7 +122,7 @@ pub(crate) fn run(
 
 /// `asked` as a format: text or json; none (or empty) is text on a
 /// terminal and json off one.
-fn chosen(asked: Option<&str>, tty: bool) -> Result<Format, CliError> {
+pub(crate) fn chosen(asked: Option<&str>, tty: bool) -> Result<Format, CliError> {
     let asked = match asked {
         None | Some("") => None,
         Some("json") => Some(Format::Json),
@@ -181,7 +211,7 @@ fn validate_text(validate: &Validate) -> String {
 
 /// Say `why` on stderr, in the envelope when `format` is json, and return
 /// `code`.
-fn refuse(
+pub(crate) fn refuse(
     why: &dyn Diagnostic,
     code: u8,
     format: Format,

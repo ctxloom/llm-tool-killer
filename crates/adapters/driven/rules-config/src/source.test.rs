@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use file_system::{Fs, Perms, Rooted};
-use guard_ports::config::ConfigSource;
+use guard_ports::config::{ConfigSource, RulesSource, Unloaded};
 
 use super::FsConfigSource;
 
@@ -46,4 +46,51 @@ fn test_the_nearest_config_is_inspected_with_its_path() {
 fn test_no_config_is_none() {
     let fs = tree(&[], "/w");
     assert!(FsConfigSource::new(&fs).inspect().expect("fine").is_none());
+}
+
+#[test]
+fn test_loading_with_no_config_is_the_allow_all_with_its_note() {
+    let fs = tree(&[], "/w");
+    let loaded = FsConfigSource::new(&fs).load(None).expect("loads");
+    assert_eq!(loaded.path, None);
+    assert_eq!(loaded.config, command_rules::Config::empty());
+    assert_eq!(
+        loaded.note.expect("a note").code(),
+        "rules-config-no-config"
+    );
+}
+
+#[test]
+fn test_loading_reads_the_nearest_or_the_named_config() {
+    let fs = tree(
+        &[
+            (
+                "/w/.ltk.yaml",
+                "rules:\n  - id: a\n    message: no\n    match: {command: [ls]}\n",
+            ),
+            ("/w/other.yaml", "rules: []\n"),
+        ],
+        "/w/sub",
+    );
+    let source = FsConfigSource::new(&fs);
+    let nearest = source.load(None).expect("loads");
+    assert_eq!(nearest.config.rules.len(), 1);
+    assert!(nearest.note.is_none());
+    let named = source
+        .load(Some(&at("/w/other.yaml").display().to_string()))
+        .expect("loads");
+    assert_eq!(named.config.rules.len(), 0);
+    assert_eq!(named.path, Some(at("/w/other.yaml").display().to_string()));
+}
+
+#[test]
+fn test_a_config_that_is_refused_is_declined_and_one_that_is_missing_fails() {
+    let fs = tree(&[("/w/.ltk.yaml", "version: 1\n")], "/w");
+    let source = FsConfigSource::new(&fs);
+    assert!(matches!(source.load(None), Err(Unloaded::Declined(_))));
+    let missing = at("/w/none.yaml").display().to_string();
+    assert!(matches!(
+        source.load(Some(&missing)),
+        Err(Unloaded::Failed(_))
+    ));
 }

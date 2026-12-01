@@ -41,7 +41,7 @@ fn theirs(name: &str, short: &str) -> Spec<Option<crate::Action>> {
 }
 
 /// Go ltk 0.7's command tree: this binary's, less `config` (the extension's
-/// L1 and L2, which Go has not), plus `check`, `evaluate` and `manage`
+/// L1 and L2, which Go has not) and with `check` as Go words it, plus `evaluate` and `manage`
 /// (their slices to come), `completion` and the root's `--write-upgrades`
 /// (dropped by L9), in the order Go adds them.
 fn go_tree() -> Spec<Option<crate::Action>> {
@@ -53,10 +53,6 @@ fn go_tree() -> Spec<Option<crate::Action>> {
             theirs(
                 "evaluate",
                 "Evaluate a hook payload from stdin and emit an allow/deny decision",
-            ),
-            theirs(
-                "check",
-                "Check whether a shell command would be allowed (structured output)",
             ),
             theirs(
                 "manage",

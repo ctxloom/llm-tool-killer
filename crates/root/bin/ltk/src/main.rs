@@ -18,6 +18,8 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
     guard_cli::catalog(&[
         command_rules::EN_US,
         rules_config::EN_US,
+        gitmodules::EN_US,
+        posix_frontend::EN_US,
         guard_application::EN_US,
     ])
 }
@@ -69,11 +71,25 @@ fn main() -> ExitCode {
         Err(code) => return ExitCode::from(code),
     };
     let fs = filesystem();
+    let source = rules_config::FsConfigSource::new(&fs);
+    let submodules = gitmodules::FsSubmodules::new(&fs);
+    let environment = system::ProcessEnvironment::new(fs.clone());
+    let posix = posix_frontend::PosixFrontend::new(system::ProcessEnvironment::new(fs.clone()));
+    // S4's wrappers, and the cmd and pwsh frontends, join here.
+    let frontends: [&dyn guard_ports::Frontend; 1] = [&posix];
+    let wiring = guard_cli::Wiring {
+        config: &source,
+        rules: &source,
+        submodules: &submodules,
+        frontends: &frontends,
+        wrappers: &guard_ports::NoWrappers,
+        environment: &environment,
+    };
     ExitCode::from(guard_cli::run_with(
         invocation,
         &context,
         &catalog,
-        &rules_config::FsConfigSource::new(&fs),
+        &wiring,
         &mut stdout.lock(),
         &mut stderr.lock(),
     ))

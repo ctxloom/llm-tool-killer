@@ -16,3 +16,5 @@ unsupported-format = clifmt: unsupported format: { $value } (supported: json, ya
 loadout-format = unknown format { $format } (supported: yaml)
 output = cannot write the output: { $ext_err_txt }
 config-format = the config commands answer in text or json (--format text, --format json), not { $value }
+check-needs-target = check needs a target: --command <command> or --path <file>
+check-targets = --command and --path are mutually exclusive: check one or the other

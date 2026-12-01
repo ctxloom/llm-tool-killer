@@ -18,6 +18,10 @@ guard-cli.workspace = true
 command-rules.workspace = true
 guard-application.workspace = true
 rules-config.workspace = true
+gitmodules.workspace = true
+posix-frontend.workspace = true
+system.workspace = true
+guard-ports.workspace = true
 file-system.workspace = true
 os.workspace = true
 

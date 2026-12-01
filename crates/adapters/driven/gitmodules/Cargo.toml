@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 coded-diagnostic.workspace = true
+guard-ports.workspace = true
 # Every file read goes through the seam.
 file-system.workspace = true
 

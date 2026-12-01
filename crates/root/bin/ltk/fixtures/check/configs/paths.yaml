@@ -1,0 +1,5 @@
+schema_version: 1
+path_rules:
+  - id: vendored
+    match: { path: ['vendor/'] }
+    message: "vendored code is not edited here"

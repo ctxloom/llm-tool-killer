@@ -288,6 +288,15 @@ impl Values {
         }
     }
 
+    /// The text flag `name`'s value, only if a word set it.
+    pub(crate) fn given(&self, name: &str) -> Option<&str> {
+        let entry = self.entries.iter().find(|e| e.flag.name == name)?;
+        match &entry.setting {
+            Setting::Text(given) => given.as_deref(),
+            Setting::Switch(_) => None,
+        }
+    }
+
     fn on(&self, name: &str) -> bool {
         self.entries
             .iter()

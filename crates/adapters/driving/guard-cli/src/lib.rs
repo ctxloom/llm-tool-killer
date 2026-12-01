@@ -19,6 +19,7 @@
 //!   toml, clifmt's `{"error": ...}` envelope in that format, as cobrafmt's
 //!   `Report` writes it.
 
+mod check;
 mod cobra;
 mod companion;
 mod config;
@@ -28,7 +29,8 @@ mod help;
 use std::ffi::OsString;
 use std::io::{self, Write};
 
-use guard_ports::config::ConfigSource;
+use guard_ports::config::{ConfigSource, RulesSource, Submodules};
+use guard_ports::{Environment, Frontend, NoWrappers, WrapperExpander};
 use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
@@ -98,6 +100,17 @@ pub enum Command {
     ConfigShow,
     /// List every problem the nearest config holds.
     ConfigValidate,
+    /// Whether a command (or a file edit) would be blocked.
+    Check {
+        /// `--command`, if given.
+        command: Option<String>,
+        /// `--path`, if given.
+        path: Option<String>,
+        /// `--config`: the file to read instead of searching for one.
+        config: Option<String>,
+        /// `--shell`: the dialect to parse the command as.
+        shell: Option<String>,
+    },
 }
 
 /// What a command found runs: the tree's actions.
@@ -107,6 +120,7 @@ enum Action {
     Loadout,
     ConfigShow,
     ConfigValidate,
+    Check,
 }
 
 /// The name of the root's `--format`, and of `loadout`'s own.
@@ -128,6 +142,51 @@ fn command(usage: &str, short: String, kind: Kind<Action>) -> Spec<Action> {
         local: Vec::new(),
         persistent: Vec::new(),
         commands: Vec::new(),
+    }
+}
+
+/// `check`: Go ltk's command, with `--path` and the answer's new fields.
+fn check_command(program: &str) -> Spec<Action> {
+    let text = |name, usage: &str| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Text { default: "" },
+    };
+    Spec {
+        long: format!(
+            "Check evaluates a single shell command against the project's rules and reports
+the verdict \u{2014} allow or deny, with the rule's message and suggested alternative as
+separate fields.
+
+Unlike `evaluate` (the hook path, which reads a hook payload on stdin and writes
+the engine's wire format), check takes the command as a flag and emits a plain
+{{decision, message, suggestion}} object \u{2014} for tools and humans asking \"would this
+be blocked?\". It applies no confirm-by-repeat override: it reports what the rules
+say, nothing stateful.
+
+--path <file> asks the same of a file edit, against the path rules.
+
+Structured formats (json) serialize the verdict, with the rule that decided it, the
+shell it was parsed as, the config consulted and any warnings; text prints the human
+verdict.
+
+Unlike the hook, this is an explicit command, so it fails loud on a broken or
+unreadable config rather than failing closed. {program} check answers a deny with exit 0."
+        ),
+        local: vec![
+            text("command", "the shell command to check"),
+            text(
+                "path",
+                "the file to check an edit of, against the path rules",
+            ),
+            text("config", "path to rules YAML (default: search cwd)"),
+            text("shell", "force a shell dialect for parsing"),
+        ],
+        ..command(
+            "check",
+            "Check whether a shell command would be allowed (structured output)".to_string(),
+            Kind::Runs(Action::Check),
+        )
     }
 }
 
@@ -206,6 +265,7 @@ prints."
         )
     };
     let config = config_commands(program);
+    let check = check_command(program);
     let help = Spec {
         long: format!(
             "Help provides help for any command in the application.\nSimply type {program} help \
@@ -240,7 +300,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![version, loadout, config, help],
+        commands: vec![version, loadout, config, check, help],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -275,6 +335,12 @@ pub fn parse(
                 },
                 Action::ConfigShow => Command::ConfigShow,
                 Action::ConfigValidate => Command::ConfigValidate,
+                Action::Check => Command::Check {
+                    command: values.given("command").map(str::to_string),
+                    path: values.given("path").map(str::to_string),
+                    config: values.given("config").map(str::to_string),
+                    shell: values.given("shell").map(str::to_string),
+                },
             },
             globals: Globals {
                 format: values.on_root(FORMAT).map(str::to_string),
@@ -334,16 +400,56 @@ pub fn run(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    run_with(invocation, context, catalog, &config::NoConfig, out, err)
+    run_with(
+        invocation,
+        context,
+        catalog,
+        &Wiring::reading(&config::NoConfig),
+        out,
+        err,
+    )
+}
+
+/// What the commands that read the rules run on: the adapters the binary
+/// composes.
+pub struct Wiring<'a> {
+    /// The config the `config` verbs inspect.
+    pub config: &'a dyn ConfigSource,
+    /// The config `check` decides against.
+    pub rules: &'a dyn RulesSource,
+    /// What `@submodules` stands for.
+    pub submodules: &'a dyn Submodules,
+    /// The frontends that parse the shells' command lines.
+    pub frontends: &'a [&'a dyn Frontend],
+    /// What expands a command's wrappers.
+    pub wrappers: &'a dyn WrapperExpander,
+    /// The environment the guarded command runs in.
+    pub environment: &'a dyn Environment,
+}
+
+impl<'a> Wiring<'a> {
+    /// A wiring that only inspects `config`: no config to decide against,
+    /// no frontend, no wrapper, an empty environment.
+    pub fn reading(config: &'a dyn ConfigSource) -> Wiring<'a> {
+        Wiring {
+            config,
+            rules: &config::NoConfig,
+            submodules: &config::NoConfig,
+            frontends: &[],
+            wrappers: &NoWrappers,
+            environment: &config::NoConfig,
+        }
+    }
 }
 
 /// Run `invocation`, writing to `out` and `err` with messages from
-/// `catalog`, the config commands reading `config`; the exit code.
+/// `catalog`, the commands that read the rules running on `wiring`; the
+/// exit code.
 pub fn run_with(
     invocation: Invocation,
     context: &Context,
     catalog: &Catalog,
-    config: &dyn ConfigSource,
+    wiring: &Wiring<'_>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
@@ -355,7 +461,21 @@ pub fn run_with(
                 Command::ConfigShow => config::Verb::Show,
                 _ => config::Verb::Validate,
             };
-            return config::run(verb, asked, context, catalog, config, out, err);
+            return config::run(verb, asked, context, catalog, wiring.config, out, err);
+        }
+        Command::Check {
+            command,
+            path,
+            config,
+            shell,
+        } => {
+            let request = check::Args {
+                command,
+                path,
+                config,
+                shell,
+            };
+            return check::run(request, asked, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
