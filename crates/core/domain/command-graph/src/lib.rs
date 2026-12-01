@@ -16,9 +16,14 @@ use std::str::FromStr;
 
 mod ir;
 mod program;
+mod wrap;
 
 pub use ir::{Assignment, Connector, Job, Pipeline, Redirect, Script, SimpleCommand};
 pub use program::base_name;
+pub use wrap::{
+    argv_base, join_words, prefix_wrapped, wrapped_command, InterpreterRule, Wrapped,
+    INTERPRETER_RULES, PREFIX_PROGRAMS,
+};
 
 /// A shell dialect a command can be written in (Go's `ir.Shell`), named
 /// as a config writes it.
