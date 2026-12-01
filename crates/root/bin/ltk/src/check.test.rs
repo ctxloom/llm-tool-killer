@@ -411,3 +411,22 @@ fn test_the_text_format_is_gos_verdict() {
         "deny\ngit is off limits here\nUse instead: ask a human\n"
     );
 }
+
+// docs/codes.md: `check` against a config that does not load is refused,
+// exit 48, `rules-config-refused`, the first problem's code nested in it.
+#[test]
+fn test_check_of_a_config_that_does_not_load_is_refused_with_the_first_problems_code() {
+    let broken = config_path("../broken.yaml");
+    let (ran, _) = check(
+        &["--command", "ls", "--config", &broken, "--format", "json"],
+        &[],
+    );
+    assert_eq!((ran.code, ran.stdout.as_str()), (48, ""));
+    let envelope: Value = serde_json::from_str(&ran.stderr).expect("the envelope");
+    assert_eq!(envelope["code"], "rules-config-refused");
+    assert_eq!(
+        envelope["args"]["error"]["args"]["problem"]["code"],
+        "rules-config-too-new"
+    );
+    assert!(envelope.get("fix").is_none());
+}

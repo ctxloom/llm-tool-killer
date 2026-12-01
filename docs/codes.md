@@ -150,10 +150,38 @@ stderr, and refuses with the error envelope.
 | `guard-cli-check-targets` | --command and --path are mutually exclusive: check one or the other |  |
 | `guard-cli-unknown-hook-engine` | unknown --engine <engine>; this ltk answers the hook of: <known> (`evaluate` refuses it, exit 48) |  |
 
+## `check` against a config that has problems
+
+`check` against a config that cannot be loaded does not decide: it is refused, exit 48,
+with the error envelope on stderr:
+
+```json
+{"code": "rules-config-refused",
+ "args": {"error": {"code": "rules-config-load-failed-at",
+                    "args": {"kind": "ltk config",
+                             "problem": {"code": "rules-config-too-new", "args": {...}, "message": "..."},
+                             "source": "/abs/path/.ltk.yaml"}, "message": "..."}},
+ "message": "ltk config document /abs/path/.ltk.yaml: version 9 was written by a newer build; ..."}
+```
+
+The reader that loads a config for a decision stops at the first problem: the stable code
+of that problem is `args.error.args.problem.code` (a code of the tables below), and
+`source` is the file. The envelope carries no `fix` and no place. To list every problem
+with its line, column, `fix` and `edit`, run `ltk config validate` on the same file (it
+answers the same config with all of them, and exit 48 too). `check` has no half answer: a
+config that is partly good decides nothing. A config file that cannot be read at all is
+`rules-config-unreadable`, exit 32 (`--config FILE` naming a file that is not there
+included).
+
+| Code | Message | Fix |
+|---|---|---|
+| `rules-config-refused` | the config does not load: the first problem, in the loader's words |  |
+| `rules-config-unreadable` | read config: <path>: <cause> |  |
+
 ## Exit codes
 
 | Exit | Meaning |
 |---|---|
 | 0 | the answer was given (`validate`: the config is valid, or there is none) |
 | 32 | something broke: the config could not be read |
-| 48 | the state or the request forbids it: `validate` of a config with problems (after its answer), `show` of one, a `--format` the verbs do not speak |
+| 48 | the state or the request forbids it: `validate` of a config with problems (after its answer), `show` or `check` of one (`rules-config-refused`), a usage error or unknown verb, a `--format` the verbs do not speak |
