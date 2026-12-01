@@ -11,8 +11,8 @@ mod decide;
 mod denials;
 mod diagnostics;
 mod error;
+mod evaluate;
 mod frontends;
-mod hook;
 mod manage;
 pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
@@ -34,11 +34,11 @@ pub use diagnostics::{ManageError, Notice};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{
-    ConfigInvalid, DenialNotLogged, InternalError, Refused, UngatedTool, UnknownHostShell,
+    ConfigInvalid, DenialNotLogged, FailClosed, HookNote, InternalError, Refused, UnknownHostShell,
     UnknownShell, UnknownTime, UnsupportedShell, EN_US,
 };
+pub use evaluate::{state_path, Hook, HookOutput, HookRequest};
 pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
-pub use hook::{evaluate_hook, HookCall};
 pub use manage::{install, uninstall, Action, Existing, Request, Scope, Services, Starter, Write};
 pub use shellenv::shell_from_path;
 pub use status::{status, EngineStatus, FileScope, Status, FORMAT as STATUS_FORMAT};

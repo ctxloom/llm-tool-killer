@@ -6,6 +6,7 @@
 //! pruned) and the starters a fresh install writes.
 
 pub mod config;
+mod confirm;
 mod denials;
 mod engine;
 mod error;
@@ -20,9 +21,8 @@ mod hook;
 use coded_diagnostic::Diagnostic;
 use command_graph::{Script, Shell};
 
-pub use hook::{
-    HookAdapter, HookInput, HookOutput, HookRequest, HookResponse, HookTarget, NoInput,
-};
+pub use confirm::{Change, ConfirmStore, ConfirmStores, Denied, HookEngine, Request};
+pub use hook::{HookInput, NoInput};
 
 /// Lowers a command line in one of its dialects to the command graph
 /// (Go's `frontend.Frontend`).

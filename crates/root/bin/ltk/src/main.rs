@@ -24,6 +24,8 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         pwsh_frontend::EN_US,
         hook_opencode::EN_US,
         denial_log::EN_US,
+        claude_hook::EN_US,
+        confirm_store::EN_US,
     ])
 }
 
@@ -64,38 +66,54 @@ impl guard_cli::Schemas for ConfigSchemas {
     }
 }
 
-fn main() -> ExitCode {
-    let context = context();
-    let catalog = match catalog() {
-        Ok(catalog) => catalog,
-        Err(e) => {
-            eprintln!("{}: {e}", context.program);
-            return ExitCode::FAILURE;
-        }
-    };
-    // Stdout and stderr are locked for one call at a time.
-    let (stdout, stderr) = (io::stdout(), io::stderr());
-    let parsed = guard_cli::parse(
-        std::env::args_os(),
-        &context,
-        &catalog,
-        &mut stdout.lock(),
-        &mut stderr.lock(),
-    );
-    let invocation = match parsed {
+/// The process's surroundings the composition is run over: its
+/// filesystem, environment, clock and stdin. `main` hands it the real ones;
+/// the acceptance tests hand it their own, which is how a clock is moved and
+/// a payload fed without a process.
+struct Surroundings<'a> {
+    context: Context,
+    fs: file_system::Os,
+    environment: &'a (dyn guard_ports::Environment + Sync),
+    clock: &'a dyn guard_ports::Clock,
+    input: &'a dyn guard_ports::HookInput,
+}
+
+/// An environment borrowed, for a frontend that owns its own.
+struct Borrowed<'a>(&'a (dyn guard_ports::Environment + Sync));
+
+impl guard_ports::Environment for Borrowed<'_> {
+    fn var(&self, name: &str) -> Option<String> {
+        self.0.var(name)
+    }
+
+    fn home_of(&self, user: &str) -> Option<String> {
+        self.0.home_of(user)
+    }
+}
+
+/// The command line `args` (the program's name first), composed and run
+/// over `surroundings`, writing to `stdout` and `stderr`: the exit code.
+fn run(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+    surroundings: &Surroundings<'_>,
+    catalog: &presentation::Catalog,
+    stdout: &mut dyn io::Write,
+    stderr: &mut dyn io::Write,
+) -> u8 {
+    let context = &surroundings.context;
+    let invocation = match guard_cli::parse(args, context, catalog, stdout, stderr) {
         Ok(invocation) => invocation,
-        Err(code) => return ExitCode::from(code),
+        Err(code) => return code,
     };
-    let fs = filesystem();
-    let source = rules_config::FsConfigSource::new(&fs);
-    let submodules = gitmodules::FsSubmodules::new(&fs);
-    let environment = system::ProcessEnvironment::new(fs.clone());
+    let fs = &surroundings.fs;
+    let source = rules_config::FsConfigSource::new(fs);
+    let submodules = gitmodules::FsSubmodules::new(fs);
     // The frontends, one per family of dialects, and the wrapper expander
     // over them: bash -c, eval, env, timeout, cmd /c, pwsh -Command, ...
     let mut frontends = guard_application::Frontends::new();
-    frontends.register(Box::new(posix_frontend::PosixFrontend::new(
-        system::ProcessEnvironment::new(fs.clone()),
-    )));
+    frontends.register(Box::new(posix_frontend::PosixFrontend::new(Borrowed(
+        surroundings.environment,
+    ))));
     frontends.register(Box::new(cmd_frontend::CmdFrontend::new()));
     frontends.register(Box::new(pwsh_frontend::PwshFrontend::new(
         pwsh_frontend::ProcessRunner::new(Box::new(fs.clone()), std::env::vars_os().collect()),
@@ -106,17 +124,19 @@ fn main() -> ExitCode {
         .filter(|home| !home.is_empty())
         .map(std::path::PathBuf::from);
     let services = guard_application::Services {
-        fs: &fs,
+        fs,
         engines: &[&claude_settings::ClaudeCode],
         rules: &guard_lib::RulesInText,
         starters: guard_lib::STARTERS,
         home: home.as_deref(),
     };
+    let claude = claude_hook::ClaudeCode;
     let opencode = hook_opencode::OpenCode;
-    let hooks: [&dyn guard_ports::HookAdapter; 1] = [&opencode];
-    let input = system::ProcessInput;
-    let denials = denial_log::FsDenialLog::new(&fs);
-    let clock = system::SystemClock;
+    // The first is the default engine, and the one an unknown `--engine`
+    // that cannot be detected is denied in.
+    let engines: [&dyn guard_ports::HookEngine; 2] = [&claude, &opencode];
+    let stores = confirm_store::FsConfirmStores(fs);
+    let denials = denial_log::FsDenialLog::new(fs);
     let wiring = guard_cli::Wiring {
         manage: &services,
         config: &source,
@@ -124,17 +144,40 @@ fn main() -> ExitCode {
         submodules: &submodules,
         frontends: &registry,
         wrappers: &frontends,
-        environment: &environment,
+        environment: surroundings.environment,
         schemas: &ConfigSchemas,
-        hooks: &hooks,
-        input: &input,
+        engines: &engines,
+        stores: &stores,
+        input: surroundings.input,
         denials: &denials,
-        clock: &clock,
+        clock: surroundings.clock,
     };
-    ExitCode::from(guard_cli::run(
-        invocation,
-        &context,
-        &wiring,
+    guard_cli::run(invocation, context, &wiring, catalog, stdout, stderr)
+}
+
+fn main() -> ExitCode {
+    let context = context();
+    let catalog = match catalog() {
+        Ok(catalog) => catalog,
+        Err(e) => {
+            eprintln!("{}: {e}", context.program);
+            return ExitCode::FAILURE;
+        }
+    };
+    let fs = filesystem();
+    let environment = system::ProcessEnvironment::new(fs.clone());
+    let surroundings = Surroundings {
+        context,
+        fs,
+        environment: &environment,
+        clock: &system::SystemClock,
+        input: &system::ProcessInput,
+    };
+    // Stdout and stderr are locked for one call at a time.
+    let (stdout, stderr) = (io::stdout(), io::stderr());
+    ExitCode::from(run(
+        std::env::args_os(),
+        &surroundings,
         &catalog,
         &mut stdout.lock(),
         &mut stderr.lock(),

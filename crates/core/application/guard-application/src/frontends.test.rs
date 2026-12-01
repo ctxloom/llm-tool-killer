@@ -87,7 +87,7 @@ fn script(shell: Shell, argv: &[&str]) -> Script {
     }
 }
 
-fn registry(shells: &[Shell]) -> (Frontends, Seen) {
+fn registry(shells: &[Shell]) -> (Frontends<'static>, Seen) {
     let seen = Seen::default();
     let mut frontends = Frontends::new();
     frontends.register(Box::new(Fake {

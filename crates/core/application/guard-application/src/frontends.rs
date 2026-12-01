@@ -38,8 +38,8 @@ pub struct Expansion {
 
 /// The frontends, by the dialects they report.
 #[derive(Default)]
-pub struct Frontends {
-    all: Vec<Box<dyn Frontend + Send + Sync>>,
+pub struct Frontends<'a> {
+    all: Vec<Box<dyn Frontend + Send + Sync + 'a>>,
     /// Each dialect and the frontend that reads it; the last entry for a
     /// dialect is the one that does.
     by_shell: Vec<(Shell, usize)>,
@@ -47,14 +47,14 @@ pub struct Frontends {
     shells: Vec<Shell>,
 }
 
-impl Frontends {
-    pub fn new() -> Frontends {
+impl<'a> Frontends<'a> {
+    pub fn new() -> Frontends<'a> {
         Frontends::default()
     }
 
     /// Adds `frontend` for each dialect it reports; a later registration
     /// for the same dialect wins, which lets a caller override a default.
-    pub fn register(&mut self, frontend: Box<dyn Frontend + Send + Sync>) {
+    pub fn register(&mut self, frontend: Box<dyn Frontend + Send + Sync + 'a>) {
         let index = self.all.len();
         for shell in frontend.shells() {
             self.by_shell.push((*shell, index));
@@ -171,7 +171,7 @@ impl Frontends {
 
 /// The registry is itself the guard's frontend for every dialect any of its
 /// frontends reads.
-impl Frontend for Frontends {
+impl Frontend for Frontends<'_> {
     fn shells(&self) -> &[Shell] {
         &self.shells
     }
@@ -182,7 +182,7 @@ impl Frontend for Frontends {
 }
 
 /// ... and the guard's wrapper expander.
-impl WrapperExpander for Frontends {
+impl WrapperExpander for Frontends<'_> {
     fn expand(&self, script: &mut Script) -> guard_ports::Expanded {
         let left = self.expand_wrappers(script);
         guard_ports::Expanded {

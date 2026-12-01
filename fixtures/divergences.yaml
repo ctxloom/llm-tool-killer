@@ -16,6 +16,8 @@
 #   patterns: a pattern in command-rules' fixtures/go/patterns.jsonl
 #   lowering: a [dialect, command line] pair of posix-frontend's
 #             fixtures/go/lowering.jsonl
+#   evaluates: the name of a case in guard-cli's fixtures/go/evaluate.jsonl
+#             (Go's hook run on a payload: scripts/go-evaluate-record.py)
 #
 # An entry with no list is a difference no recorded case reaches yet (a
 # slice still to come, or something no fixture can show); its slice adds
@@ -955,3 +957,38 @@ divergences:
       - [zsh, "in sync"]
       - [mksh, "in sync"]
       - [zsh, "<(> f)"]
+  - id: evaluate-reads-the-config-go-refuses
+    ruling: "owner, 2026-11-30 (Q2 c): tidemark migrates old shapes forward; the config-versioning rule: an unstamped file is the oldest generation"
+    go: "The hook denies everything it guards when the config is unstamped or empty (`schema_version 0: older than the oldest format`), or holds a scalar `match.command` (`the scalar form is gone`): `could not load its rules config and is denying everything it guards until the config is fixed`."
+    rust: "The config migrates (an unstamped or empty file is generation 0, a scalar `match.command` is a one-word list) and the hook decides under it; `ltk config validate` and `--write-upgrades` say so."
+    evaluates:
+      - config-removed-form
+      - config-unstamped-refused
+      - config-empty-file
+  - id: evaluate-third-party-detail-in-its-own-words
+    ruling: "plan §1.5's parity definition, which exempts a third party's own error detail (named there for parse_error), read as covering the JSON decoder's syntax errors, the operating system's accounts, the YAML reader's and the shell parser's. ESCALATED (S6): confirm the reading"
+    go: "A deny or a note that carries a third party's account of a failure says it in Go's libraries' words: encoding/json's `invalid character 'o' in literal null (expecting 'u')`, the OS's `no such file or directory`, yaml.v3's, mvdan's."
+    rust: "The same sentence, the same decision, the same stream and exit, with serde_json's, Rust's, serde-saphyr's and brush's account in place of Go's. The shape errors of a payload (a field of the wrong type) are Go's words exactly."
+    evaluates:
+      - payload-not-json
+      - payload-empty
+      - payload-truncated
+      - payload-leading-bom
+      - payload-trailing-garbage
+      - config-named-missing
+      - config-named-is-a-directory
+      - config-broken-yaml-key
+      - config-newer-schema
+      - config-on-parse-error-deny-unparseable
+      - allow-unparseable-on-parse-error-allow
+      - submodules-unreadable-gitmodules
+      - confirm-corrupt-state-file
+      - confirm-corrupt-state-then-repeat
+      - confirm-state-dir-unwritable
+  - id: evaluate-opencode-is-a-known-engine
+    ruling: "the opencode engine (S7's hook wire for ctxloom's plugin), which Go has no adapter for"
+    go: "`--engine opencode` is unknown: the hook denies in Claude Code's wire, `ltk is misconfigured: unknown --engine \"opencode\"; denying everything it guards until the hook command is fixed`."
+    rust: "`--engine opencode` is a known engine: the payload is read as opencode's plugin sends it, and a deny is exit 2 with the reason on stderr. Any other unknown `--engine` is Go's fail-closed deny, in the wire of the engine the payload decodes in (Claude Code's by default)."
+    # No `evaluates`: the one recorded case that names `opencode` as the
+    # unknown engine is replayed under another unknown name (the binary's
+    # evaluate.test.rs, `UNKNOWN_FOR_GO`), so it holds the fail-closed deny.

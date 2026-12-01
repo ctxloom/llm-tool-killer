@@ -38,10 +38,29 @@ backup-failed = back up { $path }: { $ext_err_txt }
 write-rules = write rules file { $path }: { $ext_err_txt }
 make-directory = mkdir { $path }: { $ext_err_txt }
 
-## `evaluate`: a call the hook host sent that no rule can be evaluated against.
-ungated-tool = { $program } could not read { $engine } tool { $tool }'s payload — it matched the installed hook but is not in ltk's gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked.
-ungated-tool-fix = add { $tool } to the engine's gated tools and re-run '{ $program } manage install'
 ## The denial log (`defaults.log_denials`).
 denial-not-logged = could not append the denial to the denial log ({ $detail }); the decision is unchanged
 unknown-time = --since { $value } is no time
 unknown-time-fix = write it as 2026-12-01T10:00:00Z (a UTC or offset time) or as a date, 2026-12-01
+
+## The hook's deny reasons (Go ltk 0.7's, word for word: evaluate.go). Each is
+## what a deny carries when the hook cannot decide, and each is a deny
+## because a hook host reads a failing hook as an allow.
+
+deny-unknown-engine = { $program } is misconfigured: unknown --engine { $name }; denying everything it guards until the hook command is fixed
+deny-unknown-shell = { $program } is misconfigured: unknown --shell { $shell } (known: { $known }); denying everything it guards until the hook command is fixed
+deny-config-unloaded = { $program } could not load its rules config and is denying everything it guards until the config is fixed: { $why }
+deny-submodules-unresolved = { $program } could not resolve the @submodules rule sentinel and is denying everything it guards until it is fixed: { $why }
+deny-payload-unreadable = { $program } could not read the hook payload and is denying this action: { $why }
+deny-payload-undecodable = { $program } could not parse the hook payload and is denying this action: { $why }
+deny-ungated-tool = { $program } could not read { $engine } tool { $tool }'s payload — it matched the installed hook but is not in { $program }'s gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked.
+deny-ungated-tool-fix = add { $tool } to the engine's gated tools and re-run '{ $program } manage install'
+
+## What the hook says on stderr, on the channel a host shows only in its
+## debug log: a note, never a decision.
+
+note-repeated = { $program }: command repeated within the override window — allowing.
+note-state-trouble = { $program }: could not read or persist confirm-by-repeat state ({ $what }) — the override may not take effect
+note-unanalyzed = { $program }: could not fully analyze this command ({ $detail }); allowed per defaults.on_parse_error (default: allow)
+note-nothing-gated = { $program }: no rules config found (searched cwd and ancestors for { $searched }); nothing is being gated
+note-upgraded = { $program }: upgraded { $path } to generation { $generation } (the previous file is kept as { $backup })

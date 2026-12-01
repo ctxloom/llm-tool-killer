@@ -8,18 +8,18 @@
 //!   one file their `args.patchText` touches): the tools ctxloom's plugin
 //!   narrows a file-edit or a shell hook to. A call to another tool, or to
 //!   one of these with no readable target, reached the hook all the same and
-//!   cannot be checked: it is [`HookTarget::Ungated`], which `evaluate`
+//!   cannot be checked: it is [`Request::ungated`], which `evaluate`
 //!   denies rather than let through unchecked.
 //! - **The answer:** a clean allow is exit 0 and nothing said. A denial is
 //!   exit 2 with the reason (and what to use instead) on stderr and nothing
-//!   on stdout. An allow reached without analyzing the command says so on
-//!   stderr, as every engine's does, and the plugin reads it as the allow
-//!   it is.
+//!   on stdout. Notes (an allow reached without analyzing the command, a
+//!   confirm-by-repeat repeat) are said on stderr by `evaluate`, as every
+//!   engine's are, and the plugin reads them as the allow they are.
 
 mod error;
 
 use coded_diagnostic::Diagnostic;
-use guard_ports::{HookAdapter, HookOutput, HookRequest, HookResponse, HookTarget};
+use guard_ports::{Denied, HookEngine, Request};
 use serde_json::Value;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -33,12 +33,12 @@ pub const BLOCKS: u8 = 2;
 #[derive(Copy, Clone, Debug, Default)]
 pub struct OpenCode;
 
-impl HookAdapter for OpenCode {
-    fn name(&self) -> &'static str {
+impl HookEngine for OpenCode {
+    fn name(&self) -> &str {
         "opencode"
     }
 
-    fn decode(&self, input: &[u8]) -> Result<HookRequest, Box<dyn Diagnostic>> {
+    fn decode(&self, input: &[u8]) -> Result<Request, Box<dyn Diagnostic>> {
         let payload: Value = serde_json::from_slice(input).map_err(|e| {
             Box::new(Unreadable::NotJson {
                 ext_err_txt: e.to_string(),
@@ -66,39 +66,30 @@ impl HookAdapter for OpenCode {
                 .and_then(|args| args.get(key))
                 .and_then(Value::as_str)
         };
-        let target = match tool {
-            "bash" => arg("command").map(|command| HookTarget::Command(command.to_string())),
+        let mut request = Request {
+            tool_name: tool.to_string(),
+            ..Request::default()
+        };
+        let read = match tool {
+            "bash" => arg("command").map(|command| request.command = command.to_string()),
             "edit" | "write" | "multiedit" => arg("filePath")
                 .or_else(|| arg("file_path"))
                 .filter(|path| !path.is_empty())
-                .map(|path| HookTarget::Path(path.to_string())),
+                .map(|path| request.file_path = path.to_string()),
             "patch" | "apply_patch" => arg("patchText")
                 .and_then(patched_file)
-                .map(HookTarget::Path),
+                .map(|path| request.file_path = path),
             _ => None,
         };
-        Ok(HookRequest {
-            tool: tool.to_string(),
-            target: target.unwrap_or(HookTarget::Ungated),
-            shell: None,
-        })
+        request.ungated = read.is_none();
+        Ok(request)
     }
 
-    fn encode(&self, response: &HookResponse) -> HookOutput {
-        if response.allow {
-            return HookOutput {
-                stderr: if response.unanalyzed {
-                    response.unanalyzed_note().into_bytes()
-                } else {
-                    Vec::new()
-                },
-                ..HookOutput::default()
-            };
-        }
-        HookOutput {
-            stderr: response.message().into_bytes(),
+    fn deny(&self, reason: &str) -> Denied {
+        Denied {
+            stderr: reason.as_bytes().to_vec(),
             exit: BLOCKS,
-            ..HookOutput::default()
+            ..Denied::default()
         }
     }
 }

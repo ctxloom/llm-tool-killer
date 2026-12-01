@@ -86,7 +86,12 @@ pub(crate) enum FlagKind {
 pub(crate) enum Reading<'t, A> {
     /// The found command runs: its action and its flags (the words that
     /// are no flag's it ignores, as every Go ltk command does).
-    Run { action: &'t A, values: Values },
+    Run {
+        action: &'t A,
+        values: Values,
+        /// The words that are no flag's: a command that takes none says so.
+        operands: Vec<String>,
+    },
     /// The help of the command at the end of `path` (the root first).
     Help(Vec<&'t Spec<A>>),
     /// The `help` command's words name no command: these words.
@@ -596,9 +601,17 @@ pub(crate) fn read<'t, A>(root: &'t Spec<A>, words: &[String]) -> Reading<'t, A>
             Ok((topic, _)) => Reading::Help(topic),
             Err(_) => Reading::UnknownTopic(args),
         },
-        Kind::Runs(action) => Reading::Run { action, values },
+        Kind::Runs(action) => Reading::Run {
+            action,
+            values,
+            operands: args,
+        },
         Kind::RunsWithoutArgs(action) => match args.first() {
-            None => Reading::Run { action, values },
+            None => Reading::Run {
+                action,
+                values,
+                operands: Vec::new(),
+            },
             Some(word) => Reading::Failed {
                 error: Usage::UnknownCommand {
                     command: word.clone(),

@@ -192,22 +192,23 @@ fn test_with_no_config_nothing_is_gated() {
     assert_eq!(ran.code, 0, "{}", ran.stderr);
 }
 
-// An engine this binary has no adapter for is refused, and says which there
-// are: not decided, and not read as an allow by a host that reads exit 48 as
-// one (the plugin blocks on 2 alone).
+// An engine this binary has no adapter for is Go's fail-closed deny, in the
+// wire of the engine the payload decodes in: a payload opencode's plugin
+// sent is denied as the plugin reads a deny (exit 2, the reason on stderr).
 #[test]
-fn test_an_engine_there_is_no_adapter_for_is_refused() {
+fn test_an_engine_there_is_no_adapter_for_is_denied() {
     let project = Project::new();
     let ran = project.evaluate(
         &["evaluate", "--engine", "emacs"],
         &call("bash", r#"{"command":"ls"}"#),
     );
-    assert_eq!(ran.code, 48);
+    assert_eq!(ran.code, 2);
     assert_eq!(ran.stdout, "");
-    let envelope: serde_json::Value = serde_json::from_str(&ran.stderr).expect("the envelope");
-    assert_eq!(
-        envelope["message"],
-        "unknown --engine \"emacs\"; this ltk answers the hook of: opencode"
+    assert!(
+        ran.stderr
+            .contains("unknown --engine \"emacs\"; denying everything it guards"),
+        "{}",
+        ran.stderr
     );
 }
 

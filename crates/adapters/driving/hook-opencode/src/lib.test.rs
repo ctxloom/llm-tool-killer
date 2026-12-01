@@ -1,22 +1,34 @@
 //! The codec: each payload the plugin can send as the request it is, and
 //! each decision as the exit and the stderr the plugin reads.
 
-use guard_ports::{HookAdapter, HookOutput, HookRequest, HookResponse, HookTarget};
+use guard_ports::{Denied, HookEngine, Request};
 
 use super::{OpenCode, BLOCKS};
 
-fn decoded(payload: &str) -> Result<HookRequest, String> {
+/// What a call acts on, as these tests say it.
+enum HookTarget {
+    Command(String),
+    Path(String),
+    Ungated,
+}
+
+fn decoded(payload: &str) -> Result<Request, String> {
     OpenCode
         .decode(payload.as_bytes())
         .map_err(|why| why.code().to_string())
 }
 
-fn request(tool: &str, target: HookTarget) -> HookRequest {
-    HookRequest {
-        tool: tool.to_string(),
-        target,
-        shell: None,
+fn request(tool: &str, target: HookTarget) -> Request {
+    let mut request = Request {
+        tool_name: tool.to_string(),
+        ..Request::default()
+    };
+    match target {
+        HookTarget::Command(command) => request.command = command,
+        HookTarget::Path(path) => request.file_path = path,
+        HookTarget::Ungated => request.ungated = true,
     }
+    request
 }
 
 #[test]
@@ -130,69 +142,23 @@ fn test_a_payload_that_is_no_call_is_refused() {
     }
 }
 
-// A clean allow says nothing and exits 0: the plugin lets the call through.
-#[test]
-fn test_an_allow_is_exit_0_and_silent() {
-    let allow = HookResponse {
-        allow: true,
-        ..HookResponse::default()
-    };
-    assert_eq!(OpenCode.encode(&allow), HookOutput::default());
-}
-
-// An allow that did not analyze the command says so on stderr, as every
-// engine does, and is still an allow.
-#[test]
-fn test_an_unanalyzed_allow_says_so_on_stderr_and_exits_0() {
-    let allow = HookResponse {
-        allow: true,
-        unanalyzed: true,
-        parse_error: "unterminated quote".to_string(),
-        ..HookResponse::default()
-    };
-    let output = OpenCode.encode(&allow);
-    assert_eq!(output.exit, 0);
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
-        String::from_utf8(output.stderr).unwrap(),
-        "ltk: could not fully analyze this command (unterminated quote); allowed per defaults.on_parse_error (default: allow)\n"
-    );
-}
-
 // A denial is exit 2 with the reason on stderr, and nothing on stdout: the
 // plugin blocks the call with what the hook said.
 #[test]
 fn test_a_denial_is_exit_2_with_its_reason_on_stderr() {
-    for (reason, suggest, said) in [
-        (
-            "Run tests through just.",
-            "just test",
-            "Run tests through just.\n\nUse instead: just test",
-        ),
-        ("No reset.", "", "No reset."),
-        ("", "just test", "Use instead: just test"),
-        (
-            "",
-            "",
-            "denied by ltk (no reason or suggested alternative was configured for this rule)",
-        ),
-    ] {
-        let denial = HookResponse {
-            reason: reason.to_string(),
-            suggest: suggest.to_string(),
-            ..HookResponse::default()
-        };
-        let output = OpenCode.encode(&denial);
-        assert_eq!(output.exit, 2);
-        assert_eq!(output.stdout, b"");
-        assert_eq!(String::from_utf8(output.stderr).unwrap(), said);
-    }
+    assert_eq!(
+        OpenCode.deny("Run tests through just.\n\nUse instead: just test"),
+        Denied {
+            stdout: Vec::new(),
+            stderr: b"Run tests through just.\n\nUse instead: just test".to_vec(),
+            exit: 2,
+        }
+    );
 }
 
 // Every refusal to decide is a denial: a hook that exits 1 is a hook the
 // plugin reads as an allow.
 #[test]
 fn test_a_denial_never_exits_with_anything_the_plugin_reads_as_an_allow() {
-    let output = OpenCode.encode(&HookResponse::denied("could not decide"));
-    assert_eq!(output.exit, super::BLOCKS);
+    assert_eq!(OpenCode.deny("could not decide").exit, BLOCKS);
 }

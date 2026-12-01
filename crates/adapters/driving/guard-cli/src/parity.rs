@@ -52,6 +52,9 @@ pub struct Divergence {
     /// The `manage` cases (claude-settings' fixtures/go/manage.jsonl) it
     /// accounts for, by their names.
     pub manage: Vec<String>,
+    /// The `evaluate` cases it accounts for, by their names
+    /// (fixtures/go/evaluate.jsonl).
+    pub evaluates: Vec<String>,
 }
 
 /// The workspace's divergences file, as written.
@@ -99,6 +102,7 @@ pub fn divergences() -> Vec<Divergence> {
                     .and_then(serde_json::Value::as_u64)
                     .and_then(|code| u8::try_from(code).ok()),
                 manage: entry.get("manage").map(words).unwrap_or_default(),
+                evaluates: entry.get("evaluates").map(words).unwrap_or_default(),
             }
         })
         .collect()

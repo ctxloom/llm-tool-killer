@@ -89,6 +89,13 @@ pub(crate) const FLAG_FEATURES: &[(&str, &[&str])] = &[
         "write_upgrades",
         &["check", "--command", "x", "--write-upgrades"],
     ),
+    // `evaluate` speaks Claude Code's wire (its default engine), and lifts a
+    // denial a rule marks confirmable when the agent repeats the call.
+    (
+        "evaluate_claude_code",
+        &["evaluate", "--engine", "claude-code"],
+    ),
+    ("confirm", &["evaluate"]),
 ];
 
 /// The formats `--format` takes.
@@ -106,7 +113,7 @@ pub(crate) struct Capabilities {
     /// The hook hosts `manage` installs into.
     pub engines: Vec<String>,
     /// The hook hosts `evaluate --engine` answers.
-    pub hook_engines: Vec<&'static str>,
+    pub hook_engines: Vec<String>,
     pub shells: Vec<&'static str>,
     pub features: std::collections::BTreeMap<&'static str, bool>,
 }
@@ -125,7 +132,11 @@ pub(crate) fn capabilities(context: &Context, wiring: &Wiring<'_>) -> Capabiliti
             .iter()
             .map(|engine| engine.name().to_string())
             .collect(),
-        hook_engines: wiring.hooks.iter().map(|hook| hook.name()).collect(),
+        hook_engines: wiring
+            .engines
+            .iter()
+            .map(|hook| hook.name().to_string())
+            .collect(),
         shells: Shell::ALL.iter().map(|shell| shell.name()).collect(),
         features: TABLE
             .iter()

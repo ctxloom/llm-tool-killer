@@ -143,12 +143,10 @@ stderr, and refuses with the error envelope.
 | `guard-application-internal-error` | internal error while analyzing <subject>: <detail>; recovered and <outcome> this action. This is an ltk bug, not a problem with the command; please report it. |  |
 | `guard-application-unsupported-shell` | unsupported shell: "<shell>" (no frontend reads the dialect; the command is decided as one that does not parse) |  |
 | `guard-application-unknown-shell` | unknown --shell <value> (known: <known>) | write one of the known dialects, or leave --shell out to follow the config and $SHELL |
-| `guard-application-ungated-tool` | ltk could not read <engine> tool <tool>'s payload: it matched the installed hook but is not in ltk's gated tool set, so no rule could be evaluated against it, and the call is denied rather than let through unchecked (`evaluate` answers it in the host's own denial) | add the tool to the engine's gated tools and re-run `ltk manage install` |
 | `guard-application-denial-not-logged` | could not append the denial to the denial log (<detail>); the decision is unchanged (said beside the answer, once, when `defaults.log_denials` is on) |  |
 | `guard-application-unknown-time` | --since <value> is no time (`ltk log` declines it, exit 48) | write it as 2026-12-01T10:00:00Z (a UTC or offset time) or as a date, 2026-12-01 |
 | `guard-cli-check-needs-target` | check needs a target: --command <command> or --path <file> |  |
 | `guard-cli-check-targets` | --command and --path are mutually exclusive: check one or the other |  |
-| `guard-cli-unknown-hook-engine` | unknown --engine <engine>; this ltk answers the hook of: <known> (`evaluate` refuses it, exit 48) |  |
 
 ## `check` against a config that has problems
 
@@ -177,6 +175,35 @@ included).
 |---|---|---|
 | `rules-config-refused` | the config does not load: the first problem, in the loader's words |  |
 | `rules-config-unreadable` | read config: <path>: <cause> |  |
+
+## What the hook (`ltk evaluate`) says
+
+`ltk evaluate` answers every failure of its own as a DENY (exit 0 in Claude Code's wire, the default
+`--engine`, where the deny is a decision on stdout; exit 2 with the reason on stderr in opencode's, the
+only exit its plugin blocks on; a hook host reads any other exit as an allow). An `--engine` no
+adapter answers to is a deny too, in the wire of the engine the payload decodes in, worded as Go ltk 0.7 words it; the agent relays the reason. It writes its notes on
+stderr, which a host shows only in its debug log, and never changes a decision for them.
+
+| Code | Message | Fix |
+|---|---|---|
+| `guard-application-deny-unknown-engine` | <program> is misconfigured: unknown --engine <name>; denying everything it guards until the hook command is fixed |  |
+| `guard-application-deny-unknown-shell` | <program> is misconfigured: unknown --shell <shell> (known: <known>); denying everything it guards until the hook command is fixed |  |
+| `guard-application-deny-config-unloaded` | <program> could not load its rules config and is denying everything it guards until the config is fixed: <why> |  |
+| `guard-application-deny-submodules-unresolved` | <program> could not resolve the @submodules rule sentinel and is denying everything it guards until it is fixed: <why> |  |
+| `guard-application-deny-payload-unreadable` | <program> could not read the hook payload and is denying this action: <why> |  |
+| `guard-application-deny-payload-undecodable` | <program> could not parse the hook payload and is denying this action: <why> |  |
+| `guard-application-deny-ungated-tool` | <program> could not read <engine> tool <tool>'s payload — it matched the installed hook but is not in <program>'s gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked. | add <tool> to the engine's gated tools and re-run '<program> manage install' |
+| `guard-application-note-repeated` | <program>: command repeated within the override window — allowing. |  |
+| `guard-application-note-state-trouble` | <program>: could not read or persist confirm-by-repeat state (<what>) — the override may not take effect |  |
+| `guard-application-note-unanalyzed` | <program>: could not fully analyze this command (<detail>); allowed per defaults.on_parse_error (default: allow) |  |
+| `guard-application-note-nothing-gated` | <program>: no rules config found (searched cwd and ancestors for <searched>); nothing is being gated |  |
+| `guard-application-note-upgraded` | <program>: upgraded <path> to generation <generation> (the previous file is kept as <backup>) |  |
+| `claude-hook-undecodable` | <detail> (the decoder's account of a payload that is no hook payload) |  |
+| `confirm-store-unreadable` | read <path>: <ext_err_txt> |  |
+| `confirm-store-corrupt` | decode <path>: <ext_err_txt> (every live override was discarded) |  |
+| `confirm-store-unwritable` | write <path>: <ext_err_txt> |  |
+| `confirm-store-unlocked` | lock <path>: <ext_err_txt> (the override is neither read nor kept) |  |
+| `guard-cli-decision-not-written` | write decision: <ext_err_txt> (the one failure of the hook that is an error: exit 32, said as every failure is) |  |
 
 ## Exit codes
 

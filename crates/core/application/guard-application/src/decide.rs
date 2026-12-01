@@ -33,6 +33,9 @@ pub struct Verdict {
     /// The dialect a command was parsed as; none for a file edit.
     pub shell: Option<Shell>,
     pub warnings: Vec<Box<dyn coded_diagnostic::Diagnostic>>,
+    /// The analysis failed on a bug of ltk's (a panic, recovered): the
+    /// verdict is the policy of `on_parse_error`, and `warnings` says so.
+    pub panicked: bool,
 }
 
 /// What a decision is made with.
@@ -95,6 +98,7 @@ impl Decider<'_> {
             );
         }
         verdict.warnings.push(Box::new(warning));
+        verdict.panicked = true;
         verdict
     }
 
@@ -195,6 +199,7 @@ impl Verdict {
             denial: None,
             shell: None,
             warnings: Vec::new(),
+            panicked: false,
         }
     }
 

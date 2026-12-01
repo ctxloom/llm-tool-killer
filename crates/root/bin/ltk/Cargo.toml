@@ -27,6 +27,9 @@ posix-frontend.workspace = true
 cmd-frontend.workspace = true
 pwsh-frontend.workspace = true
 system.workspace = true
+# The hook: its wire, and where the overrides it arms are kept.
+claude-hook.workspace = true
+confirm-store.workspace = true
 guard-ports.workspace = true
 # What `manage` works through: the hook installer, its use cases and ports,
 # the shipped rules files, and the filesystem it writes through.

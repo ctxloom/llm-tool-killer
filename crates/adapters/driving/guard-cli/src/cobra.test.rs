@@ -51,7 +51,7 @@ fn words(words: &[&str]) -> Vec<String> {
 fn ran(args: &[&str]) -> (&'static str, Values) {
     let tree = Box::leak(Box::new(tree()));
     match read(tree, &words(args)) {
-        Reading::Run { action, values } => (*action, values),
+        Reading::Run { action, values, .. } => (*action, values),
         other => panic!("{args:?} does not run: {other:?}"),
     }
 }

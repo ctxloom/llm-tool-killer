@@ -159,6 +159,8 @@ mod companion;
 mod config;
 #[path = "denials.test.rs"]
 mod denials;
+#[path = "evaluate.test.rs"]
+mod evaluate;
 #[path = "manage.test.rs"]
 mod manage;
 #[path = "opencode.test.rs"]

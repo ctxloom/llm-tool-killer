@@ -52,14 +52,14 @@ pub enum CliError {
     Manage(guard_application::ManageError),
     /// The answer could not be written out.
     Output { detail: String },
+    /// `evaluate`'s decision could not be written to stdout: the host never
+    /// sees it, so the one failure of the hook that is an error.
+    DecisionNotWritten { detail: String },
     /// A `--format` the config commands do not answer in (they speak text
     /// and json): the value as written.
     ConfigFormat { value: String },
     /// `check` with neither `--command` nor `--path`.
     CheckNeedsTarget,
-    /// `evaluate --engine` names no hook host this binary answers: it, and
-    /// those it does.
-    UnknownHookEngine { engine: String, known: String },
     /// `check` with both.
     CheckTargets,
 }
@@ -94,9 +94,9 @@ impl Diagnostic for CliError {
             CliError::NoSuchSchema { .. } => code!("no-such-schema"),
             CliError::Manage(error) => error.code(),
             CliError::Output { .. } => code!("output"),
+            CliError::DecisionNotWritten { .. } => code!("decision-not-written"),
             CliError::ConfigFormat { .. } => code!("config-format"),
             CliError::CheckNeedsTarget => code!("check-needs-target"),
-            CliError::UnknownHookEngine { .. } => code!("unknown-hook-engine"),
             CliError::CheckTargets => code!("check-targets"),
         }
     }
@@ -142,11 +142,9 @@ impl Diagnostic for CliError {
             ],
             CliError::Manage(error) => error.args(),
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
+            CliError::DecisionNotWritten { detail } => vec![("ext_err_txt", text(detail))],
             CliError::ConfigFormat { value } => vec![("value", text(value))],
             CliError::CheckNeedsTarget | CliError::CheckTargets => Vec::new(),
-            CliError::UnknownHookEngine { engine, known } => {
-                vec![("engine", quoted(engine)), ("known", text(known))]
-            }
         }
     }
 }
@@ -194,15 +192,14 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             first: 0,
             last: 2,
         }),
+        Box::new(CliError::DecisionNotWritten {
+            detail: "broken pipe".to_string(),
+        }),
         Box::new(CliError::Output {
             detail: s("broken pipe"),
         }),
         Box::new(CliError::ConfigFormat { value: s("yaml") }),
         Box::new(CliError::CheckNeedsTarget),
-        Box::new(CliError::UnknownHookEngine {
-            engine: s("claude-code"),
-            known: s("opencode"),
-        }),
         Box::new(CliError::CheckTargets),
     ]
 }

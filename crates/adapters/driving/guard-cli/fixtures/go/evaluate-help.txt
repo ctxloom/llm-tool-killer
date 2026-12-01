@@ -1,0 +1,27 @@
+Evaluate reads a hook payload (JSON) on stdin and emits an allow/deny decision.
+
+It handles both kinds of payload the editing agent sends:
+
+  • a shell command (tool_input.command) — parsed and matched against command
+    rules, in the shell the tool implies (or --shell to force one).
+  • a file edit (tool_input.file_path) — matched against file rules (path_rules):
+    globs, directory subtrees (a trailing slash, e.g. vendor/), and the
+    "@submodules" sentinel, which is resolved against this repo's .gitmodules so
+    one rule blocks edits inside every submodule.
+
+A denial is written in the engine's format (for Claude Code, a permissionDecision
+on stdout, exit 0); an allow writes nothing. Intended to be run by the hook, not
+by hand.
+
+Usage:
+  ltk evaluate [flags]
+
+Flags:
+      --config string   path to rules YAML (default: search cwd)
+      --engine string   hook engine adapter (default "claude-code")
+  -h, --help            help for evaluate
+      --shell string    force a shell dialect, overriding the engine's tool-derived shell
+
+Global Flags:
+      --format string    Output format: json, yaml, toml, text, or markdown (default: text on a terminal, json when output is piped or redirected)
+      --write-upgrades   Persist in-memory upgrades of older-format files (a config's old file is kept as <file>.bak; version-controlled project content keeps none, git holds it)

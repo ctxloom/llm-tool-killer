@@ -37,8 +37,8 @@ use std::io::{self, Write};
 use guard_application::{Existing, Request, Scope, Starter, Write as WriteMode};
 use guard_ports::config::{ConfigSource, RulesSource, Submodules};
 use guard_ports::{
-    Clock, DenialLog, Environment, EpochClock, Frontend, HookAdapter, HookInput, NoDenialLog,
-    NoInput, NoWrappers, WrapperExpander,
+    Clock, ConfirmStores, DenialLog, Environment, EpochClock, Frontend, HookEngine, HookInput,
+    NoDenialLog, NoInput, NoWrappers, WrapperExpander,
 };
 use presentation::{Catalog, CatalogError, Source};
 
@@ -164,6 +164,8 @@ pub enum Command {
         shell: Option<String>,
         /// `--engine`: the host whose protocol it is.
         engine: String,
+        /// `--write-upgrades`.
+        write_upgrades: bool,
     },
 }
 
@@ -274,12 +276,7 @@ unreadable config rather than failing closed. {program} check answers a deny wit
     }
 }
 
-/// The host `evaluate` answers when `--engine` is not given: Claude Code,
-/// Go ltk's default.
-const DEFAULT_ENGINE: &str = "claude-code";
-
-/// `evaluate`, Go ltk's command: the hook host's payload on stdin, the
-/// decision in the host's protocol.
+/// `evaluate`: the hook, Go ltk's command word for word.
 fn evaluate_command() -> Spec<Action> {
     let text = |name, usage: &str, default| Flag {
         name,
@@ -304,12 +301,17 @@ by hand."
             .to_string(),
         local: vec![
             text("config", "path to rules YAML (default: search cwd)", ""),
+            text("engine", "hook engine adapter", evaluate::DEFAULT_ENGINE),
             text(
                 "shell",
                 "force a shell dialect, overriding the engine's tool-derived shell",
                 "",
             ),
-            text("engine", "hook engine adapter", DEFAULT_ENGINE),
+            Flag {
+                name: WRITE_UPGRADES,
+                usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
+                kind: FlagKind::Switch { shorthand: None },
+            },
         ],
         ..command(
             "evaluate",
@@ -592,7 +594,11 @@ fn command_read(action: Action, values: &cobra::Values) -> Command {
         Action::Evaluate => Command::Evaluate {
             config: values.given("config").map(str::to_string),
             shell: values.given("shell").map(str::to_string),
-            engine: values.text("engine").unwrap_or(DEFAULT_ENGINE).to_string(),
+            engine: values
+                .text("engine")
+                .unwrap_or(evaluate::DEFAULT_ENGINE)
+                .to_string(),
+            write_upgrades: values.on(WRITE_UPGRADES),
         },
         Action::Install => Command::Install(manage_request(values)),
         Action::Uninstall => Command::Uninstall(manage_request(values)),
@@ -719,6 +725,23 @@ pub fn parse(
         .collect();
     let tree = commands(context.program);
     match cobra::read(&tree, &words) {
+        // Go's `cobra.NoArgs`: `evaluate` takes no operand, and says the
+        // first it is given is no command of its own.
+        Reading::Run {
+            action: Action::Evaluate,
+            values,
+            operands,
+        } if !operands.is_empty() => Err(report(
+            &CliError::UnknownCommand {
+                command: operands[0].clone(),
+                program: format!("{} evaluate", context.program),
+                suggestions: Vec::new(),
+            },
+            values.on_root(FORMAT),
+            context,
+            catalog,
+            err,
+        )),
         Reading::Run { action, values, .. } => Ok(Invocation {
             command: command_read(*action, &values),
             globals: Globals {
@@ -771,6 +794,7 @@ fn usage(error: Usage) -> CliError {
 
 /// What the commands that read the rules run on: the adapters the binary
 /// composes.
+#[derive(Copy, Clone)]
 pub struct Wiring<'a> {
     /// The config the `config` verbs inspect.
     pub config: &'a dyn ConfigSource,
@@ -788,13 +812,15 @@ pub struct Wiring<'a> {
     pub schemas: &'a dyn Schemas,
     /// The services `manage` runs on.
     pub manage: &'a guard_application::Services<'a>,
-    /// The hook hosts `evaluate` answers, by the name `--engine` takes.
-    pub hooks: &'a [&'a dyn HookAdapter],
+    /// The hook engines `evaluate` speaks; the first is the default.
+    pub engines: &'a [&'a dyn HookEngine],
+    /// Where `evaluate` keeps the overrides it has armed.
+    pub stores: &'a dyn ConfirmStores,
     /// What `evaluate` reads the host's payload from.
     pub input: &'a dyn HookInput,
     /// Where a denial is logged, and read back from.
     pub denials: &'a dyn DenialLog,
-    /// The time a denial is logged at.
+    /// The time a denial is logged at and an override judged by.
     pub clock: &'a dyn Clock,
 }
 
@@ -815,11 +841,68 @@ impl<'a> Wiring<'a> {
             frontends: &[],
             wrappers: &NoWrappers,
             environment: &config::NoConfig,
-            hooks: &[],
+            engines: &[],
+            stores: &evaluate::Nothing,
             input: &NoInput,
             denials: &NoDenialLog,
             clock: &EpochClock,
         }
+    }
+}
+
+/// The verbs that decide or read back what decisions were made: `check`,
+/// `evaluate` and `log`.
+fn run_reading(
+    command: Command,
+    asked: Option<&str>,
+    context: &Context,
+    catalog: &Catalog,
+    wiring: &Wiring<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    match command {
+        Command::Check {
+            command,
+            path,
+            config,
+            shell,
+            write_upgrades,
+        } => {
+            let request = check::Args {
+                command,
+                path,
+                config,
+                shell,
+                write_upgrades,
+            };
+            check::run(request, asked, context, catalog, wiring, out, err)
+        }
+        Command::Evaluate {
+            config,
+            shell,
+            engine,
+            write_upgrades,
+        } => {
+            let upgrade = write_upgrades;
+            let args = evaluate::Args {
+                config,
+                shell,
+                engine,
+                upgrade,
+            };
+            evaluate::run(args, context, catalog, wiring, out, err)
+        }
+        Command::Log { since, config } => log::run(
+            log::Args { since, config },
+            asked,
+            context,
+            catalog,
+            wiring,
+            out,
+            err,
+        ),
+        _ => unreachable!("only the verbs that decide are handed here"),
     }
 }
 
@@ -859,37 +942,8 @@ pub fn run(
                 err,
             );
         }
-        Command::Check {
-            command,
-            path,
-            config,
-            shell,
-            write_upgrades,
-        } => {
-            let request = check::Args {
-                command,
-                path,
-                config,
-                shell,
-                write_upgrades,
-            };
-            return check::run(request, asked, context, catalog, wiring, out, err);
-        }
-        Command::Evaluate {
-            config,
-            shell,
-            engine,
-        } => {
-            let args = evaluate::Args {
-                config,
-                shell,
-                engine,
-            };
-            return evaluate::run(args, asked, context, catalog, wiring, out, err);
-        }
-        Command::Log { since, config } => {
-            let args = log::Args { since, config };
-            return log::run(args, asked, context, catalog, wiring, out, err);
+        command @ (Command::Check { .. } | Command::Evaluate { .. } | Command::Log { .. }) => {
+            return run_reading(command, asked, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
@@ -962,7 +1016,7 @@ fn report(
     let format = config::chosen(asked, tty)
         .unwrap_or_else(|_| presentation::Format::choose(false, None, tty));
     let code = match error {
-        CliError::Output { .. } => config::FAILED,
+        CliError::Output { .. } | CliError::DecisionNotWritten { .. } => config::FAILED,
         _ => config::DECLINED,
     };
     config::refuse(error, code, format, context, catalog, err)
@@ -980,6 +1034,9 @@ pub mod parity;
 #[cfg(test)]
 mod testing;
 
+#[cfg(test)]
+#[path = "evaluate.test.rs"]
+mod evaluate_tests;
 #[cfg(test)]
 #[path = "lib.test.rs"]
 mod tests;
