@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "config_path": "<dir>/.ltk.yaml",
+  "valid": false,
+  "problems": [
+    {
+      "code": "command-rules-invalid-shell",
+      "path": "defaults.shell",
+      "line": 3,
+      "column": 10,
+      "message": "defaults.shell: unknown shell \"fish\"",
+      "fix": "name a shell ltk knows: sh, bash, zsh, mksh, pwsh or cmd"
+    },
+    {
+      "code": "command-rules-invalid-action",
+      "rule_id": "a",
+      "path": "rules[0].action",
+      "line": 6,
+      "column": 13,
+      "message": "rule \"a\": action: invalid action (want allow or deny): \"block\"",
+      "fix": "write `action: deny` or `action: allow`"
+    },
+    {
+      "code": "command-rules-deny-unexplained",
+      "rule_id": "b",
+      "path": "rules[1].message",
+      "line": 9,
+      "column": 5,
+      "message": "rule \"b\": message: a deny rule needs a message (or a suggest) — without one the agent is told \"deny\" with no reason and no alternative",
+      "fix": "add a `message:` saying why, and a `suggest:` giving the alternative"
+    },
+    {
+      "code": "command-rules-duplicate-id",
+      "rule_id": "a",
+      "path": "rules[2].id",
+      "line": 11,
+      "column": 9,
+      "message": "rule \"a\": id: duplicate rule id",
+      "fix": "rename one of the rules: an id is unique across rules and path_rules"
+    },
+    {
+      "code": "command-rules-confirm-needs-window",
+      "rule_id": "a",
+      "path": "rules[2].mode",
+      "line": 13,
+      "column": 11,
+      "message": "rule \"a\": mode: mode confirm needs a window; set window_seconds or defaults.repeat_window_seconds",
+      "fix": "set `window_seconds:` on the rule, or `defaults.repeat_window_seconds:`"
+    },
+    {
+      "code": "command-rules-option-in-command",
+      "rule_id": "a",
+      "path": "rules[2].match.command[1]",
+      "line": 15,
+      "column": 22,
+      "message": "rule \"a\": match.command[1]: option pattern in match.command; operands only — put options in args_all/args_any/unless: \"-f\"",
+      "fix": "move the option into `args_all`, `args_any` or `unless`; `match.command` takes the program and its operands"
+    },
+    {
+      "code": "command-rules-alignment-for-action",
+      "rule_id": "a",
+      "path": "rules[2].match.align",
+      "line": 16,
+      "column": 14,
+      "message": "rule \"a\": match.align: align does not suit the action: allow takes prefix or exact, deny takes subsequence: prefix on deny",
+      "fix": "an allow takes `prefix` or `exact`; a deny takes `subsequence`"
+    }
+  ]
+}

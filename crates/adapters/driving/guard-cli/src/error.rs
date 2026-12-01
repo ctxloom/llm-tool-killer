@@ -40,6 +40,9 @@ pub enum CliError {
     LoadoutFormat { format: String },
     /// The answer could not be written out.
     Output { detail: String },
+    /// A `--format` the config commands do not answer in (they speak text
+    /// and json): the value as written.
+    ConfigFormat { value: String },
 }
 
 impl fmt::Display for CliError {
@@ -63,6 +66,7 @@ impl Diagnostic for CliError {
             CliError::UnsupportedFormat { .. } => code!("unsupported-format"),
             CliError::LoadoutFormat { .. } => code!("loadout-format"),
             CliError::Output { .. } => code!("output"),
+            CliError::ConfigFormat { .. } => code!("config-format"),
         }
     }
 
@@ -96,6 +100,7 @@ impl Diagnostic for CliError {
             CliError::UnsupportedFormat { value } => vec![("value", quoted(value))],
             CliError::LoadoutFormat { format } => vec![("format", quoted(format))],
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
+            CliError::ConfigFormat { value } => vec![("value", text(value))],
         }
     }
 }
@@ -140,6 +145,7 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         Box::new(CliError::Output {
             detail: s("broken pipe"),
         }),
+        Box::new(CliError::ConfigFormat { value: s("yaml") }),
     ]
 }
 

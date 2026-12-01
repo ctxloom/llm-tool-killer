@@ -1,7 +1,8 @@
 //! ltk: a pre-tool hook that inspects each shell command or file edit an
 //! agent is about to run and redirects it when a rule matches. The
 //! composition root: it hands guard-cli the command line (the hook's
-//! `evaluate` joins it in its slice), runs the command it reads,
+//! `evaluate` joins it in its slice) and the config source the config
+//! verbs read, runs the command it reads,
 //! and reports what the frontend reports: the program's name and version
 //! by reflection (its package's), and file-lock's lock protocol. It holds
 //! no logic of its own.
@@ -14,7 +15,21 @@ use guard_cli::{Context, Stdout};
 /// The binary's en-US catalog: every diagnostic the command line can
 /// raise.
 fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
-    guard_cli::catalog(&[])
+    guard_cli::catalog(&[
+        command_rules::EN_US,
+        rules_config::EN_US,
+        guard_application::EN_US,
+    ])
+}
+
+/// The filesystem the config is found on: the real one, from the working
+/// directory (none, when the process has none to read).
+fn filesystem() -> file_system::Os {
+    match std::env::current_dir() {
+        Ok(cwd) => file_system::Os::new(os::host(), &cwd)
+            .unwrap_or_else(|e| file_system::Os::without_cwd(os::host(), e)),
+        Err(e) => file_system::Os::without_cwd(os::host(), e),
+    }
 }
 
 /// What the command line reads from the process besides its arguments.
@@ -53,10 +68,12 @@ fn main() -> ExitCode {
         Ok(invocation) => invocation,
         Err(code) => return ExitCode::from(code),
     };
-    ExitCode::from(guard_cli::run(
+    let fs = filesystem();
+    ExitCode::from(guard_cli::run_with(
         invocation,
         &context,
         &catalog,
+        &rules_config::FsConfigSource::new(&fs),
         &mut stdout.lock(),
         &mut stderr.lock(),
     ))

@@ -61,3 +61,10 @@ pub trait ConfigSource {
     /// nothing is gated); an error when the file cannot be read.
     fn inspect(&self) -> Result<Option<Found>, Box<dyn Diagnostic>>;
 }
+
+/// The words a diagnostic is said in: its message, and the remedy when the
+/// catalog has one.
+pub trait Words {
+    fn message(&self, diagnostic: &dyn Diagnostic) -> String;
+    fn fix(&self, diagnostic: &dyn Diagnostic) -> Option<String>;
+}

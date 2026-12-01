@@ -1,0 +1,29 @@
+# A config that loads: every rule shape once.
+schema_version: 1
+defaults:
+  on_parse_error: allow
+  repeat_window_seconds: 30
+  repeat_delay_seconds: 10
+
+rules:
+  - id: no-force-push
+    match:
+      command: [git, push]
+      args_any: ['--force|-f']
+    message: "Force-pushing rewrites shared history."
+    suggest: "git push --force-with-lease"
+  - id: tests-via-runner
+    mode: confirm
+    match: { command: [go, test] }
+    message: "Run tests through the task runner."
+  - id: git-status-ok
+    action: allow
+    match:
+      command: [git, status]
+      align: exact
+
+path_rules:
+  - id: vendored
+    match:
+      path: ['vendor/', '@submodules']
+    message: "Vendored code is not edited here."

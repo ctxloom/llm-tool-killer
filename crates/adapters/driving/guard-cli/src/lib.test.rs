@@ -247,7 +247,7 @@ fn test_each_command_reads_its_own_flags() {
 }
 
 // A case is matched to the divergences listing it, and to no other: the
-// help to the three that change it, `version` to none.
+// help to the four that change it, `version` to none.
 #[test]
 fn test_a_case_is_matched_to_the_divergences_listing_it() {
     assert_eq!(
@@ -255,7 +255,8 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
         words(&[
             "no-completion-command",
             "no-write-upgrades-flag",
-            "commands-not-yet-ported"
+            "commands-not-yet-ported",
+            "config-commands"
         ])
     );
     assert_eq!(

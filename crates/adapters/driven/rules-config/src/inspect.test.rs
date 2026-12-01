@@ -152,6 +152,8 @@ fn test_a_string_match_path_is_a_decode_problem_with_its_line() {
     let found = said(&inspect(yaml));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, "rules-config-decode");
+    assert_eq!(found[0].1.as_deref(), Some("p"));
+    assert_eq!(found[0].2, "path_rules[0].match.path");
     assert_eq!(found[0].3, 5);
 }
 

@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ctxloom.dev/ltk/schemas/config-show.schema.json",
+  "title": "ltk config show --format json",
+  "description": "The effective rules of the nearest config, as ltk reads them. With no config found, only format, config_path (null) and gating (false) are present.",
+  "type": "object",
+  "required": ["format", "config_path", "gating"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "description": "This answer's format generation.",
+      "const": 1
+    },
+    "config_path": {
+      "description": "The config found, null when none was.",
+      "type": ["string", "null"]
+    },
+    "gating": {
+      "description": "Whether a config was found, so rules gate at all.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "description": "The format stamp as written in the file; null when unstamped.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "defaults": { "$ref": "#/$defs/defaults" },
+    "rules": {
+      "description": "Command rules, in file order.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "path_rules": {
+      "description": "File-edit rules, in file order.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "defaults": {
+      "description": "The defaults, every one filled in.",
+      "type": "object",
+      "required": ["shell", "on_parse_error", "repeat_window_seconds", "repeat_delay_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "shell": {
+          "description": "The dialect when nothing else names one; null: the resolver's own.",
+          "type": ["string", "null"],
+          "enum": ["sh", "bash", "zsh", "mksh", "pwsh", "cmd", null]
+        },
+        "on_parse_error": { "enum": ["allow", "deny"] },
+        "repeat_window_seconds": { "type": "integer", "minimum": 0 },
+        "repeat_delay_seconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": ["index", "id", "kind", "match", "action", "mode", "message", "suggest"],
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "description": "Its place in its own list (rules or path_rules), from 0.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "id": { "type": "string" },
+        "kind": { "enum": ["command", "path"] },
+        "match": {
+          "oneOf": [{ "$ref": "#/$defs/command_match" }, { "$ref": "#/$defs/path_match" }]
+        },
+        "action": { "enum": ["allow", "deny"] },
+        "mode": { "enum": ["enable", "confirm", "disable"] },
+        "message": { "type": "string" },
+        "suggest": { "type": "string" },
+        "window_seconds": {
+          "description": "A confirm rule's window, resolved against the defaults.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "delay_seconds": {
+          "description": "A confirm rule's delay, resolved against the defaults.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "span": { "$ref": "#/$defs/span" }
+      }
+    },
+    "command_match": {
+      "type": "object",
+      "required": ["command", "align", "args_any", "args_all", "unless", "backgrounded", "shells"],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "[program, operand...], each an anchored RE2 pattern over one argv element.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "align": { "enum": ["subsequence", "prefix", "exact"] },
+        "args_any": { "type": "array", "items": { "type": "string" } },
+        "args_all": { "type": "array", "items": { "type": "string" } },
+        "unless": { "type": "array", "items": { "type": "string" } },
+        "backgrounded": { "type": "boolean" },
+        "shells": {
+          "type": "array",
+          "items": { "enum": ["sh", "bash", "zsh", "mksh", "pwsh", "cmd"] }
+        }
+      }
+    },
+    "path_match": {
+      "type": "object",
+      "required": ["path"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Doublestar globs; a trailing / is the whole subtree; @submodules is every submodule.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "span": {
+      "description": "The lines the rule occupies in the file, 1-based and inclusive.",
+      "type": "object",
+      "required": ["start_line", "end_line"],
+      "additionalProperties": false,
+      "properties": {
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

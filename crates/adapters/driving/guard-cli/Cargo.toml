@@ -12,13 +12,20 @@ coded-diagnostic.workspace = true
 presentation.workspace = true
 # Go's quoting and encoders, as Go ltk's answers carry them.
 go-text.workspace = true
+# The config verbs: what they answer with, and the source they read.
+guard-application.workspace = true
+guard-ports.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 # The parity module (`test-support`): Go's recorded surface and the
 # workspace's divergences file, read back.
 serde-saphyr = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The config verbs' tests read real configs through the inspection.
+rules-config.workspace = true
+command-rules.workspace = true
+guard-application.workspace = true
 # Rendering the catalog's English (`english_for!`), for the tests that hold
 # it to an expected text.
 presentation = { workspace = true, features = ["test-support"] }
@@ -26,8 +33,6 @@ presentation = { workspace = true, features = ["test-support"] }
 # recomputed as ctxloom computes it.
 serde-saphyr.workspace = true
 fluent-syntax.workspace = true
-# Go's recorded surface read back.
-serde_json.workspace = true
 sha2.workspace = true
 
 [build-dependencies]
@@ -39,7 +44,7 @@ coded-diagnostic = { workspace = true, features = ["build"] }
 # `diagnostic_samples`, for other crates' catalog tests, and `parity`, Go's
 # recorded surface with the divergences from it, for the binary's: their
 # dev-dependency turns it on, and no build of a binary does.
-test-support = ["dep:serde-saphyr", "dep:serde_json"]
+test-support = ["dep:serde-saphyr"]
 
 [lints]
 workspace = true

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "config_path": "<dir>/.ltk.yaml",
+  "gating": true,
+  "schema_version": 1,
+  "defaults": {
+    "shell": null,
+    "on_parse_error": "allow",
+    "repeat_window_seconds": 30,
+    "repeat_delay_seconds": 10
+  },
+  "rules": [
+    {
+      "index": 0,
+      "id": "no-force-push",
+      "kind": "command",
+      "match": {
+        "command": [
+          "git",
+          "push"
+        ],
+        "align": "subsequence",
+        "args_any": [
+          "--force|-f"
+        ],
+        "args_all": [],
+        "unless": [],
+        "backgrounded": false,
+        "shells": []
+      },
+      "action": "deny",
+      "mode": "enable",
+      "message": "Force-pushing rewrites shared history.",
+      "suggest": "git push --force-with-lease",
+      "span": {
+        "start_line": 9,
+        "end_line": 14
+      }
+    },
+    {
+      "index": 1,
+      "id": "tests-via-runner",
+      "kind": "command",
+      "match": {
+        "command": [
+          "go",
+          "test"
+        ],
+        "align": "subsequence",
+        "args_any": [],
+        "args_all": [],
+        "unless": [],
+        "backgrounded": false,
+        "shells": []
+      },
+      "action": "deny",
+      "mode": "confirm",
+      "message": "Run tests through the task runner.",
+      "suggest": "",
+      "window_seconds": 30,
+      "delay_seconds": 10,
+      "span": {
+        "start_line": 15,
+        "end_line": 18
+      }
+    },
+    {
+      "index": 2,
+      "id": "git-status-ok",
+      "kind": "command",
+      "match": {
+        "command": [
+          "git",
+          "status"
+        ],
+        "align": "exact",
+        "args_any": [],
+        "args_all": [],
+        "unless": [],
+        "backgrounded": false,
+        "shells": []
+      },
+      "action": "allow",
+      "mode": "enable",
+      "message": "",
+      "suggest": "",
+      "span": {
+        "start_line": 19,
+        "end_line": 23
+      }
+    }
+  ],
+  "path_rules": [
+    {
+      "index": 0,
+      "id": "vendored",
+      "kind": "path",
+      "match": {
+        "path": [
+          "vendor/",
+          "@submodules"
+        ]
+      },
+      "action": "deny",
+      "mode": "enable",
+      "message": "Vendored code is not edited here.",
+      "suggest": "",
+      "span": {
+        "start_line": 26,
+        "end_line": 29
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ctxloom.dev/ltk/schemas/config-validate.schema.json",
+  "title": "ltk config validate --format json",
+  "description": "Whether the nearest config loads, and every problem it holds. The command exits 0 when valid and 48 when not.",
+  "type": "object",
+  "required": ["format", "config_path", "valid", "problems"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "description": "This answer's format generation.",
+      "const": 1
+    },
+    "config_path": {
+      "description": "The config found, null when none was (nothing is gated, and that is valid).",
+      "type": ["string", "null"]
+    },
+    "valid": { "type": "boolean" },
+    "problems": {
+      "description": "All of them, in the order the file reads them.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/problem" }
+    }
+  },
+  "$defs": {
+    "problem": {
+      "type": "object",
+      "required": ["code", "path", "line", "column", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "Stable; listed in docs/codes.md.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "rule_id": {
+          "description": "The id of the rule it is in, when it is in one that has an id.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Where in the document: rules[1].match.command[0], defaults.shell, schema_version.",
+          "type": "string"
+        },
+        "line": { "description": "1-based.", "type": "integer", "minimum": 1 },
+        "column": { "description": "1-based.", "type": "integer", "minimum": 1 },
+        "message": { "type": "string" },
+        "fix": { "description": "What to write instead, when there is one.", "type": "string" }
+      }
+    }
+  }
+}

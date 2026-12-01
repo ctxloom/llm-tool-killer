@@ -1,0 +1,87 @@
+# ltk's problem codes
+
+The `code` of each problem `ltk config validate` lists (`problems[].code`),
+and of each error the config verbs answer with. A code is **stable**: it is
+never renamed or reused, and a new check gets a new code. The messages are
+English and may be reworded; a client keys on the code.
+
+A problem also carries `path` (where in the document: `rules[1].match.command[0]`,
+`defaults.shell`, `schema_version`), `line` and `column` (1-based; where the file
+has nothing for an absent field, the nearest place it has, the rule's own),
+`rule_id` (the id of the rule it is in, when it has one), `message` and `fix`
+(what to write instead, when there is one). Problems come in the order the file
+reads them. The answer's JSON Schema is
+`crates/core/application/guard-application/schemas/config-validate.schema.json`.
+
+## What a document that does not read, or does not fit, says
+
+These are found on the YAML as a whole, every one of them listed. A document
+with an unknown or removed key, or a stamp that is no integer, does not decode,
+so the problems of its rules' values (the next section) are listed once those
+are mended.
+
+| Code | Message | Fix |
+|---|---|---|
+| `rules-config-yaml` | not YAML this reader takes: <ext_err_txt> | Fix the YAML at the line named, then run the command again. |
+| `rules-config-root-not-a-mapping` | the root must be a mapping, stamped with its format version |  |
+| `rules-config-version-not-an-integer` | `<key>` must be a non-negative integer, not "<text>" |  |
+| `rules-config-too-new` | version <found> was written by a newer build; this build reads up to version <current> |  |
+| `rules-config-too-old` | version <found> is older than this build migrates; the oldest it reads is version <oldest> |  |
+| `rules-config-decode` | the document does not decode: <ext_err_txt> | A list key takes a YAML list (`path: ['*.rs']`, `command: [git, push]`); a single-value key takes one value. |
+| `rules-config-unknown-key` | unknown key `<key>`; the keys allowed there are <expected> | `version` at the top: the format generation is written `schema_version: 1`; any other key: check its spelling, or remove it |
+
+## The removed forms
+
+A shape the language once had, refused with the line that replaces it.
+
+| Code | Message | Fix |
+|---|---|---|
+| `command-rules-removed-unless-arg-contains` | removed: use unless with a regex shape, e.g. unless: ['.+@.+'] | write `unless: ['.+@.+']`, a regex shape |
+| `command-rules-removed-min-operands` | removed: append one '.*' operand pattern to match.command per required operand | append one `.*` pattern to `match.command` for each operand required |
+| `command-rules-removed-match-path` | removed: a file-edit rule is its own kind; move this rule under path_rules | move the rule under `path_rules:` |
+| `command-rules-removed-scalar-command` | removed: the scalar form is gone; write match.command as a list, e.g. [go, test] | write `match.command` as a list, e.g. `[go, test]` |
+
+## What a rule or a default gets wrong
+
+Every one is listed, a rule's several included, once the document decodes.
+
+| Code | Message | Fix |
+|---|---|---|
+| `command-rules-missing-id` | missing id | give the rule an `id:`, unique across rules and path_rules |
+| `command-rules-duplicate-id` | duplicate rule id | rename one of the rules: an id is unique across rules and path_rules |
+| `command-rules-invalid-action` | invalid action (want allow or deny): <value> | write `action: deny` or `action: allow` |
+| `command-rules-invalid-mode` | invalid mode (want enable, confirm, or disable): <value> | write `mode: enable`, `mode: confirm` or `mode: disable` |
+| `command-rules-no-conditions` | match has no conditions | give the match at least one condition: `command`, `args_any`, `args_all`, `unless`, `shells` or `backgrounded: true` (a path rule: `path`) |
+| `command-rules-invalid-shell` | unknown shell <value> | name a shell ltk knows: sh, bash, zsh, mksh, pwsh or cmd |
+| `command-rules-invalid-glob` | invalid glob: <pattern> | write a doublestar glob (`*`, `?`, `[..]`, a brace group for alternatives, `**`); a trailing `/` means the whole subtree |
+| `command-rules-empty-pattern` | empty pattern | remove the empty entry, or write the pattern it should be |
+| `command-rules-pattern-too-long` | invalid pattern: longer than <max> bytes | shorten the pattern, or split it across entries |
+| `command-rules-invalid-pattern` | invalid pattern <pattern>: <ext_err_txt> (RE2 has no lookaround or backreferences; express a negation with unless or an allow rule above the deny) | write an RE2 pattern: no lookaround and no backreferences; express a negation with `unless` or an allow rule above the deny |
+| `command-rules-option-in-command` | option pattern in match.command; operands only — put options in args_all/args_any/unless: <pattern> | move the option into `args_all`, `args_any` or `unless`; `match.command` takes the program and its operands |
+| `command-rules-args-on-allow` | args_any/args_all on an allow rule: a position-blind positive predicate widens what the allow clears; allows are purely positional (match.command), narrowed only by unless | move the condition into `unless`, or make the rule a deny |
+| `command-rules-invalid-alignment` | invalid align (want prefix, exact, or subsequence): <value> | write `align: prefix`, `exact` or `subsequence` |
+| `command-rules-alignment-for-action` | align does not suit the action: allow takes prefix or exact, deny takes subsequence: <align> on <action> | an allow takes `prefix` or `exact`; a deny takes `subsequence` |
+| `command-rules-alignment-needs-command` | align needs match.command | add `match.command`, or remove `align` |
+| `command-rules-deny-unexplained` | a deny rule needs a message (or a suggest) — without one the agent is told "deny" with no reason and no alternative | add a `message:` saying why, and a `suggest:` giving the alternative |
+| `command-rules-confirm-needs-window` | mode confirm needs a window; set window_seconds or defaults.repeat_window_seconds | set `window_seconds:` on the rule, or `defaults.repeat_window_seconds:` |
+| `command-rules-confirm-window-too-long` | confirm window exceeds the maximum of <max> seconds: <window> | use a window of 30 seconds or less |
+| `command-rules-delay-not-below-window` | delay_seconds must be less than the confirm window: <delay> >= <window> | make `delay_seconds` smaller than the window |
+| `command-rules-not-an-integer` | not a decimal integer: <text> (write seconds in decimal, with no leading zero) | write the seconds in decimal, with no leading zero: `30`, not `030` |
+
+## The error `config show` declines with
+
+`ltk config show` has no effective rules to show for a config that holds
+problems. It answers with the error envelope (`{code, args, message, fix?}`
+on stderr, exit 48), and `ltk config validate` lists them.
+
+| Code | Message | Fix |
+|---|---|---|
+| `guard-application-config-invalid` | the config <path> holds <count> problem(s), so it has no effective rules to show | run `ltk config validate` to list them, with the line each is on |
+
+## Exit codes
+
+| Exit | Meaning |
+|---|---|
+| 0 | the answer was given (`validate`: the config is valid, or there is none) |
+| 32 | something broke: the config could not be read |
+| 48 | the state or the request forbids it: `validate` of a config with problems (after its answer), `show` of one, a `--format` the verbs do not speak |

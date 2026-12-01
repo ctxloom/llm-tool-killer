@@ -103,6 +103,31 @@ divergences:
       - ["-hv"]
       - ["-vh"]
       - ["--format", "json", "help", "bogus"]
+  - id: config-commands
+    ruling: "the extension's requests L1 (config show) and L2 (config validate), plan 2026-11-30"
+    go: "No `config` command: the root's help does not list it."
+    rust: "`config show` and `config validate` answer the effective rules and every problem of the nearest config as JSON (format 1, with committed JSON Schemas) or text, in the family's conventions (exit 48 when invalid, the error envelope); the root's help lists `config`."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."
