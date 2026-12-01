@@ -529,7 +529,7 @@ pub fn run(
             err,
         ),
         Command::ManageStatus => Format::chosen(asked, context.stdout)
-            .and_then(|format| manage::status(wiring.manage, format, out)),
+            .and_then(|format| manage::status(wiring.manage, catalog, format, out)),
         Command::Capabilities => Format::chosen(asked, context.stdout)
             .and_then(|format| capabilities::run(context, wiring, format, out)),
     };

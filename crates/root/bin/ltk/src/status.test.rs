@@ -8,7 +8,9 @@ use std::path::Path;
 use file_system::{Fs, Perms};
 use serde_json::{json, Value};
 
-use super::{run_in, Ran, Temp};
+use std::process::Command;
+
+use super::{binary, run_in, Isolated, Ran, Temp};
 
 fn fs(dir: &Path) -> file_system::Os {
     file_system::Os::new(os::host(), dir).expect("a directory")
@@ -21,6 +23,24 @@ fn put(root: &Path, rel: &str, text: &str) {
         .expect("a directory");
     fs.write_atomic(&path, text.as_bytes(), Perms::Exact(os::Mode::FILE))
         .expect("a file");
+}
+
+/// `ltk args` in `work/proj`, HOME `work/home`: a project and a user's own
+/// home that are two places.
+fn apart(work: &Path, args: &[&str]) -> Ran {
+    let fs = fs(work);
+    for dir in ["proj", "home"] {
+        fs.create_dir_all(&work.join(dir), os::Mode::DIR)
+            .expect("a directory");
+    }
+    Ran::of(
+        Command::new(binary())
+            .args(args)
+            .current_dir(work.join("proj"))
+            .isolated(work.join("home"))
+            .output()
+            .expect("ltk runs"),
+    )
 }
 
 /// The JSON `ltk args` answered.
@@ -46,7 +66,7 @@ const OLD_MATCHER: &str = r#"{"hooks": {"PreToolUse": [{"matcher": "Bash", "hook
 #[test]
 fn test_a_project_with_no_hook_reports_nothing_installed_in_either_file() {
     let temp = Temp::new();
-    let status = json_of(&run_in(temp.path(), STATUS));
+    let status = json_of(&apart(temp.path(), STATUS));
     assert_eq!(status["format"], 1);
     let project = entry(&status, "project");
     assert_eq!(
@@ -66,7 +86,7 @@ fn test_a_project_with_no_hook_reports_nothing_installed_in_either_file() {
     assert_eq!(
         user["file"],
         temp.path()
-            .join(".claude/settings.json")
+            .join("home/.claude/settings.json")
             .display()
             .to_string()
     );
@@ -76,8 +96,8 @@ fn test_a_project_with_no_hook_reports_nothing_installed_in_either_file() {
 #[test]
 fn test_what_install_wrote_is_reported_installed_current_and_ltks() {
     let temp = Temp::new();
-    put(temp.path(), ".claude/placeholder", "");
-    let installed = run_in(
+    put(temp.path(), "proj/.claude/placeholder", "");
+    let installed = apart(
         temp.path(),
         &[
             "manage",
@@ -89,13 +109,13 @@ fn test_what_install_wrote_is_reported_installed_current_and_ltks() {
         ],
     );
     assert_eq!(installed.code, 0, "{}", installed.stderr);
-    let project = entry(&json_of(&run_in(temp.path(), STATUS)), "project");
+    let project = entry(&json_of(&apart(temp.path(), STATUS)), "project");
     assert_eq!(project["installed"], true);
     assert_eq!(project["command"], "ltk evaluate --config .ltk/config.yaml");
     assert_eq!(project["matcher_current"], true);
     assert_eq!(project["source"], "ltk");
     // A global install is the user's file, and not the project's.
-    let global = run_in(
+    let global = apart(
         temp.path(),
         &[
             "manage",
@@ -108,7 +128,7 @@ fn test_what_install_wrote_is_reported_installed_current_and_ltks() {
         ],
     );
     assert_eq!(global.code, 0, "{}", global.stderr);
-    let user = entry(&json_of(&run_in(temp.path(), STATUS)), "user");
+    let user = entry(&json_of(&apart(temp.path(), STATUS)), "user");
     assert_eq!(
         (user["installed"].clone(), user["command"].clone()),
         (json!(true), json!("ltk evaluate"))

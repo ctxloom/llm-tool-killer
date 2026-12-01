@@ -149,6 +149,35 @@ divergences:
     ruling: "S7 (manage): a reader that recurses is bounded well within its stack"
     go: "A settings document may nest ten thousand levels deep."
     rust: "It may nest a thousand; more is refused as `exceeded max depth`, Go's own words."
+  - id: manage-status-and-capabilities-commands
+    ruling: "plan L7 (`manage status`) and L8 (`capabilities`), the extension's requests"
+    go: "No `capabilities` command, and `manage` has `install` and `uninstall` only: the root's help and `manage`'s do not list them."
+    rust: "`capabilities` prints what this ltk can do, and `manage status` reports what each engine's settings hold for ltk's hook; both read only, and both answer in the family's JSON (`format: 1`). The root's help lists the first, `manage`'s the second."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
+    manage:
+      - args/no-subcommand
+      - args/bad-subcommand
+      - args/help-manage
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."

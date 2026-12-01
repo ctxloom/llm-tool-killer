@@ -70,8 +70,8 @@ impl Engine for ClaudeCode {
         settings::uninstall(settings, command)
     }
 
-    fn status(&self, _settings: &[u8]) -> Result<Option<HookStatus>, EngineError> {
-        todo!()
+    fn status(&self, settings: &[u8]) -> Result<Option<HookStatus>, EngineError> {
+        settings::status(settings)
     }
 }
 

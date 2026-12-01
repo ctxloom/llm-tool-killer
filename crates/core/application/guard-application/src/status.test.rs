@@ -105,16 +105,21 @@ fn tree(files: &[(&str, &str)]) -> Rooted {
 }
 
 fn asked(fs: &Rooted, engines: &[&dyn Engine], home: Option<&Path>) -> Status {
-    status(&Services {
-        fs,
-        engines,
-        rules: &NoRules,
-        starters: Starters {
-            defaults: "",
-            empty: "",
+    let catalog =
+        presentation::Catalog::en_us(&[guard_ports::EN_US, crate::EN_US]).expect("catalog");
+    status(
+        &Services {
+            fs,
+            engines,
+            rules: &NoRules,
+            starters: Starters {
+                defaults: "",
+                empty: "",
+            },
+            home,
         },
-        home,
-    })
+        &|why| catalog.message(why),
+    )
 }
 
 /// Everything under the tree, with each file's bytes.

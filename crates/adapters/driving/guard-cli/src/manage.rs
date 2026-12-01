@@ -32,9 +32,47 @@ pub(crate) fn run(
 
 /// `manage status` in `format`: JSON, or a line for each file.
 pub(crate) fn status(
-    _services: &Services<'_>,
-    _format: Format,
-    _out: &mut dyn Write,
+    services: &Services<'_>,
+    catalog: &Catalog,
+    format: Format,
+    out: &mut dyn Write,
 ) -> Result<(), CliError> {
-    todo!()
+    let answer = guard_application::status(services, &|why| catalog.message(why));
+    match format {
+        Format::Json => presentation::write_json(out, &answer),
+        _ => out.write_all(text_of(&answer).as_bytes()),
+    }
+    .map_err(output_failed)
+}
+
+/// A line for each file: where, and what it holds for ltk's hook.
+fn text_of(answer: &guard_application::Status) -> String {
+    let mut text = String::new();
+    for engine in &answer.engines {
+        let scope = match engine.scope {
+            guard_application::FileScope::Project => "project",
+            guard_application::FileScope::User => "user",
+        };
+        let said = match (&engine.error, &engine.command) {
+            (Some(error), _) => format!("cannot be read: {error}"),
+            (None, None) => "no hook".to_string(),
+            (None, Some(command)) => format!(
+                "{command} ({}matcher, written by {})",
+                if engine.matcher_current == Some(true) {
+                    "current "
+                } else {
+                    "STALE "
+                },
+                engine.source.unwrap_or("other")
+            ),
+        };
+        text.push_str(&format!(
+            "{} {scope} {}: {said}\n",
+            engine.engine, engine.file
+        ));
+    }
+    if text.is_empty() {
+        text.push_str("no engine\n");
+    }
+    text
 }

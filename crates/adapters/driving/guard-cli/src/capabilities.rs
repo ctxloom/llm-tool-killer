@@ -9,7 +9,9 @@ use std::io::Write;
 use serde::Serialize;
 
 use crate::companion::Format;
-use crate::{CliError, Context, Wiring};
+use command_graph::Shell;
+
+use crate::{output_failed, CliError, Context, Wiring};
 
 /// The answer's format generation.
 pub(crate) const FORMAT: u32 = 1;
@@ -73,19 +75,24 @@ pub(crate) struct Capabilities {
 }
 
 /// What this binary can do, as `context` and `wiring` say it.
-pub(crate) fn capabilities(_context: &Context, _wiring: &Wiring<'_>) -> Capabilities {
+pub(crate) fn capabilities(context: &Context, wiring: &Wiring<'_>) -> Capabilities {
     Capabilities {
         format: FORMAT,
-        ltk_version: String::new(),
-        config_schema_versions: Vec::new(),
+        ltk_version: context.version.to_string(),
+        config_schema_versions: wiring.schemas.generations().collect(),
         commands: TABLE.iter().map(|row| row.command.join(" ")).collect(),
         formats: FORMATS.to_vec(),
-        engines: Vec::new(),
-        shells: Vec::new(),
+        engines: wiring
+            .manage
+            .engines
+            .iter()
+            .map(|engine| engine.name().to_string())
+            .collect(),
+        shells: Shell::ALL.iter().map(|shell| shell.name()).collect(),
         features: TABLE
             .iter()
             .filter_map(|row| row.feature)
-            .map(|name| (name, false))
+            .map(|name| (name, true))
             .collect(),
     }
 }
@@ -94,11 +101,41 @@ pub(crate) fn capabilities(_context: &Context, _wiring: &Wiring<'_>) -> Capabili
 pub(crate) fn run(
     context: &Context,
     wiring: &Wiring<'_>,
-    _format: Format,
-    _out: &mut dyn Write,
+    format: Format,
+    out: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let _ = capabilities(context, wiring);
-    todo!()
+    let answer = capabilities(context, wiring);
+    match format {
+        Format::Json => presentation::write_json(out, &answer),
+        _ => out.write_all(text_of(context, &answer).as_bytes()),
+    }
+    .map_err(output_failed)
+}
+
+/// The answer as lines: the program and its version, then each list.
+fn text_of(context: &Context, answer: &Capabilities) -> String {
+    let versions: Vec<String> = answer
+        .config_schema_versions
+        .iter()
+        .map(u32::to_string)
+        .collect();
+    let features: Vec<&str> = answer
+        .features
+        .iter()
+        .filter(|(_, on)| **on)
+        .map(|(name, _)| *name)
+        .collect();
+    format!(
+        "{} {}\ncommands: {}\nformats: {}\nengines: {}\nshells: {}\nconfig schema versions: {}\nfeatures: {}\n",
+        context.program,
+        answer.ltk_version,
+        answer.commands.join(", "),
+        answer.formats.join(", "),
+        answer.engines.join(", "),
+        answer.shells.join(", "),
+        versions.join(", "),
+        features.join(", ")
+    )
 }
 
 #[cfg(test)]

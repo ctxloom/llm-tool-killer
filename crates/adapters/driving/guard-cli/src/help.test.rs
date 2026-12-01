@@ -47,7 +47,8 @@ fn theirs(name: &str, short: &str) -> Spec<Option<crate::Action>> {
 /// order Go adds them.
 fn go_tree() -> Spec<Option<crate::Action>> {
     let mut root = ours(&crate::commands("ltk"));
-    root.commands.retain(|command| command.usage != "config");
+    root.commands
+        .retain(|command| command.usage != "config" && command.usage != "capabilities");
     root.commands.splice(
         0..0,
         [

@@ -271,7 +271,8 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
             "no-completion-command",
             "no-write-upgrades-flag",
             "commands-not-yet-ported",
-            "config-schema-command"
+            "config-schema-command",
+            "manage-status-and-capabilities-commands"
         ])
     );
     assert_eq!(

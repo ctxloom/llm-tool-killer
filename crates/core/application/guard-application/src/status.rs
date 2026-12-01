@@ -2,9 +2,14 @@
 //! project and in the user's own, as `manage install` would write it. It
 //! reads and writes nothing: no file is made, not a directory, not a lock.
 
+use std::io::ErrorKind;
+use std::path::Path;
+
+use coded_diagnostic::Diagnostic;
+use guard_ports::{Engine, HookSource, HookStatus};
 use serde::Serialize;
 
-use crate::Services;
+use crate::{ManageError, Services};
 
 /// The answer's format generation.
 pub const FORMAT: u32 = 1;
@@ -48,9 +53,68 @@ pub struct Status {
     pub engines: Vec<EngineStatus>,
 }
 
-/// What every engine's settings, the project's and then the user's, hold.
-pub fn status(_services: &Services<'_>) -> Status {
-    todo!()
+/// What every engine's settings, the project's and then the user's, hold;
+/// `say` words an engine's or a file's refusal, which is reported beside the
+/// file rather than stopping the rest. The user's file of an engine is left
+/// out when no home is known.
+pub fn status(services: &Services<'_>, say: &dyn Fn(&dyn Diagnostic) -> String) -> Status {
+    let mut engines = Vec::new();
+    for engine in services.engines.iter().copied() {
+        for (scope, global) in [(FileScope::Project, false), (FileScope::User, true)] {
+            let Ok(path) = engine.settings_path(Path::new("."), global, services.home) else {
+                continue;
+            };
+            let mut report = EngineStatus {
+                engine: engine.name().to_string(),
+                file: path.display().to_string(),
+                scope,
+                installed: false,
+                command: None,
+                matcher_current: None,
+                source: None,
+                error: None,
+            };
+            match hook_in(services, engine, &path) {
+                Ok(Some(hook)) => {
+                    report.installed = true;
+                    report.command = Some(hook.command);
+                    report.matcher_current = Some(hook.matcher_current);
+                    report.source = Some(match hook.source {
+                        HookSource::Ltk => "ltk",
+                        HookSource::Other => "other",
+                    });
+                }
+                Ok(None) => {}
+                Err(why) => report.error = Some(say(&*why)),
+            }
+            engines.push(report);
+        }
+    }
+    Status {
+        format: FORMAT,
+        engines,
+    }
+}
+
+/// The hook `engine`'s settings at `path` hold, none when there is no file.
+fn hook_in(
+    services: &Services<'_>,
+    engine: &dyn Engine,
+    path: &Path,
+) -> Result<Option<HookStatus>, Box<dyn Diagnostic>> {
+    let bytes = match services.fs.read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => {
+            return Err(Box::new(ManageError::ReadSettings {
+                path: path.display().to_string(),
+                ext_err_txt: e.to_string(),
+            }))
+        }
+    };
+    engine
+        .status(&bytes)
+        .map_err(|e| Box::new(e) as Box<dyn Diagnostic>)
 }
 
 #[cfg(test)]

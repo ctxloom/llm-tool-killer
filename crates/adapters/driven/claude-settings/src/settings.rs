@@ -2,7 +2,7 @@
 //! document, and its removal, as Go ltk 0.7 does them over the untyped
 //! document: everything else in it is kept as it was.
 
-use guard_ports::{EngineError, Installed, MatcherUpgrade, Uninstalled};
+use guard_ports::{EngineError, HookSource, HookStatus, Installed, MatcherUpgrade, Uninstalled};
 use std::collections::BTreeMap;
 
 use crate::json::{self, Json};
@@ -192,4 +192,60 @@ fn remove_entries(pre: Vec<Json>, command: &str) -> (Vec<Json>, bool) {
         kept.push(entry);
     }
     (kept, removed)
+}
+
+/// Whether `command` is ltk evaluating: a program whose file name is `ltk`
+/// (a path to it too), then `evaluate`, then whatever flags.
+fn is_ltk(command: &str) -> bool {
+    let mut words = command.split_whitespace();
+    let program = words.next().unwrap_or_default();
+    let name = program.rsplit(['/', '\\']).next().unwrap_or_default();
+    let name = name.strip_suffix(".exe").unwrap_or(name);
+    name == "ltk" && words.next() == Some("evaluate")
+}
+
+/// Whether `entry` is exactly what [`install`] writes: a matcher and the one
+/// command hook, and nothing else in either.
+fn written_by_install(entry: &Json) -> bool {
+    let keys = |value: &Json, keys: [&str; 2]| {
+        value
+            .as_object()
+            .is_some_and(|map| map.len() == 2 && keys.iter().all(|key| map.contains_key(*key)))
+    };
+    let [only] = inner(entry).map(Vec::as_slice).unwrap_or_default() else {
+        return false;
+    };
+    keys(entry, [HOOKS, MATCHER])
+        && entry.get(MATCHER).and_then(Json::as_str).is_some()
+        && keys(only, ["type", COMMAND])
+        && only.get("type").and_then(Json::as_str) == Some("command")
+}
+
+/// What `existing` holds for ltk's hook: the first PreToolUse command hook
+/// that is ltk evaluating, its command, whether its entry's matcher is the
+/// one [`install`] writes and whether the entry is written the way install
+/// writes it. Nothing is changed, and a document install would refuse is
+/// refused.
+pub(crate) fn status(existing: &[u8]) -> Result<Option<HookStatus>, EngineError> {
+    let Some(settings) = decode(existing)? else {
+        return Ok(None);
+    };
+    let hooks = child_map(&settings, HOOKS)?;
+    let pre = child_array(&hooks, PRE_TOOL_USE)?;
+    let wanted = matcher();
+    Ok(pre.iter().find_map(|entry| {
+        let command = inner(entry)?
+            .iter()
+            .filter_map(|hook| hook.get(COMMAND).and_then(Json::as_str))
+            .find(|command| is_ltk(command))?;
+        Some(HookStatus {
+            command: command.to_string(),
+            matcher_current: entry.get(MATCHER).and_then(Json::as_str) == Some(wanted.as_str()),
+            source: if written_by_install(entry) {
+                HookSource::Ltk
+            } else {
+                HookSource::Other
+            },
+        })
+    }))
 }
