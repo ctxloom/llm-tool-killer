@@ -18,7 +18,6 @@ struct Go {
     id: String,
     command: String,
     shell: Option<String>,
-    needs: Option<String>,
     code: i32,
     json: String,
     text: String,
@@ -137,9 +136,6 @@ fn test_check_answers_as_go_does_for_every_recorded_case_but_the_divergences() {
     let mut stale = Vec::new();
     let mut compared = 0;
     for case in recorded() {
-        if case.needs.is_some() {
-            continue;
-        }
         compared += 1;
         match (difference(&case), listed.contains(&key(&case))) {
             (Some(why), false) => unexpected.push(format!("{}: {why}", key(&case))),
@@ -157,15 +153,6 @@ fn test_check_answers_as_go_does_for_every_recorded_case_but_the_divergences() {
         stale,
         Vec::<String>::new(),
         "divergences that no longer differ"
-    );
-}
-
-#[test]
-fn test_the_cases_that_need_wrappers_or_frontends_are_held_back_not_dropped() {
-    let held: BTreeSet<String> = recorded().into_iter().filter_map(|c| c.needs).collect();
-    assert_eq!(
-        held,
-        BTreeSet::from(["frontends".to_string(), "wrappers".to_string()])
     );
 }
 

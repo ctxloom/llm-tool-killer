@@ -9,6 +9,7 @@ mod answers;
 mod check;
 mod decide;
 mod error;
+mod frontends;
 pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
 mod schema_check;
@@ -23,6 +24,7 @@ pub use decide::{Decider, Force, Target, Verdict};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{
-    ConfigInvalid, InternalError, NoFrontend, Refused, UnknownHostShell, UnknownShell, EN_US,
+    ConfigInvalid, InternalError, Refused, UnknownHostShell, UnknownShell, UnsupportedShell, EN_US,
 };
+pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
 pub use shellenv::shell_from_path;

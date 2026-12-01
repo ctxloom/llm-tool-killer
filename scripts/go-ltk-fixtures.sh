@@ -42,6 +42,9 @@
 # Go ltk runs in a temporary directory that is its HOME and its working
 # directory, so no config of this machine's is read and nothing is written
 # outside it.
+# crates/adapters/driven/pwsh-frontend/fixtures/go/parse-script.ps1
+#       the PowerShell program Go ltk's pwsh frontend parses with, byte for
+#       byte (its `parseScript` constant), extracted from Go's source.
 # The rule-language and matcher fixtures come from Go's own code:
 # scripts/go-rules/*_test.go, laid into the Go checkout's
 # internal/ltk/rules, scripts/go-scm/scm_dump_test.go into its
@@ -291,6 +294,12 @@ cp "$work/rules/decisions.jsonl" "$work/rules/submodules.jsonl" "$work/rules/glo
 cp "$work/scm/gitmodules.jsonl" "$gitmodules_fixtures/go/gitmodules.jsonl"
 cp "$work/posix/lowering.jsonl" "$posix_fixtures/go/lowering.jsonl"
 cp "$work/no-config-note.txt" "$rules_fixtures/go/no-config-note.txt"
+# Go's raw string: the line after the opening backtick up to the one holding
+# the closing backtick alone, the first line break included.
+pwsh_fixtures=$top/crates/adapters/driven/pwsh-frontend/fixtures/go
+mkdir -p "$pwsh_fixtures"
+awk '/^const parseScript = `$/ { found = 1; print ""; next } found && $0 == "`" { exit } found { print }' \
+    "$go_checkout/internal/ltk/frontend/pwsh/pwsh.go" > "$pwsh_fixtures/parse-script.ps1"
 
 mkdir -p "$fixtures"
 cp "$work/loadout.yaml.out" "$fixtures/loadout.yaml"

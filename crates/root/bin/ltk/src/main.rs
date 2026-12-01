@@ -20,6 +20,8 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         rules_config::EN_US,
         gitmodules::EN_US,
         posix_frontend::EN_US,
+        cmd_frontend::EN_US,
+        pwsh_frontend::EN_US,
         guard_application::EN_US,
     ])
 }
@@ -87,15 +89,23 @@ fn main() -> ExitCode {
     let source = rules_config::FsConfigSource::new(&fs);
     let submodules = gitmodules::FsSubmodules::new(&fs);
     let environment = system::ProcessEnvironment::new(fs.clone());
-    let posix = posix_frontend::PosixFrontend::new(system::ProcessEnvironment::new(fs.clone()));
-    // S4's wrappers, and the cmd and pwsh frontends, join here.
-    let frontends: [&dyn guard_ports::Frontend; 1] = [&posix];
+    // The frontends, one per family of dialects, and the wrapper expander
+    // over them: bash -c, eval, env, timeout, cmd /c, pwsh -Command, ...
+    let mut frontends = guard_application::Frontends::new();
+    frontends.register(Box::new(posix_frontend::PosixFrontend::new(
+        system::ProcessEnvironment::new(fs.clone()),
+    )));
+    frontends.register(Box::new(cmd_frontend::CmdFrontend::new()));
+    frontends.register(Box::new(pwsh_frontend::PwshFrontend::new(
+        pwsh_frontend::ProcessRunner::new(Box::new(fs.clone()), std::env::vars_os().collect()),
+    )));
+    let registry: [&dyn guard_ports::Frontend; 1] = [&frontends];
     let wiring = guard_cli::Wiring {
         config: &source,
         rules: &source,
         submodules: &submodules,
-        frontends: &frontends,
-        wrappers: &guard_ports::NoWrappers,
+        frontends: &registry,
+        wrappers: &frontends,
         environment: &environment,
         schemas: &ConfigSchemas,
     };

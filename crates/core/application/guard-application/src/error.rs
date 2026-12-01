@@ -56,29 +56,6 @@ impl Diagnostic for UnknownShell {
     }
 }
 
-/// No frontend parses the dialect, so the command is decided as one that
-/// does not parse.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct NoFrontend {
-    pub shell: String,
-}
-
-impl fmt::Display for NoFrontend {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        coded_diagnostic::display(self, f)
-    }
-}
-
-impl Diagnostic for NoFrontend {
-    fn code(&self) -> &str {
-        code!("no-frontend")
-    }
-
-    fn args(&self) -> Vec<(&str, Arg)> {
-        vec![("shell", Arg::Str(self.shell.clone()))]
-    }
-}
-
 /// A warning: `$SHELL` names a shell with no dialect here, so the command
 /// was parsed as the fallback.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -136,6 +113,28 @@ impl Diagnostic for InternalError {
     }
 }
 
+/// No frontend is registered for a dialect (Go's `ErrUnsupportedShell`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnsupportedShell {
+    pub shell: command_graph::Shell,
+}
+
+impl fmt::Display for UnsupportedShell {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for UnsupportedShell {
+    fn code(&self) -> &str {
+        code!("unsupported-shell")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![("shell", Arg::Str(self.shell.name().to_string()))]
+    }
+}
+
 /// Why a use case gave no answer: it failed (something broke), or it
 /// declined (the state forbids it).
 #[derive(Debug)]
@@ -161,12 +160,12 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         Box::new(UnknownShell {
             value: "fish".to_string(),
         }),
-        Box::new(NoFrontend {
-            shell: "pwsh".to_string(),
-        }),
         Box::new(UnknownHostShell {
             value: "/usr/bin/fish".to_string(),
             parsed_as: "bash".to_string(),
+        }),
+        Box::new(UnsupportedShell {
+            shell: command_graph::Shell::Cmd,
         }),
         Box::new(InternalError {
             subject: "git push".to_string(),

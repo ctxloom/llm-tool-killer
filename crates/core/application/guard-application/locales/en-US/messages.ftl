@@ -7,7 +7,8 @@ config-invalid-fix = run `ltk config validate` to list them, with the line each 
 
 unknown-shell = unknown --shell { $value } (known: { $known })
 unknown-shell-fix = write one of the known dialects, or leave --shell out to follow the config and $SHELL
-no-frontend = no frontend parses { $shell } commands
 unknown-host-shell = $SHELL is { $value }, a shell ltk has no dialect for; the command was parsed as { $parsed_as }
 unknown-host-shell-fix = set `defaults.shell` in the config, or pass --shell, to name the dialect
 internal-error = internal error while analyzing { $subject }: { $detail }; recovered and { $outcome } this action. This is an ltk bug, not a problem with the command; please report it.
+# Go ltk 0.7's (internal/ltk/frontend/frontend.go: ErrUnsupportedShell, `%w: %q`).
+unsupported-shell = unsupported shell: "{ $shell }"

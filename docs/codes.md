@@ -106,7 +106,7 @@ stderr, and refuses with the error envelope.
 |---|---|---|
 | `guard-application-unknown-host-shell` | $SHELL is <value>, a shell ltk has no dialect for; the command was parsed as <parsed_as> | set `defaults.shell` in the config, or pass --shell, to name the dialect |
 | `guard-application-internal-error` | internal error while analyzing <subject>: <detail>; recovered and <outcome> this action. This is an ltk bug, not a problem with the command; please report it. |  |
-| `guard-application-no-frontend` | no frontend parses <shell> commands (the command is decided as one that does not parse; this is the parse error's text) |  |
+| `guard-application-unsupported-shell` | unsupported shell: "<shell>" (no frontend reads the dialect; the command is decided as one that does not parse) |  |
 | `guard-application-unknown-shell` | unknown --shell <value> (known: <known>) | write one of the known dialects, or leave --shell out to follow the config and $SHELL |
 | `guard-cli-check-needs-target` | check needs a target: --command <command> or --path <file> |  |
 | `guard-cli-check-targets` | --command and --path are mutually exclusive: check one or the other |  |

@@ -6,7 +6,7 @@ use command_rules::{Action, Config, Decision, Denial};
 use guard_ports::config::Words;
 use guard_ports::{Environment, Frontend, WrapperExpander};
 
-use crate::{shell_from_path, InternalError, NoFrontend, UnknownHostShell};
+use crate::{shell_from_path, InternalError, UnknownHostShell, UnsupportedShell};
 
 /// What the decision is of: a shell command, or the file an edit targets.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -144,9 +144,7 @@ impl Decider<'_> {
             Some(frontend) => frontend
                 .parse(shell, command)
                 .map_err(|failure| self.words.message(&*failure.reason)),
-            None => Err(self.words.message(&NoFrontend {
-                shell: shell.name().to_string(),
-            })),
+            None => Err(self.words.message(&UnsupportedShell { shell })),
         };
         let mut script = match parsed {
             Ok(script) => script,

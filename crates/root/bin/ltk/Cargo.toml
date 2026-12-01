@@ -20,6 +20,8 @@ guard-application.workspace = true
 rules-config.workspace = true
 gitmodules.workspace = true
 posix-frontend.workspace = true
+cmd-frontend.workspace = true
+pwsh-frontend.workspace = true
 system.workspace = true
 guard-ports.workspace = true
 file-system.workspace = true
@@ -38,6 +40,9 @@ guard-cli = { workspace = true, features = ["test-support"] }
 command-rules = { workspace = true, features = ["test-support"] }
 guard-application = { workspace = true, features = ["test-support"] }
 rules-config = { workspace = true, features = ["test-support"] }
+cmd-frontend = { workspace = true, features = ["test-support"] }
+pwsh-frontend = { workspace = true, features = ["test-support"] }
+posix-frontend = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true
