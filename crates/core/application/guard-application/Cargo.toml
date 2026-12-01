@@ -11,6 +11,8 @@ publish.workspace = true
 coded-diagnostic.workspace = true
 command-graph.workspace = true
 command-rules.workspace = true
+# Go's %q, as the messages that quote a value write it.
+go-text.workspace = true
 guard-ports.workspace = true
 serde.workspace = true
 # The schema checker the tests (and a binary's acceptance tests) hold answers

@@ -24,6 +24,7 @@ mod cobra;
 mod companion;
 mod config;
 mod error;
+mod evaluate;
 mod help;
 mod schema;
 
@@ -31,7 +32,9 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 
 use guard_ports::config::{ConfigSource, RulesSource, Submodules};
-use guard_ports::{Environment, Frontend, NoWrappers, WrapperExpander};
+use guard_ports::{
+    Environment, Frontend, HookAdapter, HookInput, NoInput, NoWrappers, WrapperExpander,
+};
 use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
@@ -124,6 +127,16 @@ pub enum Command {
     /// Print the JSON Schema of a generation of the config: the one its
     /// `--schema-version` names (read at run), else the current one.
     ConfigSchema { schema_version: Option<String> },
+    /// Decide the payload a hook host sends on stdin, and answer in the
+    /// host's protocol.
+    Evaluate {
+        /// `--config`: the file to read instead of searching for one.
+        config: Option<String>,
+        /// `--shell`: the dialect to parse commands as.
+        shell: Option<String>,
+        /// `--engine`: the host whose protocol it is.
+        engine: String,
+    },
 }
 
 /// What a command found runs: the tree's actions.
@@ -135,6 +148,7 @@ enum Action {
     ConfigValidate,
     Check,
     ConfigSchema,
+    Evaluate,
 }
 
 /// The switch of the commands that read a config: write an older
@@ -212,6 +226,51 @@ unreadable config rather than failing closed. {program} check answers a deny wit
             "check",
             "Check whether a shell command would be allowed (structured output)".to_string(),
             Kind::Runs(Action::Check),
+        )
+    }
+}
+
+/// The host `evaluate` answers when `--engine` is not given: Claude Code,
+/// Go ltk's default.
+const DEFAULT_ENGINE: &str = "claude-code";
+
+/// `evaluate`, Go ltk's command: the hook host's payload on stdin, the
+/// decision in the host's protocol.
+fn evaluate_command() -> Spec<Action> {
+    let text = |name, usage: &str, default| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Text { default },
+    };
+    Spec {
+        long: "Evaluate reads a hook payload (JSON) on stdin and emits an allow/deny decision.
+
+It handles both kinds of payload the editing agent sends:
+
+  \u{2022} a shell command (tool_input.command) \u{2014} parsed and matched against command
+    rules, in the shell the tool implies (or --shell to force one).
+  \u{2022} a file edit (tool_input.file_path) \u{2014} matched against file rules (path_rules):
+    globs, directory subtrees (a trailing slash, e.g. vendor/), and the
+    \"@submodules\" sentinel, which is resolved against this repo's .gitmodules so
+    one rule blocks edits inside every submodule.
+
+A denial is written in the engine's format (for Claude Code, a permissionDecision
+on stdout, exit 0); an allow writes nothing. Intended to be run by the hook, not
+by hand."
+            .to_string(),
+        local: vec![
+            text("config", "path to rules YAML (default: search cwd)", ""),
+            text(
+                "shell",
+                "force a shell dialect, overriding the engine's tool-derived shell",
+                "",
+            ),
+            text("engine", "hook engine adapter", DEFAULT_ENGINE),
+        ],
+        ..command(
+            "evaluate",
+            "Evaluate a hook payload from stdin and emit an allow/deny decision".to_string(),
+            Kind::Runs(Action::Evaluate),
         )
     }
 }
@@ -357,7 +416,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![version, loadout, config, check, help],
+        commands: vec![evaluate_command(), version, loadout, config, check, help],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -402,6 +461,11 @@ pub fn parse(
                     config: values.given("config").map(str::to_string),
                     shell: values.given("shell").map(str::to_string),
                     write_upgrades: values.on(WRITE_UPGRADES),
+                },
+                Action::Evaluate => Command::Evaluate {
+                    config: values.given("config").map(str::to_string),
+                    shell: values.given("shell").map(str::to_string),
+                    engine: values.text("engine").unwrap_or(DEFAULT_ENGINE).to_string(),
                 },
                 Action::ConfigSchema => Command::ConfigSchema {
                     schema_version: values
@@ -496,6 +560,10 @@ pub struct Wiring<'a> {
     pub environment: &'a dyn Environment,
     /// The schemas `config schema` prints.
     pub schemas: &'a dyn Schemas,
+    /// The hook hosts `evaluate` answers, by the name `--engine` takes.
+    pub hooks: &'a [&'a dyn HookAdapter],
+    /// What `evaluate` reads the host's payload from.
+    pub input: &'a dyn HookInput,
 }
 
 impl<'a> Wiring<'a> {
@@ -510,6 +578,8 @@ impl<'a> Wiring<'a> {
             frontends: &[],
             wrappers: &NoWrappers,
             environment: &config::NoConfig,
+            hooks: &[],
+            input: &NoInput,
         }
     }
 }
@@ -558,6 +628,18 @@ pub fn run_with(
                 write_upgrades,
             };
             return check::run(request, asked, context, catalog, wiring, out, err);
+        }
+        Command::Evaluate {
+            config,
+            shell,
+            engine,
+        } => {
+            let args = evaluate::Args {
+                config,
+                shell,
+                engine,
+            };
+            return evaluate::run(args, asked, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),

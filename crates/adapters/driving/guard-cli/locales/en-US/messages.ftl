@@ -21,3 +21,6 @@ output = cannot write the output: { $ext_err_txt }
 config-format = the config commands answer in text or json (--format text, --format json), not { $value }
 check-needs-target = check needs a target: --command <command> or --path <file>
 check-targets = --command and --path are mutually exclusive: check one or the other
+
+# `evaluate` is Go's command; this refusal is this port's own.
+unknown-hook-engine = unknown --engine { $engine }; this ltk answers the hook of: { $known }

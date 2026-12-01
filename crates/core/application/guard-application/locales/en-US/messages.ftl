@@ -11,3 +11,7 @@ no-frontend = no frontend parses { $shell } commands
 unknown-host-shell = $SHELL is { $value }, a shell ltk has no dialect for; the command was parsed as { $parsed_as }
 unknown-host-shell-fix = set `defaults.shell` in the config, or pass --shell, to name the dialect
 internal-error = internal error while analyzing { $subject }: { $detail }; recovered and { $outcome } this action. This is an ltk bug, not a problem with the command; please report it.
+
+## `evaluate`: a call the hook host sent that no rule can be evaluated against.
+ungated-tool = { $program } could not read { $engine } tool { $tool }'s payload — it matched the installed hook but is not in ltk's gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked.
+ungated-tool-fix = add { $tool } to the engine's gated tools and re-run '{ $program } manage install'

@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use file_system::Fs;
-use guard_ports::Environment;
+use guard_ports::{Environment, HookInput};
 
 /// The environment of this process.
 pub struct ProcessEnvironment {
@@ -31,6 +31,17 @@ impl Environment for ProcessEnvironment {
     fn home_of(&self, user: &str) -> Option<String> {
         let passwd = self.fs.read_to_string(Path::new("/etc/passwd")).ok()?;
         home_in(&passwd, user)
+    }
+}
+
+/// The hook's standard input: what the host wrote.
+pub struct ProcessInput;
+
+impl HookInput for ProcessInput {
+    fn read(&self) -> std::io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut bytes)?;
+        Ok(bytes)
     }
 }
 

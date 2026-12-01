@@ -4,9 +4,14 @@
 //! the [`Frontend`] and the [`Environment`] it expands words against.
 
 pub mod config;
+mod hook;
 
 use coded_diagnostic::Diagnostic;
 use command_graph::{Script, Shell};
+
+pub use hook::{
+    HookAdapter, HookInput, HookOutput, HookRequest, HookResponse, HookTarget, NoInput,
+};
 
 /// Lowers a command line in one of its dialects to the command graph
 /// (Go's `frontend.Frontend`).

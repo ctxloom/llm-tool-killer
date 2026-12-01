@@ -130,6 +130,7 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
         command_rules::diagnostic_samples(),
         rules_config::diagnostic_samples(),
         guard_application::diagnostic_samples(),
+        hook_opencode::diagnostic_samples(),
     ]
     .into_iter()
     .flatten()
@@ -150,3 +151,5 @@ mod check;
 mod companion;
 #[path = "config.test.rs"]
 mod config;
+#[path = "opencode.test.rs"]
+mod opencode;

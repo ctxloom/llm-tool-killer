@@ -21,6 +21,7 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         gitmodules::EN_US,
         posix_frontend::EN_US,
         guard_application::EN_US,
+        hook_opencode::EN_US,
     ])
 }
 
@@ -90,6 +91,9 @@ fn main() -> ExitCode {
     let posix = posix_frontend::PosixFrontend::new(system::ProcessEnvironment::new(fs.clone()));
     // S4's wrappers, and the cmd and pwsh frontends, join here.
     let frontends: [&dyn guard_ports::Frontend; 1] = [&posix];
+    let opencode = hook_opencode::OpenCode;
+    let hooks: [&dyn guard_ports::HookAdapter; 1] = [&opencode];
+    let input = system::ProcessInput;
     let wiring = guard_cli::Wiring {
         config: &source,
         rules: &source,
@@ -98,6 +102,8 @@ fn main() -> ExitCode {
         wrappers: &guard_ports::NoWrappers,
         environment: &environment,
         schemas: &ConfigSchemas,
+        hooks: &hooks,
+        input: &input,
     };
     ExitCode::from(guard_cli::run_with(
         invocation,

@@ -81,9 +81,9 @@ divergences:
       - ["-vh"]
       - ["--format", "json", "help", "bogus"]
   - id: commands-not-yet-ported
-    ruling: "plan §6, slices S6 (evaluate), S7 (manage); until each lands"
-    go: "The root's help lists `evaluate` and `manage`."
-    rust: "Until its slice lands, each is an unknown command and the help does not list it."
+    ruling: "plan §6, slice S7 (manage); until it lands"
+    go: "The root's help lists `manage`."
+    rust: "Until its slice lands, it is an unknown command and the help does not list it."
     surface:
       - ["--help"]
       - ["-h"]
