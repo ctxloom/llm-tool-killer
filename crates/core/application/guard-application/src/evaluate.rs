@@ -15,9 +15,26 @@
 //! port. `check` applies none of it.
 
 use std::path::Path;
+use std::str::FromStr;
 
-use guard_ports::config::{RulesSource, Submodules, Words};
-use guard_ports::{Clock, ConfirmStores, Environment, Frontend, HookEngine, WrapperExpander};
+use command_graph::Shell;
+use command_rules::Denial;
+use confirm_policy::{arm_reason, judge, key_of, too_early_reason, Repeat};
+use guard_ports::config::{RulesSource, Submodules, Unloaded, Words};
+use guard_ports::{
+    Change, Clock, ConfirmStores, Environment, Frontend, HookEngine, Request, WrapperExpander,
+};
+
+use crate::decide::{Decider, Force, Target, Verdict};
+use crate::{FailClosed, HookNote};
+
+/// The names `--shell` may take, as a deny lists them.
+const KNOWN_SHELLS: &str = "sh, bash, zsh, mksh, pwsh, cmd";
+
+/// The names tried for a config, in order, as the no-config note lists
+/// them (`rules-config`'s SEARCHED).
+const SEARCHED: &str =
+    ".ltk/config.yaml, .ltk.yaml, llm-tool-killer.yaml, .llm-tool-killer.yaml, .config/llm-tool-killer.yaml";
 
 /// What the hook decides with.
 pub struct Hook<'a> {
@@ -102,12 +119,297 @@ pub fn state_path(config: Option<&str>) -> String {
     }
 }
 
+/// What the hook has made ready to decide with.
+struct Ready {
+    config: command_rules::Config,
+    /// The config's path, when one was found.
+    path: Option<String>,
+    forced: Option<Shell>,
+}
+
 impl Hook<'_> {
     /// The hook's whole run on `request`. It never fails: whatever goes
     /// wrong is a deny.
     pub fn evaluate(&self, request: HookRequest<'_>) -> HookOutput {
-        let _ = (request, message("", ""));
-        HookOutput::default()
+        let Some(engine) = self
+            .engines
+            .iter()
+            .copied()
+            .find(|e| e.name() == request.engine)
+        else {
+            return self.unknown_engine(&request);
+        };
+        let mut stderr = String::new();
+        match self.run(engine, request, &mut stderr) {
+            Ok(output) => output,
+            Err(cause) => {
+                let mut reason = self.words.message(&cause);
+                if let Some(fix) = self.words.fix(&cause) {
+                    reason.push_str("\nfix: ");
+                    reason.push_str(&fix);
+                }
+                HookOutput {
+                    stdout: engine.deny(&reason),
+                    stderr: Vec::new(),
+                }
+            }
+        }
+    }
+
+    fn run(
+        &self,
+        engine: &dyn HookEngine,
+        request: HookRequest<'_>,
+        stderr: &mut String,
+    ) -> Result<HookOutput, FailClosed> {
+        let program = self.program.to_string();
+        let ready = self.ready(&request, stderr)?;
+        let input = request
+            .payload
+            .map_err(|why| FailClosed::PayloadUnreadable {
+                program: program.clone(),
+                why,
+            })?;
+        let tool_call = engine
+            .decode(&input)
+            .map_err(|why| FailClosed::PayloadUndecodable {
+                program: program.clone(),
+                why: self.words.message(&*why),
+            })?;
+        // The installed matcher fired (this call is running at all) but the
+        // adapter does not read the tool: the narrow exception to the
+        // hook's fail-open posture, since the alternative is a tool the
+        // operator told ltk to gate evaluating as though no rule existed.
+        if tool_call.ungated {
+            return Err(FailClosed::UngatedTool {
+                program,
+                engine: engine.name().to_string(),
+                tool: tool_call.tool_name,
+            });
+        }
+        let decider = Decider {
+            config: &ready.config,
+            force: Force(ready.forced.or(tool_call.shell)),
+            frontends: self.frontends,
+            wrappers: self.wrappers,
+            environment: self.environment,
+            words: self.words,
+        };
+        let target = if tool_call.file_path.is_empty() {
+            Target::Command(&tool_call.command)
+        } else {
+            Target::Path(&tool_call.file_path)
+        };
+        let verdict = decider.decide(target);
+        if verdict.panicked {
+            for warning in &verdict.warnings {
+                stderr.push_str(&format!(
+                    "{}: {}\n",
+                    self.program,
+                    self.words.message(&**warning)
+                ));
+            }
+        }
+        let decided = self.confirmed(verdict, &tool_call, ready.path.as_deref(), stderr);
+        Ok(self.said(engine, decided, ready.path.is_none(), stderr))
+    }
+
+    /// The config and the dialect, or why the hook cannot decide: the
+    /// `--shell`, the config, then `@submodules`, in Go's order.
+    fn ready(&self, request: &HookRequest<'_>, stderr: &mut String) -> Result<Ready, FailClosed> {
+        let program = self.program.to_string();
+        // A typo'd --shell in the installed hook would otherwise be an
+        // unsupported dialect at every parse, which the default
+        // on_parse_error: allow turns into a permanent, silent allow-all.
+        let forced = match request.shell {
+            None | Some("") => None,
+            Some(text) => Some(Shell::from_str(text).map_err(|_| FailClosed::BadShell {
+                program: program.clone(),
+                shell: text.to_string(),
+                known: KNOWN_SHELLS.to_string(),
+            })?),
+        };
+        let loaded = self.rules.load(request.config, request.upgrade).map_err(
+            |(Unloaded::Failed(why) | Unloaded::Declined(why))| FailClosed::ConfigUnloaded {
+                program: program.clone(),
+                why: self.words.message(&*why),
+            },
+        )?;
+        if let (Some(upgraded), Some(path)) = (&loaded.upgraded, &loaded.path) {
+            stderr.push_str(
+                &self.note(HookNote::Upgraded {
+                    program: program.clone(),
+                    path: path.clone(),
+                    generation: loaded
+                        .generation
+                        .map_or_else(String::new, |g| g.current.to_string()),
+                    backup: upgraded.backup.clone(),
+                }),
+            );
+        }
+        let unresolved = |why: String| FailClosed::SubmodulesUnresolved {
+            program: program.clone(),
+            why,
+        };
+        let mut config = loaded.config;
+        let submodules = self
+            .submodules
+            .paths()
+            .map_err(|why| unresolved(self.words.message(&*why)))?;
+        config
+            .expand_submodules(&submodules)
+            .map_err(|why| unresolved(self.words.message(&why)))?;
+        Ok(Ready {
+            config,
+            path: loaded.path,
+            forced,
+        })
+    }
+
+    /// The decision as the hook says it: nothing for an allow, a deny in the
+    /// engine's wire, and the note an allow reached without analysis or a
+    /// project nothing gates leaves.
+    fn said(
+        &self,
+        engine: &dyn HookEngine,
+        decided: Verdict,
+        ungated_project: bool,
+        stderr: &mut String,
+    ) -> HookOutput {
+        let mut stdout = Vec::new();
+        let mut encoded = String::new();
+        if !decided.allow {
+            stdout = engine.deny(&message(&decided.reason, &decided.suggest));
+        } else if decided.unanalyzed {
+            let detail = if decided.parse_error.is_empty() {
+                "reason unavailable".to_string()
+            } else {
+                decided.parse_error
+            };
+            encoded = self.note(HookNote::Unanalyzed {
+                program: self.program.to_string(),
+                detail,
+            });
+        }
+        // A project that never configured ltk is not gated, by design, but
+        // by design is not the same as invisible: say so, unless something
+        // else has been said.
+        if encoded.is_empty() && ungated_project {
+            encoded = self.note(HookNote::NothingGated {
+                program: self.program.to_string(),
+                searched: SEARCHED.to_string(),
+            });
+        }
+        stderr.push_str(&encoded);
+        HookOutput {
+            stdout,
+            stderr: std::mem::take(stderr).into_bytes(),
+        }
+    }
+
+    fn note(&self, note: HookNote) -> String {
+        format!("{}\n", self.words.message(&note))
+    }
+
+    /// An `--engine` no adapter answers to: there is none to deny with, and
+    /// guessing the default would put the deny in a wire the real host may
+    /// not read, so the one that decodes the payload actually received is
+    /// the host, and denies in its own wire.
+    fn unknown_engine(&self, request: &HookRequest<'_>) -> HookOutput {
+        let input = request.payload.as_deref().unwrap_or_default();
+        let detected = (!input.is_empty())
+            .then(|| {
+                self.engines.iter().copied().find(|e| {
+                    e.decode(input).is_ok_and(|r| {
+                        !r.tool_name.is_empty() || !r.command.is_empty() || !r.file_path.is_empty()
+                    })
+                })
+            })
+            .flatten();
+        // The default always resolves: a build with no engine has no hook.
+        let engine = detected.or_else(|| self.engines.first().copied());
+        let cause = FailClosed::UnknownEngine {
+            program: self.program.to_string(),
+            name: request.engine.to_string(),
+        };
+        HookOutput {
+            stdout: engine
+                .map(|e| e.deny(&self.words.message(&cause)))
+                .unwrap_or_default(),
+            stderr: Vec::new(),
+        }
+    }
+
+    /// The verdict after confirm-by-repeat.
+    fn confirmed(
+        &self,
+        mut verdict: Verdict,
+        call: &Request,
+        config: Option<&str>,
+        stderr: &mut String,
+    ) -> Verdict {
+        let confirm = match (&verdict.denial, verdict.allow) {
+            (
+                Some(Denial {
+                    confirm: Some(c), ..
+                }),
+                false,
+            ) if c.window_seconds > 0 => *c,
+            _ => return verdict,
+        };
+        let key = key_of(&call.command, &call.file_path);
+        let now = self.clock.now();
+        let (delay, window) = (confirm.delay_seconds, confirm.window_seconds);
+        let store = self.stores.at(&state_path(config));
+        let mut consumed = false;
+        let mut reason = verdict.reason.clone();
+        let troubles = store.transact(
+            &key,
+            now,
+            &mut |held| match judge(held, now, delay, window) {
+                Repeat::Arm(band) => {
+                    reason = arm_reason(&verdict.reason, delay, window);
+                    Change::Set(band)
+                }
+                Repeat::TooEarly { remaining } => {
+                    reason = too_early_reason(&verdict.reason, remaining);
+                    Change::Keep
+                }
+                Repeat::Consume => {
+                    consumed = true;
+                    Change::Clear
+                }
+            },
+        );
+        if consumed {
+            stderr.push_str(&self.note(HookNote::Repeated {
+                program: self.program.to_string(),
+            }));
+        }
+        // A store that could not be read or kept never changes the
+        // decision: it only means the override may not take effect, which
+        // the agent was just promised it would.
+        if !troubles.is_empty() {
+            let what: Vec<String> = troubles.iter().map(|t| self.words.message(&**t)).collect();
+            stderr.push_str(&self.note(HookNote::StateTrouble {
+                program: self.program.to_string(),
+                what: what.join("\n"),
+            }));
+        }
+        if consumed {
+            // The override lifts the denial whole: an allow, analysed.
+            return Verdict {
+                allow: true,
+                reason: String::new(),
+                suggest: String::new(),
+                unanalyzed: false,
+                parse_error: String::new(),
+                denial: None,
+                ..verdict
+            };
+        }
+        verdict.reason = reason;
+        verdict
     }
 }
 
