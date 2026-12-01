@@ -4,7 +4,7 @@
 use std::fmt;
 
 use crate::load::LoadError;
-use coded_diagnostic::{code, Arg, Diagnostic};
+use coded_diagnostic::{code, Arg, Diagnostic, Report};
 
 /// A config that could not be read or does not load.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -14,6 +14,9 @@ pub enum ReadError {
     /// The file does not load: the loader's refusal (a version, YAML, the
     /// decode, or the rule language's own).
     Refused(LoadError),
+    /// The upgraded file could not be written back: where, and why (the
+    /// file form's own refusal).
+    UpgradeFailed { path: String, cause: Report },
 }
 
 impl fmt::Display for ReadError {
@@ -27,6 +30,7 @@ impl Diagnostic for ReadError {
         match self {
             ReadError::Unreadable { .. } => code!("unreadable"),
             ReadError::Refused(_) => code!("refused"),
+            ReadError::UpgradeFailed { .. } => code!("upgrade-failed"),
         }
     }
 
@@ -37,6 +41,10 @@ impl Diagnostic for ReadError {
                 ("ext_err_txt", Arg::Str(detail.clone())),
             ],
             ReadError::Refused(error) => vec![("error", Arg::nested(error))],
+            ReadError::UpgradeFailed { path, cause } => vec![
+                ("path", Arg::Str(path.clone())),
+                ("cause", Arg::nested(cause)),
+            ],
         }
     }
 }
@@ -72,8 +80,14 @@ pub const EN_US: (&str, &str) = (
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
     use crate::load::LoadProblem;
-    let refused = crate::parse_text(Some(".ltk/config.yaml"), "schema_version: 3\n")
-        .expect_err("a stamp above the current one is refused");
+    let refused = LoadError {
+        kind: crate::KIND.to_string(),
+        source: Some(".ltk/config.yaml".to_string()),
+        problem: LoadProblem::TooNew {
+            found: crate::CURRENT + 1,
+            current: crate::CURRENT,
+        },
+    };
     vec![
         Box::new(ReadError::Unreadable {
             path: ".ltk/config.yaml".to_string(),
@@ -93,17 +107,23 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             text: "one".to_string(),
         }),
         Box::new(LoadProblem::TooNew {
-            found: 2,
+            found: crate::CURRENT + 1,
             current: crate::CURRENT,
         }),
         Box::new(LoadProblem::TooOld {
             found: 0,
-            oldest: crate::CURRENT,
+            oldest: 1,
         }),
         Box::new(LoadProblem::Decode(
             coded_diagnostic::Report::new(coded_diagnostic::code!("decode"))
                 .arg("ext_err_txt", "unknown field"),
         )),
+        Box::new(ReadError::UpgradeFailed {
+            path: ".ltk/config.yaml".to_string(),
+            cause: coded_diagnostic::Report::of(&tidemark_files::FilesError::BackupExists {
+                path: ".ltk/config.yaml.pre-0".to_string(),
+            }),
+        }),
         Box::new(NoConfig),
     ]
 }

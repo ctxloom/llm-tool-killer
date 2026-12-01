@@ -649,6 +649,7 @@ dependencies = [
  "fluent-syntax",
  "os",
  "presentation",
+ "regex",
  "serde",
  "serde-saphyr",
  "serde_json",

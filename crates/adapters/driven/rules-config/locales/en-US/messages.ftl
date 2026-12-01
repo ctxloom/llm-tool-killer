@@ -3,6 +3,7 @@
 
 unreadable = read config: { $path }: { $ext_err_txt }
 refused = { $error }
+upgrade-failed = cannot write the upgraded config { $path }: { $cause }
 # Go ltk 0.7's note, after the program's name, word for word.
 no-config = no rules config found (searched cwd and ancestors for { $searched }); nothing is being gated
 

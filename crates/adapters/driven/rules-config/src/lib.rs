@@ -1,25 +1,27 @@
 //! The rules source: the config found ([`discover`]) and read ([`read`],
-//! [`parse`]) as Go ltk 0.7 finds and reads it, through the one reader,
-//! serde-saphyr (YAML 1.2, strict decode, no keep-unknown mode).
+//! [`load`]) as Go ltk 0.7 finds and reads it, through tidemark's registry
+//! of generations over the one YAML reader (serde-saphyr, YAML 1.2, strict
+//! decode, no keep-unknown mode).
 //!
 //! - **Finding:** the working directory, then each ancestor, up to and
 //!   including the first holding a `.git` *directory* (a `.git` file, a
 //!   worktree's or a submodule's, is passed), each tried for
 //!   [`SEARCHED`]'s names in order; the nearest wins. None found: the
 //!   built-in allow-all config, which the edges disclose with [`NoConfig`].
-//! - **Reading:** the kind [`KIND`], stamped `schema_version`, current 1
-//!   and no migration steps, read to the config-versioning rule: an
-//!   unstamped file (empty and comment-only ones included) is the oldest
-//!   generation, so with no steps it reads as current, where Go refuses it
-//!   (a listed divergence). `version: 1`, the old stamp, is no legacy key
-//!   (ruling L13): such a file is refused, as Go refuses it, for its
-//!   unknown key. A stamp of 0, above 1, or not an integer is refused.
-//! - **The removed forms** (`unless_arg_contains`, `min_operands`,
-//!   `match.path` in a command rule, a scalar `match.command`) are refused
-//!   naming the line that replaces them, before the strict decode, whose
-//!   unknown-key refusal could not say what to write instead.
+//! - **Reading:** the kind [`KIND`], stamped `schema_version`, generations
+//!   [`OLDEST`] to [`CURRENT`] ([`generations`]): an unstamped file (empty
+//!   and comment-only ones included, and the extension's `version: N`) is
+//!   generation 0, and every older generation is migrated to the current
+//!   one in memory, never on disk, where Go refuses it (listed
+//!   divergences). A stamp above [`CURRENT`] or not an integer is refused.
+//! - **Writing:** only [`write_upgrades`] writes a config, replacing the
+//!   file with its current generation after a backup: Go ltk refuses a
+//!   file stamped with a generation it does not know, so no read may
+//!   rewrite one.
 //! - **Then** the strict decode into command-rules' document, and its
-//!   validation.
+//!   validation. A current-generation file with a removed form is refused
+//!   naming the line that replaces it, before the unknown-key refusal that
+//!   could not say what to write instead.
 //!
 //! YAML that yaml.v3 reads and serde-saphyr refuses, or reads otherwise,
 //! is listed in the workspace's `fixtures/divergences.yaml` (ruling L5).
@@ -30,9 +32,12 @@ use coded_diagnostic::Report;
 use command_rules::document::Document;
 use command_rules::{At, Config, ConfigError, List, Problem, Removed};
 use file_system::Fs;
-use serde_json::Value;
+use tidemark::MigrateError;
+use tidemark_files::{FilesError, Loader, Value, Written};
+use tidemark_yaml::Yaml;
 
 mod error;
+mod generations;
 mod load;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -50,7 +55,7 @@ pub const STAMP: &str = "schema_version";
 pub const OLDEST: u32 = 0;
 
 /// The config's generation.
-pub const CURRENT: u32 = 1;
+pub const CURRENT: u32 = 2;
 
 /// The names tried in each directory, in order (Go's configSearch): the
 /// `.ltk/` layout first, then the flat and the legacy names.
@@ -84,14 +89,10 @@ pub fn discover(fs: &dyn Fs) -> Option<PathBuf> {
         .find(|candidate| fs.metadata(candidate).is_ok())
 }
 
-/// The config at `path`, read and validated.
+/// The config at `path`, read and validated; an older generation is
+/// migrated in memory and the file left as it is.
 pub fn read(fs: &dyn Fs, path: &Path) -> Result<Config, ReadError> {
-    let shown = path.display().to_string();
-    let text = fs.read_to_string(path).map_err(|e| ReadError::Unreadable {
-        path: shown.clone(),
-        detail: e.to_string(),
-    })?;
-    parse_text(Some(&shown), &text).map_err(ReadError::Refused)
+    load(fs, path).map(|loaded| loaded.config)
 }
 
 /// A config read and migrated in memory: what it means, the generation it
@@ -99,19 +100,24 @@ pub fn read(fs: &dyn Fs, path: &Path) -> Result<Config, ReadError> {
 #[derive(Debug)]
 pub struct Loaded {
     config: Config,
+    file: tidemark_files::Loaded<Document>,
 }
 
 impl Loaded {
+    /// What the config means.
     pub fn config(&self) -> &Config {
         &self.config
     }
 
+    /// The generation the file was written as.
     pub fn from(&self) -> u32 {
-        todo!()
+        self.file.migrated.from
     }
 
+    /// The generation each step that ran started from, in order: none when
+    /// the file is current.
     pub fn applied(&self) -> &[u32] {
-        todo!()
+        &self.file.migrated.applied
     }
 }
 
@@ -120,111 +126,130 @@ impl Loaded {
 pub enum Upgraded {
     /// The file was current: nothing was written.
     Current,
-    /// The file was replaced by its current form, its old bytes copied to
-    /// `backup` first.
+    /// The file was replaced by its current generation, its old bytes
+    /// copied to `backup` first.
     Written { backup: PathBuf },
 }
 
 /// The config at `path`, read and migrated in memory; nothing is written.
 pub fn load(fs: &dyn Fs, path: &Path) -> Result<Loaded, ReadError> {
-    read(fs, path).map(|config| Loaded { config })
-}
-
-/// Write `loaded` back to its file as the current generation, after a
-/// backup. The only writer of a config.
-pub fn write_upgrades(_fs: &dyn Fs, _loaded: &Loaded) -> Result<Upgraded, ReadError> {
-    todo!()
-}
-
-/// The config `text` (from `source`, a path, named in refusals) holds.
-fn parse_text(source: Option<&str>, text: &str) -> Result<Config, LoadError> {
-    let fail = |problem| LoadError {
-        kind: KIND.to_string(),
-        source: source.map(str::to_string),
-        problem,
+    let shown = path.display().to_string();
+    let refused = |problem| {
+        ReadError::Refused(LoadError {
+            kind: KIND.to_string(),
+            source: Some(shown.clone()),
+            problem,
+        })
     };
-    // An empty or comment-only document is an empty mapping.
-    let tree = match serde_saphyr::from_str::<Option<Value>>(text) {
-        Ok(tree) => tree.unwrap_or_else(|| Value::Object(serde_json::Map::new())),
-        Err(e) => {
-            return Err(fail(LoadProblem::Yaml {
-                detail: e.to_string(),
-            }))
+    let file = tidemark_files::load(fs, path, &generations::layout(), &generations::registry())
+        .map_err(|error| match error {
+            FilesError::Read { path, ext_err_txt } => ReadError::Unreadable {
+                path,
+                detail: ext_err_txt,
+            },
+            other => refused(problem_of(fs, path, other)),
+        })?;
+    let config = Config::from_document(file.object().clone())
+        .map_err(|e| refused(LoadProblem::Decode(Report::of(&e))))?;
+    Ok(Loaded { config, file })
+}
+
+/// Write `loaded` back to its file as the current generation, a backup of
+/// its bytes made first and never overwritten. The only writer of a config.
+pub fn write_upgrades(fs: &dyn Fs, loaded: &Loaded) -> Result<Upgraded, ReadError> {
+    let written = tidemark_files::write_back(
+        fs,
+        &generations::layout(),
+        &generations::registry(),
+        &loaded.file,
+    )
+    .map_err(|error| ReadError::UpgradeFailed {
+        path: loaded.file.path().display().to_string(),
+        cause: Report::of(&error),
+    })?;
+    Ok(match written {
+        Written::Current => Upgraded::Current,
+        Written::Replaced { backup, .. } => Upgraded::Written { backup },
+    })
+}
+
+/// Why the file at `path` does not load, as the loader says it: its YAML,
+/// its stamp, a step that cannot say a removed shape, or its decode.
+fn problem_of(fs: &dyn Fs, path: &Path, error: FilesError) -> LoadProblem {
+    match error {
+        FilesError::Migrate { cause, .. } => migration_problem(cause),
+        FilesError::Parse { ext_err_txt, .. } => {
+            let tree = fs
+                .read_to_string(path)
+                .ok()
+                .and_then(|text| Yaml::default().tree(&text).ok());
+            match tree {
+                None => LoadProblem::Yaml {
+                    detail: ext_err_txt,
+                },
+                Some(tree) => LoadProblem::Decode(decode_report(&tree, &ext_err_txt)),
+            }
         }
-    };
-    let Value::Object(root) = &tree else {
-        return Err(fail(LoadProblem::NotAMapping));
-    };
-    check_stamp(root).map_err(&fail)?;
-    if let Some(removed) = removed_form(root) {
-        return Err(fail(LoadProblem::Decode(Report::of(&removed))));
+        other => LoadProblem::Decode(Report::of(&other)),
     }
-    let document: Document = serde_saphyr::from_str::<Option<Document>>(text)
-        .map_err(|e| {
-            fail(LoadProblem::Decode(
-                Report::new(coded_diagnostic::code!("decode")).arg("ext_err_txt", e.to_string()),
-            ))
-        })?
-        .unwrap_or_default();
-    Config::from_document(document).map_err(|e| fail(LoadProblem::Decode(Report::of(&e))))
 }
 
-/// The stamp, read to the config-versioning rule: absent is the current
-/// generation (there is no older one to migrate from), a non-negative
-/// integer is judged against [`CURRENT`], anything else is refused.
-fn check_stamp(root: &serde_json::Map<String, Value>) -> Result<(), LoadProblem> {
-    let Some(stamp) = root.get(STAMP) else {
-        return Ok(());
-    };
-    let bad = |text: String| LoadProblem::BadVersion {
-        key: STAMP.to_string(),
-        text,
-    };
-    let found = match stamp {
-        Value::Number(n) => n
-            .as_u64()
-            .and_then(|n| u32::try_from(n).ok())
-            .ok_or_else(|| bad(n.to_string()))?,
-        Value::String(text) => text.parse::<u32>().map_err(|_| bad(text.clone()))?,
-        Value::Null => return Err(bad(String::new())),
-        other => return Err(bad(other.to_string())),
-    };
-    match found {
-        0 => Err(LoadProblem::TooOld {
-            found,
-            oldest: CURRENT,
-        }),
-        n if n > CURRENT => Err(LoadProblem::TooNew {
-            found,
-            current: CURRENT,
-        }),
-        _ => Ok(()),
+/// A migration that did not run, as a load problem.
+fn migration_problem(cause: MigrateError) -> LoadProblem {
+    match cause {
+        MigrateError::BadVersion { key, found } => LoadProblem::BadVersion { key, text: found },
+        MigrateError::RootNotAMapping => LoadProblem::NotAMapping,
+        MigrateError::TooNew { found, current } => LoadProblem::TooNew { found, current },
+        MigrateError::TooOld { found, oldest } => LoadProblem::TooOld { found, oldest },
+        // The step's own refusal is its diagnostic.
+        MigrateError::StepFailed { cause, .. } => migration_problem(*cause),
+        MigrateError::Caller(report) => LoadProblem::Decode(report),
+        other => LoadProblem::Decode(Report::of(&other)),
+    }
+}
+
+/// The refusal of a document that is YAML but does not decode: the first
+/// removed form it holds, which names its replacement, else the decoder's
+/// account.
+fn decode_report(tree: &Value, detail: &str) -> Report {
+    match removed_form(tree) {
+        Some(removed) => Report::of(&removed),
+        None => {
+            Report::new(coded_diagnostic::code!("decode")).arg("ext_err_txt", detail.to_string())
+        }
     }
 }
 
 /// The first removed form in the document's command rules (Go's
 /// checkRemovedForms): the first rule holding one, its match's first key
 /// that is one.
-fn removed_form(root: &serde_json::Map<String, Value>) -> Option<ConfigError> {
-    let rules = root.get(List::Rules.key()).and_then(Value::as_array)?;
+fn removed_form(root: &Value) -> Option<ConfigError> {
+    let Some(Value::Seq(rules)) = root.entry(List::Rules.key()) else {
+        return None;
+    };
     rules.iter().enumerate().find_map(|(index, rule)| {
-        let matching = rule.get("match").and_then(Value::as_object)?;
+        let Some(Value::Map(matching)) = rule.entry("match") else {
+            return None;
+        };
         let removed = matching
             .iter()
             .find_map(|(key, value)| match (key.as_str(), value) {
                 ("unless_arg_contains", _) => Some(Removed::UnlessArgContains),
                 ("min_operands", _) => Some(Removed::MinOperands),
                 ("path", _) => Some(Removed::MatchPath),
-                ("command", Value::Array(_) | Value::Object(_)) => None,
+                ("command", Value::Seq(_) | Value::Map(_)) => None,
                 ("command", _) => Some(Removed::ScalarCommand),
                 _ => None,
             })?;
-        let id = rule.get("id").and_then(Value::as_str).unwrap_or_default();
+        let id = match rule.entry("id") {
+            Some(Value::Str(id)) => id.clone(),
+            _ => String::new(),
+        };
         Some(ConfigError {
             at: At::Rule {
                 list: List::Rules,
                 index,
-                id: id.to_string(),
+                id,
                 field: format!("match.{}", removed.key()),
             },
             problem: Problem::Removed(removed),

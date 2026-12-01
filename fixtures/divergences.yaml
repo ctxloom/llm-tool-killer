@@ -115,19 +115,44 @@ divergences:
     ruling: L10
     go: "The loadout document as cmd/ltk/loadout.yaml has it."
     rust: "Go's document with the owner's seven approved factual corrections (guard-cli's fixtures/reviewed.rs), which the loadout tests apply to Go's recorded bytes."
-  - id: unstamped-config-reads-as-current
-    ruling: "the config-versioning rule (owner; taskloom cd0c654; plan §4.1): an unstamped file is the oldest generation, and a kind with no steps reads it as current"
-    go: "A config with no schema_version (an empty file, a comment-only one, `--config /dev/null`, a hand-written one with no stamp) is refused: schema_version 0, older than the oldest format, so the hook denies every guarded call."
-    rust: "It reads as generation 1. schema_version 0, anything above 1 and a stamp that is no integer are still refused. A file stamped with the old `version: 1` is still refused (L13: no legacy key), for its unknown key `version` rather than as too old."
+  - id: unstamped-config-reads-as-generation-0
+    ruling: "the owner's Q2 (c), 2026-11-30: ltk adopts tidemark, which migrates the old shapes forward; the config-versioning rule (owner; taskloom cd0c654; plan §4.1): an unstamped file is the oldest generation"
+    go: "A config with no schema_version (an empty file, a comment-only one, `--config /dev/null`, a hand-written one with no stamp, and the extension's `version: 1`) is refused: schema_version 0, older than the oldest format, so the hook denies every guarded call. A file stamped `schema_version: 0` is refused the same way."
+    rust: "Such a file, or one stamped 0, is generation 0 and is migrated to the current generation in memory (rules-config's generations): a top-level `version` is dropped, then generation 1's steps run. The file on disk is never rewritten unless `--write-upgrades` asks. A stamp above the current generation, or that is no integer, is still refused."
     configs:
       - version-unstamped-empty
       - version-unstamped-comment-only
       - version-unstamped-rules
+      - version-stamped-0
+      - version-legacy-key
+      - version-legacy-key-unless-arg-contains
+      - machine-11964d6d
+      - machine-955fd33b
+      - machine-ce0d4d66
+      - machine-d0e4a56c
+  - id: generation-2-is-current
+    ruling: "the owner's Q2 (c), 2026-11-30 (tidemark); plan §Generations (T): generation 1 is Go 0.7's schema read leniently, generation 2 is the same schema decoded strictly and is the one this build writes"
+    go: "`schema_version: 2` is refused as written by a newer format; this binary reads up to 1. The Go binary refuses a generation-2 file, which is why nothing here rewrites a config unasked."
+    rust: "`schema_version: 2` is the current generation and reads. 3 and above are refused as too new."
+    configs:
+      - version-stamped-2
+  - id: removed-forms-migrate-in-generation-1
+    ruling: "the owner's Q2 (c), 2026-11-30 (tidemark: the old shapes are migrated forward); plan §Generations (T), step 1 to 2, per Go's fix texts (Q4 default)"
+    go: "A config stamped 1 that holds a removed shape (a scalar `match.command`, a scalar or a command rule's `match.path`, `min_operands`, `unless_arg_contains`) is refused, naming the line that replaces it."
+    rust: "In a generation-1 (or generation-0) file each shape is rewritten as that line says (a scalar command as its words, each escaped; `min_operands` as that many `.*` operand patterns; `unless_arg_contains` as `.*text.*` in `unless`; a command rule with a `path` alone moved under `path_rules`) and the file reads as its current form. A shape the line cannot say (`min_operands` beside `align: exact`, a `path` beside command keys) is refused with the same removed-form diagnostic. A generation-2 file with one is refused as Go refuses it. A rule that is invalid beyond its removed shape is refused for that, where Go named the removed shape first."
+    configs:
+      - removed-scalar-command
+      - removed-match-path
+      - removed-min-operands
+      - removed-unless-arg-contains
+      - removed-in-second-rule
   - id: yaml-go-reads-and-serde-saphyr-refuses
     ruling: "L5 (a): refused with a coded diagnostic naming the construct, not widened upstream; none of the configs on this machine uses one"
     go: "yaml.v3 reads YAML 1.1 bools (yes, on, True, TRUE) into a typed bool; integers in other radixes and spellings (0x1e, +10, 1_0, 010 as octal 8, 10.0); anchors and aliases; tags (!!str); a `---` document start; a trailing comma in a flow list; a UTF-16 file with a byte-order mark."
-    rust: "serde-saphyr (YAML 1.2) reads bools as true or false only, and anchors, aliases, tags and document markers as Go does, so those cases no longer diverge. It refuses the integer spellings below: seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8)."
+    rust: "tidemark-yaml's reader (serde-saphyr, YAML 1.2, strict booleans) reads bools as true or false only, so `yes` and `on` are strings and refused where a bool is wanted; anchors, aliases, tags and document markers are read as Go does, so those cases no longer diverge. It refuses the integer spellings below: seconds are decimal with no leading zero (command-rules' not-an-integer, a refusal Go does not have, so 010 is never read as 10 where Go reads 8)."
     configs:
+      - yaml-bool-on
+      - yaml-bool-yes
       - yaml-int-hex
       - yaml-int-plus
       - yaml-int-underscore
