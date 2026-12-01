@@ -217,6 +217,23 @@ impl Lines {
         (line, u32::try_from(offset - start + 1).unwrap_or(u32::MAX))
     }
 
+    /// The 1-based column, in UTF-16 code units (an LSP position's
+    /// character, plus one), of the 1-based column `column` of `line`
+    /// counted in characters.
+    pub fn utf16_column(&self, line: u32, column: u32) -> u32 {
+        let start = self.starts.get(line as usize - 1).copied().unwrap_or(0) as usize;
+        let before = (column as usize).saturating_sub(1);
+        let units: usize = self
+            .chars
+            .iter()
+            .skip(start)
+            .take(before)
+            .map(|c| c.len_utf16())
+            .sum();
+        u32::try_from(units + 1 + before.saturating_sub(self.chars.len().saturating_sub(start)))
+            .unwrap_or(u32::MAX)
+    }
+
     /// The characters `from..to`, white space at their end left off, and
     /// where they end: the end offset.
     pub fn trimmed(&self, from: u64, to: u64) -> (String, u64) {

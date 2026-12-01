@@ -113,7 +113,7 @@
           "minimum": 1
         },
         "column": {
-          "description": "1-based.",
+          "description": "1-based, in UTF-16 code units (an LSP position's character, plus one): a character outside the Basic Multilingual Plane, such as an emoji, counts as two.",
           "type": "integer",
           "minimum": 1
         },
@@ -125,7 +125,7 @@
           "type": "string"
         },
         "edit": {
-          "description": "The fix as a replacement over a span of the config's text, present only where the fix is mechanical. Positions are 1-based lines and columns in characters, the end exclusive (an LSP range); text replaces what the span holds.",
+          "description": "The fix as a replacement over a span of the config's text, present only where the fix is mechanical. Lines are 1-based and columns are 1-based UTF-16 code units, the end exclusive (an LSP range, in LSP's own unit); text replaces what the span holds.",
           "type": "object",
           "required": [
             "line",
@@ -138,19 +138,23 @@
           "properties": {
             "line": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "1-based."
             },
             "column": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "1-based, in UTF-16 code units, as the problem's column."
             },
             "end_line": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "1-based."
             },
             "end_column": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "1-based, in UTF-16 code units; the end of the span, exclusive."
             },
             "text": {
               "type": "string"

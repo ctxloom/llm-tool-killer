@@ -6,8 +6,10 @@ never renamed or reused, and a new check gets a new code. The messages are
 English and may be reworded; a client keys on the code.
 
 A problem also carries `path` (where in the document: `rules[1].match.command[0]`,
-`defaults.shell`, `schema_version`), `line` and `column` (1-based; where the file
-has nothing for an absent field, the nearest place it has, the rule's own),
+`defaults.shell`, `schema_version`), `line` and `column` (both 1-based; the column
+counts **UTF-16 code units**, as an LSP position's `character` does, plus one, so a
+character outside the Basic Multilingual Plane, an emoji say, counts as two; where the
+file has nothing for an absent field, the nearest place it has, the rule's own),
 `rule_id` (the id of the rule it is in, when it has one), `message` and `fix`
 (what to write instead, when there is one). Problems come in the order the file
 reads them. The answer's JSON Schema is
@@ -22,7 +24,8 @@ Where a problem's fix is mechanical, the problem also carries `edit` beside its 
 "edit": {"line": 16, "column": 14, "end_line": 16, "end_column": 20, "text": "subsequence"}
 ```
 
-Lines and columns are 1-based and count characters; the end is exclusive; `text`
+Lines and columns are 1-based, and columns count UTF-16 code units (an emoji before the
+span moves it by two), as in the problem's own `column`; the end is exclusive; `text`
 replaces what the span holds (empty text deletes it). A client applies it as it would any
 quick fix. Where a fix is a choice, or something to write, `edit` is left out. Today the
 mechanical ones are:

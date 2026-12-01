@@ -189,7 +189,7 @@ pub struct Problem {
 }
 
 /// A replacement over a span of the config's text, LSP-style: 1-based lines
-/// and columns (in characters), the end exclusive; `text` replaces what the
+/// and columns (in UTF-16 code units), the end exclusive; `text` replaces what the
 /// span holds.
 #[derive(Serialize, Debug, PartialEq)]
 pub struct EditAnswer {

@@ -529,6 +529,14 @@ impl Found {
         config: Option<Config>,
         spans: Spans,
     ) -> Inspected {
+        // The marks count characters; the answers count UTF-16 code units.
+        for problem in &mut self.problems {
+            problem.column = self.lines.utf16_column(problem.line, problem.column);
+            if let Some(edit) = &mut problem.edit {
+                edit.column = self.lines.utf16_column(edit.line, edit.column);
+                edit.end_column = self.lines.utf16_column(edit.end_line, edit.end_column);
+            }
+        }
         self.problems.sort_by_key(|p| (p.line, p.column));
         let config = if self.problems.is_empty() {
             config

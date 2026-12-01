@@ -484,3 +484,42 @@ fn test_a_fix_that_is_a_choice_or_a_thing_to_write_has_no_edit() {
         assert_eq!(edit, None, "{code}");
     }
 }
+
+/// The columns are 1-based UTF-16 code units, as an LSP position counts
+/// them: a character outside the BMP is two.
+#[test]
+fn test_columns_count_utf16_code_units_after_a_non_bmp_character() {
+    let line = "  - {id: \"\u{1F600}\", action: Deny, message: no, match: {command: [ls]}}";
+    let yaml = format!("rules:\n{line}\n");
+    let prefix = &line[..line.find("Deny").expect("the value")];
+    let (chars, units) = (
+        prefix.chars().count() as u32,
+        prefix.encode_utf16().count() as u32,
+    );
+    assert_eq!(units, chars + 1, "the emoji is two units and one character");
+    let inspected = inspect(&yaml);
+    let problem = &inspected.problems[0];
+    assert_eq!(problem.diagnostic.code(), "command-rules-invalid-action");
+    assert_eq!((problem.line, problem.column), (2, units + 1));
+    let edit = problem.edit.as_ref().expect("a case mend");
+    assert_eq!((edit.line, edit.column), (2, units + 1));
+    assert_eq!((edit.end_line, edit.end_column), (2, units + 5));
+}
+
+#[test]
+fn test_a_key_after_a_non_bmp_character_is_placed_in_utf16_units_too() {
+    let line = "{rules: [\"\u{1F600}\"], path_rule: []}";
+    let yaml = format!("{line}\n");
+    let prefix = &line[..line.find("path_rule").expect("the key")];
+    let units = prefix.encode_utf16().count() as u32 + 1;
+    assert_eq!(units, prefix.chars().count() as u32 + 2);
+    let inspected = inspect(&yaml);
+    let problem = inspected
+        .problems
+        .iter()
+        .find(|p| p.diagnostic.code() == "rules-config-unknown-key")
+        .expect("an unknown key");
+    assert_eq!((problem.line, problem.column), (1, units));
+    let edit = problem.edit.as_ref().expect("a typo mend");
+    assert_eq!((edit.column, edit.end_column), (units, units + 9));
+}

@@ -21,7 +21,7 @@ pub struct Spans {
 }
 
 /// A replacement over a span of the text, LSP-style: positions are 1-based
-/// lines and columns (in characters), the end exclusive; `text` replaces
+/// lines and columns (in UTF-16 code units), the end exclusive; `text` replaces
 /// what the span holds (empty text deletes it).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Edit {
@@ -44,6 +44,7 @@ pub struct Located {
     pub path: String,
     /// 1-based; the nearest place the file has when the thing is absent.
     pub line: u32,
+    /// 1-based, in UTF-16 code units, as an LSP position counts.
     pub column: u32,
     /// The fix as a replacement, where the fix is mechanical.
     pub edit: Option<Edit>,
