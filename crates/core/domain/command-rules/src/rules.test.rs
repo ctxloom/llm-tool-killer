@@ -440,3 +440,30 @@ fn test_a_refusal_is_located_by_id_or_by_index() {
     );
     let _ = List::Rules;
 }
+
+// `defaults.log_denials` is off unless written, and an empty config is off.
+#[test]
+fn test_log_denials_is_off_unless_the_defaults_say_so() {
+    assert!(!Config::empty().defaults.log_denials);
+    assert!(!config("rules: []\n").unwrap().defaults.log_denials);
+    assert!(!config("defaults: {}\n").unwrap().defaults.log_denials);
+    assert!(
+        config("defaults:\n  log_denials: true\n")
+            .unwrap()
+            .defaults
+            .log_denials
+    );
+    assert!(
+        !config("defaults:\n  log_denials: false\n")
+            .unwrap()
+            .defaults
+            .log_denials
+    );
+}
+
+// What is no bool is no setting: the decode refuses it, naming the key.
+#[test]
+fn test_log_denials_must_be_a_bool() {
+    let decoded = serde_saphyr::from_str::<Option<Document>>("defaults:\n  log_denials: [1]\n");
+    assert!(decoded.is_err());
+}

@@ -37,3 +37,8 @@ check-rules-file = check for an existing rules file: { $ext_err_txt }
 backup-failed = back up { $path }: { $ext_err_txt }
 write-rules = write rules file { $path }: { $ext_err_txt }
 make-directory = mkdir { $path }: { $ext_err_txt }
+
+## The denial log (`defaults.log_denials`).
+denial-not-logged = could not append the denial to the denial log ({ $detail }); the decision is unchanged
+unknown-time = --since { $value } is no time
+unknown-time-fix = write it as 2026-12-01T10:00:00Z (a UTC or offset time) or as a date, 2026-12-01

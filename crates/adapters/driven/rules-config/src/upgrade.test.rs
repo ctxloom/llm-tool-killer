@@ -266,3 +266,27 @@ fn test_every_step_writes_a_file_that_reads_back_the_same() {
         assert_eq!(steps(&fs.read_to_string(&path).unwrap()).0, 2, "{old:?}");
     }
 }
+
+// `defaults.log_denials` is a key of the current generation, added to it
+// without a step: generation 2 reads it, and the generations that are Go's
+// schema (0 and 1) refuse it as Go does.
+#[test]
+fn test_log_denials_is_a_generation_2_key_and_needs_no_step() {
+    let on = parse(None, "schema_version: 2\ndefaults: {log_denials: true}\n").expect("reads");
+    assert!(on.defaults.log_denials);
+    let off = parse(None, "schema_version: 2\ndefaults: {log_denials: false}\n").expect("reads");
+    assert!(!off.defaults.log_denials);
+    for stamp in ["", "schema_version: 0\n", "schema_version: 1\n"] {
+        let text = format!("{stamp}defaults: {{log_denials: true}}\n");
+        assert_eq!(refused(&text), "rules-config-decode", "{stamp:?}");
+    }
+    // The current generation is still 2: nothing was added to the chain.
+    assert_eq!(
+        steps("schema_version: 2\ndefaults: {log_denials: true}\n"),
+        (2, vec![])
+    );
+    // A file migrated from an older generation holds no such key, and reads
+    // with logging off.
+    let migrated = parse(None, "schema_version: 1\ndefaults: {shell: bash}\n").expect("reads");
+    assert!(!migrated.defaults.log_denials);
+}

@@ -108,6 +108,8 @@ stderr, and refuses with the error envelope.
 | `guard-application-internal-error` | internal error while analyzing <subject>: <detail>; recovered and <outcome> this action. This is an ltk bug, not a problem with the command; please report it. |  |
 | `guard-application-unsupported-shell` | unsupported shell: "<shell>" (no frontend reads the dialect; the command is decided as one that does not parse) |  |
 | `guard-application-unknown-shell` | unknown --shell <value> (known: <known>) | write one of the known dialects, or leave --shell out to follow the config and $SHELL |
+| `guard-application-denial-not-logged` | could not append the denial to the denial log (<detail>); the decision is unchanged (said beside the answer, once, when `defaults.log_denials` is on) |  |
+| `guard-application-unknown-time` | --since <value> is no time (`ltk log` declines it, exit 48) | write it as 2026-12-01T10:00:00Z (a UTC or offset time) or as a date, 2026-12-01 |
 | `guard-cli-check-needs-target` | check needs a target: --command <command> or --path <file> |  |
 | `guard-cli-check-targets` | --command and --path are mutually exclusive: check one or the other |  |
 

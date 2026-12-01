@@ -13,6 +13,8 @@ presentation.workspace = true
 # Its LOCK_PROTOCOL, which `version` reports.
 file-lock.workspace = true
 guard-cli.workspace = true
+# The denial log on the filesystem.
+denial-log.workspace = true
 # The config verbs read the config through the filesystem seam, and say
 # every crate's diagnostics from one catalog.
 command-rules.workspace = true
@@ -44,6 +46,7 @@ guard-cli = { workspace = true, features = ["test-support"] }
 command-rules = { workspace = true, features = ["test-support"] }
 guard-application = { workspace = true, features = ["test-support"] }
 rules-config = { workspace = true, features = ["test-support"] }
+denial-log = { workspace = true, features = ["test-support"] }
 cmd-frontend = { workspace = true, features = ["test-support"] }
 pwsh-frontend = { workspace = true, features = ["test-support"] }
 posix-frontend = { workspace = true, features = ["test-support"] }

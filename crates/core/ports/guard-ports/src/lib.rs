@@ -6,9 +6,11 @@
 //! pruned) and the starters a fresh install writes.
 
 pub mod config;
+mod denials;
 mod engine;
 mod error;
 
+pub use denials::{Clock, DenialLog, EpochClock, NoDenialLog};
 pub use engine::{Engine, Installed, MatcherUpgrade, Uninstalled};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;

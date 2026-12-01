@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use file_system::Fs;
-use guard_ports::Environment;
+use guard_ports::{Clock, Environment};
 
 /// The environment of this process.
 pub struct ProcessEnvironment {
@@ -31,6 +31,17 @@ impl Environment for ProcessEnvironment {
     fn home_of(&self, user: &str) -> Option<String> {
         let passwd = self.fs.read_to_string(Path::new("/etc/passwd")).ok()?;
         home_in(&passwd, user)
+    }
+}
+
+/// The time, from the process's host.
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now_seconds(&self) -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs())
     }
 }
 

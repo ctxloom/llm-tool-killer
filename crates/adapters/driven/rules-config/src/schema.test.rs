@@ -294,3 +294,17 @@ fn test_the_older_generations_declare_the_removed_shapes_and_the_current_does_no
     assert!(node(&schema(1).unwrap(), "root")["properties"]["version"].is_null());
     assert!(node(&current, "root")["properties"]["version"].is_null());
 }
+
+// `log_denials` is declared where it is read: the current generation.
+#[test]
+fn test_log_denials_is_declared_from_the_current_generation_only() {
+    for n in GENERATIONS {
+        let schema = schema(n).expect("a schema");
+        let property = &node(&schema, "defaults")["properties"]["log_denials"];
+        if n == crate::CURRENT {
+            assert_eq!(property["type"], "boolean", "{n}");
+        } else {
+            assert!(property.is_null(), "{n}");
+        }
+    }
+}

@@ -151,6 +151,7 @@ impl Collector {
             on_parse_error,
             repeat_window_seconds: window,
             repeat_delay_seconds: delay,
+            log_denials: false,
         }
     }
 

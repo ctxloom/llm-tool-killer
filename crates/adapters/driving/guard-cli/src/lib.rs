@@ -25,6 +25,7 @@ mod companion;
 mod config;
 mod error;
 mod help;
+mod log;
 mod manage;
 mod schema;
 
@@ -33,7 +34,9 @@ use std::io::{self, Write};
 
 use guard_application::{Existing, Request, Scope, Starter, Write as WriteMode};
 use guard_ports::config::{ConfigSource, RulesSource, Submodules};
-use guard_ports::{Environment, Frontend, NoWrappers, WrapperExpander};
+use guard_ports::{
+    Clock, DenialLog, Environment, EpochClock, Frontend, NoDenialLog, NoWrappers, WrapperExpander,
+};
 use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
@@ -126,6 +129,13 @@ pub enum Command {
     /// Print the JSON Schema of a generation of the config: the one its
     /// `--schema-version` names (read at run), else the current one.
     ConfigSchema { schema_version: Option<String> },
+    /// The denials the denial log holds.
+    Log {
+        /// `--since`: only denials at or after this time.
+        since: Option<String>,
+        /// `--config`: the config whose log it is, instead of the nearest.
+        config: Option<String>,
+    },
     /// Add the pre-tool hook to an engine's settings.
     Install(Request),
     /// Remove it.
@@ -143,6 +153,7 @@ enum Action {
     ConfigSchema,
     Install,
     Uninstall,
+    Log,
 }
 
 /// The switch of the commands that read a config: write an older
@@ -228,6 +239,39 @@ unreadable config rather than failing closed. {program} check answers a deny wit
             "check",
             "Check whether a shell command would be allowed (structured output)".to_string(),
             Kind::Runs(Action::Check),
+        )
+    }
+}
+
+/// `log`: the denials the denial log holds.
+fn log_command(program: &str) -> Spec<Action> {
+    let text = |name, usage: &str| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Text { default: "" },
+    };
+    Spec {
+        long: format!(
+            "log prints the denials the denial log holds, oldest first: when each was, the rule \
+that made it, whether it was of a command or of a file edit, the dialect the command was \
+parsed as, and the command (masked, cut at 200 characters). The log is \
+.ltk/denials.jsonl beside the state file, and {program} writes it only when the config says \
+`defaults.log_denials: true`. A log with none is an empty list."
+        ),
+        local: vec![
+            text(
+                "since",
+                "only the denials at or after this time (2026-12-01T10:00:00Z, or a date)",
+            ),
+            text(
+                "config",
+                "path to rules YAML whose log to read (default: search cwd)",
+            ),
+        ],
+        ..command(
+            "log",
+            "Print the denials the denial log holds".to_string(),
+            Kind::RunsWithoutArgs(Action::Log),
         )
     }
 }
@@ -476,7 +520,15 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![manage, version, loadout, config, check, help],
+        commands: vec![
+            manage,
+            version,
+            loadout,
+            config,
+            check,
+            log_command(program),
+            help,
+        ],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -524,6 +576,10 @@ pub fn parse(
                 },
                 Action::Install => Command::Install(manage_request(&values)),
                 Action::Uninstall => Command::Uninstall(manage_request(&values)),
+                Action::Log => Command::Log {
+                    since: values.given("since").map(str::to_string),
+                    config: values.given("config").map(str::to_string),
+                },
                 Action::ConfigSchema => Command::ConfigSchema {
                     schema_version: values
                         .text(SCHEMA_VERSION)
@@ -598,6 +654,10 @@ pub struct Wiring<'a> {
     pub schemas: &'a dyn Schemas,
     /// The services `manage` runs on.
     pub manage: &'a guard_application::Services<'a>,
+    /// Where a denial is logged, and read back from.
+    pub denials: &'a dyn DenialLog,
+    /// The time a denial is logged at.
+    pub clock: &'a dyn Clock,
 }
 
 impl<'a> Wiring<'a> {
@@ -617,6 +677,8 @@ impl<'a> Wiring<'a> {
             frontends: &[],
             wrappers: &NoWrappers,
             environment: &config::NoConfig,
+            denials: &NoDenialLog,
+            clock: &EpochClock,
         }
     }
 }
@@ -665,6 +727,10 @@ pub fn run(
                 write_upgrades,
             };
             return check::run(request, asked, context, catalog, wiring, out, err);
+        }
+        Command::Log { since, config } => {
+            let args = log::Args { since, config };
+            return log::run(args, asked, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),

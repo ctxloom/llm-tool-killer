@@ -18,9 +18,11 @@ file-system.workspace = true
 os.workspace = true
 # Go's %q, as the messages that quote a value write it.
 go-text.workspace = true
-# The schema checker the tests (and a binary's acceptance tests) hold answers
-# to the committed schemas with.
-serde_json = { workspace = true, optional = true }
+# The denial log's lines, and the schema checker the tests (and a binary's
+# acceptance tests) hold answers to the committed schemas with.
+serde_json.workspace = true
+# Masks what looks like a secret in a command before it is recorded.
+secret-mask.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
@@ -39,7 +41,7 @@ coded-diagnostic = { workspace = true, features = ["build"] }
 
 [features]
 # `diagnostic_samples`, for other crates' catalog tests.
-test-support = ["dep:serde_json"]
+test-support = []
 
 [lints]
 workspace = true

@@ -29,6 +29,8 @@ rules-config.workspace = true
 # Rendering the catalog's English (`english_for!`), for the tests that hold
 # it to an expected text.
 presentation = { workspace = true, features = ["test-support"] }
+# The committed schemas, and the checker that holds an answer to them.
+guard-application = { workspace = true, features = ["test-support"] }
 # The reviewed loadout fixture read back, its fragment's content_hash
 # recomputed as ctxloom computes it.
 serde-saphyr.workspace = true

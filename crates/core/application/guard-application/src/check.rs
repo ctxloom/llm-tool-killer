@@ -23,6 +23,8 @@ pub struct Wiring<'a> {
     pub wrappers: &'a dyn WrapperExpander,
     pub environment: &'a dyn Environment,
     pub words: &'a dyn Words,
+    /// Where a denial is logged, when the config asks for it.
+    pub denials: Option<crate::Denials<'a>>,
 }
 
 /// What is asked.

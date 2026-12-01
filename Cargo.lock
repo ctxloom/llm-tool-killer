@@ -374,6 +374,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "denial-log"
+version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "file-system",
+ "guard-ports",
+ "os",
+ "presentation",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -638,6 +649,7 @@ dependencies = [
  "posix-frontend",
  "presentation",
  "rules-config",
+ "secret-mask",
  "serde",
  "serde_json",
 ]
@@ -817,6 +829,7 @@ dependencies = [
  "cmd-frontend",
  "coded-diagnostic",
  "command-rules",
+ "denial-log",
  "file-lock",
  "file-system",
  "gitmodules",
@@ -1259,6 +1272,11 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "secret-mask"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
 
 [[package]]
 name = "self_cell"

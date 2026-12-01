@@ -11,6 +11,9 @@ pub const CONFIG_VALIDATE: &str = include_str!("../schemas/config-validate.schem
 /// `ltk check --format json`.
 pub const CHECK: &str = include_str!("../schemas/check.schema.json");
 
+/// `ltk log --format json`.
+pub const LOG: &str = include_str!("../schemas/log.schema.json");
+
 /// Why `instance` does not conform to `schema`, one of the committed
 /// schemas parsed, or `Ok`.
 #[cfg(any(test, feature = "test-support"))]

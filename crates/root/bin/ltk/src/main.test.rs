@@ -127,6 +127,7 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
     let samples: Vec<Box<dyn coded_diagnostic::Diagnostic>> = [
         guard_cli::diagnostic_samples(),
         guard_application::diagnostic_samples(),
+        denial_log::diagnostic_samples(),
         guard_ports::diagnostic_samples(),
         presentation::diagnostic_samples(),
         command_rules::diagnostic_samples(),
@@ -155,5 +156,7 @@ mod check;
 mod companion;
 #[path = "config.test.rs"]
 mod config;
+#[path = "denials.test.rs"]
+mod denials;
 #[path = "manage.test.rs"]
 mod manage;

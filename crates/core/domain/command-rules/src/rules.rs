@@ -31,6 +31,8 @@ pub struct Defaults {
     pub repeat_window_seconds: i64,
     /// A confirm rule's delay when it names none; 0 for none.
     pub repeat_delay_seconds: i64,
+    /// Whether each denial is appended to the denial log (`.ltk/denials.jsonl`).
+    pub log_denials: bool,
 }
 
 /// What a rule (or the parse-error default) decides.
@@ -151,6 +153,7 @@ impl Config {
                 on_parse_error: Action::Allow,
                 repeat_window_seconds: 0,
                 repeat_delay_seconds: 0,
+                log_denials: false,
             },
             rules: Vec::new(),
             path_rules: Vec::new(),
@@ -321,6 +324,7 @@ fn validate_defaults(
         on_parse_error,
         repeat_window_seconds: seconds.window,
         repeat_delay_seconds: seconds.delay,
+        log_denials: false,
     })
 }
 

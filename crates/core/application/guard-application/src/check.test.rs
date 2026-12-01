@@ -94,6 +94,7 @@ fn run(
         wrappers: &NoWrappers,
         environment: &Env,
         words: &words,
+        denials: None,
     };
     check(
         CheckRequest {

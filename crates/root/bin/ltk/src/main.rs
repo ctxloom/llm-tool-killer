@@ -22,6 +22,7 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         posix_frontend::EN_US,
         cmd_frontend::EN_US,
         pwsh_frontend::EN_US,
+        denial_log::EN_US,
     ])
 }
 
@@ -110,6 +111,8 @@ fn main() -> ExitCode {
         starters: guard_lib::STARTERS,
         home: home.as_deref(),
     };
+    let denials = denial_log::FsDenialLog::new(&fs);
+    let clock = system::SystemClock;
     let wiring = guard_cli::Wiring {
         manage: &services,
         config: &source,
@@ -119,6 +122,8 @@ fn main() -> ExitCode {
         wrappers: &frontends,
         environment: &environment,
         schemas: &ConfigSchemas,
+        denials: &denials,
+        clock: &clock,
     };
     ExitCode::from(guard_cli::run(
         invocation,

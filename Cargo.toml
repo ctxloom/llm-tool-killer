@@ -33,6 +33,9 @@ tidemark-yaml = { git = "https://github.com/benjaminabbitt/rust-support", rev = 
 # The YAML reader tidemark-yaml reads with (YAML 1.2 booleans only, a duplicate
 # key refused); used directly for plain strict decodes.
 serde-saphyr = "=2.2.0"
+# secret-mask: masks what looks like a random token in a text before it is
+# recorded (the denial log).
+secret-mask = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
 # The platform crates: `os` (everything that differs between operating
 # systems), `file-system` (the seam all file I/O goes through) and
 # `file-lock` (advisory locks; its LOCK_PROTOCOL is what `version` reports).
@@ -61,6 +64,7 @@ gitmodules = { path = "crates/adapters/driven/gitmodules" }
 confirm-store = { path = "crates/adapters/driven/confirm-store" }
 claude-settings = { path = "crates/adapters/driven/claude-settings" }
 system = { path = "crates/adapters/driven/system" }
+denial-log = { path = "crates/adapters/driven/denial-log" }
 guard-cli = { path = "crates/adapters/driving/guard-cli" }
 claude-hook = { path = "crates/adapters/driving/claude-hook" }
 guard-lib = { path = "crates/root/lib/guard-lib" }
