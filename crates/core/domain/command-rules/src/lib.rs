@@ -12,6 +12,7 @@
 //! and every one it refuses is refused at the same place for the same
 //! reason, but for what the workspace's `fixtures/divergences.yaml` lists.
 
+mod collect;
 pub mod document;
 mod error;
 mod evaluate;
