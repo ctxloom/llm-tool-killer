@@ -12,6 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use coded_diagnostic::Arg;
 use command_graph::{Redirect, Script, Shell};
 use guard_ports::Frontend;
 use serde_json::Value;
@@ -218,7 +219,7 @@ fn deep(shape: &str, n: usize) -> String {
 }
 
 /// The child: lowers the shape it is given, prints what became of it and
-/// how long it took, and exits; a stack overflow would abort it, which the
+/// the limit that refused it, and exits; a stack overflow would abort it, which the
 /// parent sees.
 #[test]
 fn child_lowers_a_deep_command_line() {
@@ -232,15 +233,20 @@ fn child_lowers_a_deep_command_line() {
         shape.to_str().expect("a shape"),
         n.to_str().and_then(|n| n.parse().ok()).expect("a count"),
     );
-    let started = Instant::now();
-    let result = lower(Shell::Bash, &src);
-    let took = started.elapsed().as_millis();
-    match result {
-        Ok(script) => println!(
-            "child: lowered {} commands in {took} ms",
-            script.commands().len()
-        ),
-        Err(failure) => println!("child: refused {} in {took} ms", failure.reason.code()),
+    match lower(Shell::Bash, &src) {
+        Ok(script) => println!("child: lowered {} commands", script.commands().len()),
+        Err(failure) => {
+            let limit = failure
+                .reason
+                .args()
+                .into_iter()
+                .find_map(|(name, arg)| match (name, arg) {
+                    ("limit", Arg::Str(n)) => Some(n),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            println!("child: refused {} limit={limit}", failure.reason.code());
+        }
     }
 }
 
@@ -276,7 +282,7 @@ fn run_child(shape: &str, n: usize) -> Child {
             )
         })
         .to_string();
-    let (outcome, _) = line.rsplit_once(" in ").expect("an outcome and a time");
+    let outcome = line;
     Child {
         ok: output.status.success(),
         outcome: outcome.to_string(),
@@ -362,17 +368,27 @@ fn test_nesting_at_the_limit_lowers_and_past_it_is_refused() {
             past.ok,
             "{shape} past the limit: the child did not exit cleanly"
         );
-        assert_eq!(past.outcome, "refused posix-frontend-too-deep", "{shape}");
+        assert_eq!(
+            past.outcome,
+            format!("refused posix-frontend-too-deep limit={NESTING_LIMIT}"),
+            "{shape}"
+        );
     }
     let most = run_child("subst", EXPANSION_LIMIT);
     assert!(
         most.ok,
         "{EXPANSION_LIMIT} nested expansions: the child did not exit cleanly"
     );
-    assert_eq!(most.outcome, "refused posix-frontend-too-deep");
+    assert_eq!(
+        most.outcome,
+        format!("refused posix-frontend-too-deep limit={NESTING_LIMIT}")
+    );
     let past = run_child("subst", EXPANSION_LIMIT + 1);
     assert!(past.ok);
-    assert_eq!(past.outcome, "refused posix-frontend-too-many-expansions");
+    assert_eq!(
+        past.outcome,
+        format!("refused posix-frontend-too-many-expansions limit={EXPANSION_LIMIT}")
+    );
 }
 
 /// Expansions side by side are no nesting: as many as the limit lower.
