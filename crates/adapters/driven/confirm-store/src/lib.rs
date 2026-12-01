@@ -16,14 +16,16 @@
 //! the decision: the step still runs once (with no band where none could be
 //! read), and the trouble is returned, to be said on stderr.
 
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use coded_diagnostic::Diagnostic;
 use confirm_policy::Band;
-use file_lock::LockError;
-use file_system::Fs;
+use file_lock::{lock, lock_within, LockError, LOCK_WAIT};
+use file_system::{Fs, Perms};
 use guard_ports::{Change, ConfirmStore};
+use os::Mode;
 
 mod error;
 mod format;
@@ -34,38 +36,149 @@ pub use error::{Trouble, EN_US};
 pub use format::{read, write, Pending};
 
 /// What a lock attempt does while another run holds the lock, between
-/// tries.
+/// tries: wait, or give up with a refusal. The default waits [`LOCK_WAIT`];
+/// a test injects its own, which is how an interleaving is forced instead
+/// of waited for.
 pub type Pause = Arc<dyn Fn() -> Result<(), LockError> + Send + Sync>;
 
 /// The store at `path` (the state file), on `fs`.
 pub struct FsConfirmStore<'a> {
-    _fs: &'a dyn Fs,
-    _path: PathBuf,
+    fs: &'a dyn Fs,
+    path: PathBuf,
+    pause: Option<Pause>,
 }
 
 impl<'a> FsConfirmStore<'a> {
     pub fn new(fs: &'a dyn Fs, path: impl Into<PathBuf>) -> FsConfirmStore<'a> {
         FsConfirmStore {
-            _fs: fs,
-            _path: path.into(),
+            fs,
+            path: path.into(),
+            pause: None,
         }
     }
 
     /// The same store pausing between lock attempts as `pause` says.
-    pub fn pausing(self, _pause: Pause) -> FsConfirmStore<'a> {
+    pub fn pausing(mut self, pause: Pause) -> FsConfirmStore<'a> {
+        self.pause = Some(pause);
         self
+    }
+
+    /// The state file as the system's absolute path (a lock path must be).
+    fn absolute(&self) -> Result<PathBuf, String> {
+        if self.path.is_absolute() {
+            return Ok(self.path.clone());
+        }
+        let cwd = self.fs.cwd().map_err(|e| e.to_string())?;
+        Ok(cwd.join(&self.path))
+    }
+
+    fn shown(&self) -> String {
+        self.path.display().to_string()
+    }
+
+    fn lock_path(path: &Path) -> PathBuf {
+        let mut name = path.as_os_str().to_os_string();
+        name.push(".lock");
+        PathBuf::from(name)
+    }
+
+    /// The bands held, and what went wrong reading them: an absent file is
+    /// the ordinary first run, not a trouble.
+    fn held(&self, path: &Path, troubles: &mut Vec<Box<dyn Diagnostic>>) -> Pending {
+        let text = match self.fs.read(path) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            Err(e) if e.kind() == ErrorKind::NotFound => return Pending::new(),
+            Err(e) => {
+                troubles.push(Box::new(Trouble::Unreadable {
+                    path: self.shown(),
+                    detail: e.to_string(),
+                }));
+                return Pending::new();
+            }
+        };
+        format::read(&text).unwrap_or_else(|detail| {
+            troubles.push(Box::new(Trouble::Corrupt {
+                path: self.shown(),
+                detail,
+            }));
+            Pending::new()
+        })
+    }
+
+    fn save(&self, path: &Path, pending: &Pending) -> Result<(), String> {
+        if let Some(dir) = path.parent() {
+            self.fs
+                .create_dir_all(dir, Mode::DIR)
+                .map_err(|e| e.to_string())?;
+        }
+        self.fs
+            .write_atomic(
+                path,
+                format::write(pending).as_bytes(),
+                Perms::Exact(Mode::FILE),
+            )
+            .map_err(|e| e.to_string())
     }
 }
 
 impl ConfirmStore for FsConfirmStore<'_> {
     fn transact(
         &self,
-        _key: &str,
-        _now: i64,
+        key: &str,
+        now: i64,
         step: &mut dyn FnMut(Option<Band>) -> Change,
     ) -> Vec<Box<dyn Diagnostic>> {
-        step(None);
-        Vec::new()
+        let mut troubles: Vec<Box<dyn Diagnostic>> = Vec::new();
+        let unlocked = |detail: String| -> Box<dyn Diagnostic> {
+            Box::new(Trouble::Unlocked {
+                path: self.shown(),
+                detail,
+            })
+        };
+        let path = match self.absolute() {
+            Ok(path) => path,
+            Err(detail) => {
+                step(None);
+                troubles.push(unlocked(detail));
+                return troubles;
+            }
+        };
+        let lock_path = Self::lock_path(&path);
+        let locked = match &self.pause {
+            Some(pause) => lock(self.fs, &lock_path, &mut || pause()),
+            None => lock_within(self.fs, &lock_path, LOCK_WAIT),
+        };
+        // Held until this returns.
+        let _held = match locked {
+            Ok(held) => held,
+            Err(e) => {
+                step(None);
+                troubles.push(unlocked(e.to_string()));
+                return troubles;
+            }
+        };
+        let mut pending = self.held(&path, &mut troubles);
+        match step(pending.get(key).copied()) {
+            Change::Keep => {}
+            change => {
+                match change {
+                    Change::Set(band) => {
+                        pending.insert(key.to_string(), band);
+                    }
+                    _ => {
+                        pending.remove(key);
+                    }
+                }
+                pending.retain(|_, band| band.live(now));
+                if let Err(detail) = self.save(&path, &pending) {
+                    troubles.push(Box::new(Trouble::Unwritable {
+                        path: self.shown(),
+                        detail,
+                    }));
+                }
+            }
+        }
+        troubles
     }
 }
 
