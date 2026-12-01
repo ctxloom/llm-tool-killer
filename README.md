@@ -9,6 +9,18 @@ spike it started from.
 `just build`, `just lint`, `just test`, `just fmt-check`, `just lint-deps`;
 `just hooks-install` installs the git hooks, `just install` the binary.
 
+## The config, for tools
+
+`ltk config show --format json` answers the effective rules of the nearest
+config (every default filled in, each rule with its index, resolved mode and
+the lines it occupies); `ltk config validate --format json` lists every
+problem the config holds, each with a stable code, a place and a fix. Both
+answers carry `format: 1` and have a committed JSON Schema
+(`crates/core/application/guard-application/schemas/`); the codes are listed
+in [docs/codes.md](docs/codes.md). `validate` exits 0 when valid (or when no
+config is found) and 48 when not; a failure is the error envelope
+`{code, args, message, fix?}` on stderr.
+
 ## Licence
 
 Licensed under either of Apache License 2.0 or BSD 3-Clause, at your

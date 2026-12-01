@@ -13,6 +13,13 @@ presentation.workspace = true
 # Its LOCK_PROTOCOL, which `version` reports.
 file-lock.workspace = true
 guard-cli.workspace = true
+# The config verbs read the config through the filesystem seam, and say
+# every crate's diagnostics from one catalog.
+command-rules.workspace = true
+guard-application.workspace = true
+rules-config.workspace = true
+file-system.workspace = true
+os.workspace = true
 
 [dev-dependencies]
 coded-diagnostic.workspace = true
@@ -24,6 +31,9 @@ serde_json.workspace = true
 # diagnostic_samples for the catalog test.
 presentation = { workspace = true, features = ["test-support"] }
 guard-cli = { workspace = true, features = ["test-support"] }
+command-rules = { workspace = true, features = ["test-support"] }
+guard-application = { workspace = true, features = ["test-support"] }
+rules-config = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

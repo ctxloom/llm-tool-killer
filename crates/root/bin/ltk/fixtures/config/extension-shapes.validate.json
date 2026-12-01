@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "config_path": "<dir>/.ltk.yaml",
+  "valid": false,
+  "problems": [
+    {
+      "code": "rules-config-unknown-key",
+      "path": "version",
+      "line": 1,
+      "column": 1,
+      "message": "version: unknown key `version`; the keys allowed there are schema_version, defaults, rules, path_rules",
+      "fix": "The format generation is written `schema_version: 1`, not `version`."
+    },
+    {
+      "code": "command-rules-removed-scalar-command",
+      "rule_id": "scalar-command",
+      "path": "rules[0].match.command",
+      "line": 6,
+      "column": 7,
+      "message": "rule \"scalar-command\": match.command: removed: the scalar form is gone; write match.command as a list, e.g. [go, test]",
+      "fix": "write `match.command` as a list, e.g. `[go, test]`"
+    }
+  ]
+}

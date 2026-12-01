@@ -12,8 +12,10 @@ coded-diagnostic.workspace = true
 # The YAML reader (tidemark-yaml's): strict decode into the rules document,
 # and a tree for the stamp and the removed forms.
 serde-saphyr.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 command-rules.workspace = true
+guard-ports.workspace = true
 # Every file read goes through the seam.
 file-system.workspace = true
 

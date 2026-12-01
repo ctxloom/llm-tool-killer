@@ -15,3 +15,4 @@ not-a-bool = invalid argument { $value } for { $flag } flag: strconv.ParseBool: 
 unsupported-format = clifmt: unsupported format: { $value } (supported: json, yaml, toml, text, markdown)
 loadout-format = unknown format { $format } (supported: yaml)
 output = cannot write the output: { $ext_err_txt }
+config-format = the config commands answer in text or json (--format text, --format json), not { $value }

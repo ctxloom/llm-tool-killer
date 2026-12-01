@@ -1,0 +1,6 @@
+version: 1
+rules:
+  - id: scalar-command
+    message: "no"
+    match:
+      command: git push

@@ -3,6 +3,8 @@
 //! (ltk-rs-port.plan.md §3.2). Each slice brings the ports it drives: S3
 //! the [`Frontend`] and the [`Environment`] it expands words against.
 
+pub mod config;
+
 use coded_diagnostic::Diagnostic;
 use command_graph::{Script, Shell};
 

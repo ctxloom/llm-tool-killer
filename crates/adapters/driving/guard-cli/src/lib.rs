@@ -21,12 +21,14 @@
 
 mod cobra;
 mod companion;
+mod config;
 mod error;
 mod help;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
 
+use guard_ports::config::ConfigSource;
 use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
@@ -92,6 +94,10 @@ pub enum Command {
     /// `--format`, which shadows the root's: yaml, the only one it
     /// prints, unless given).
     Loadout { format: String },
+    /// Show the effective rules of the nearest config.
+    ConfigShow,
+    /// List every problem the nearest config holds.
+    ConfigValidate,
 }
 
 /// What a command found runs: the tree's actions.
@@ -99,6 +105,8 @@ pub enum Command {
 enum Action {
     Version,
     Loadout,
+    ConfigShow,
+    ConfigValidate,
 }
 
 /// The name of the root's `--format`, and of `loadout`'s own.
@@ -120,6 +128,46 @@ fn command(usage: &str, short: String, kind: Kind<Action>) -> Spec<Action> {
         local: Vec::new(),
         persistent: Vec::new(),
         commands: Vec::new(),
+    }
+}
+
+/// The `config` group: the extension's L1 and L2, which Go ltk does not have.
+fn config_commands(program: &str) -> Spec<Action> {
+    Spec {
+        commands: vec![
+            Spec {
+                long: format!(
+                    "show prints the effective rules of the nearest config (found as {program} \
+finds it: the working directory, then each ancestor up to the repository's root): \
+every default filled in, each rule with its index, its resolved mode and the lines it \
+occupies in the file. With no config it says nothing is gated. A config that holds \
+problems has no effective rules: `{program} config validate` lists them."
+                ),
+                example: format!("  {program} config show --format json"),
+                ..command(
+                    "show",
+                    "Show the effective rules of the nearest config".to_string(),
+                    Kind::Runs(Action::ConfigShow),
+                )
+            },
+            Spec {
+                long: "validate lists every problem the nearest config holds, each with a stable code, the \
+rule it is in, the line and column, and what to write instead. It exits 0 when the config is \
+valid (or none is found) and 48 when it is not."
+                    .to_string(),
+                example: format!("  {program} config validate --format json"),
+                ..command(
+                    "validate",
+                    "List every problem the nearest config holds".to_string(),
+                    Kind::Runs(Action::ConfigValidate),
+                )
+            },
+        ],
+        ..command(
+            "config",
+            "Inspect the rules config".to_string(),
+            Kind::Group,
+        )
     }
 }
 
@@ -157,6 +205,7 @@ prints."
             Kind::Runs(Action::Loadout),
         )
     };
+    let config = config_commands(program);
     let help = Spec {
         long: format!(
             "Help provides help for any command in the application.\nSimply type {program} help \
@@ -191,7 +240,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![version, loadout, help],
+        commands: vec![version, loadout, config, help],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -224,6 +273,8 @@ pub fn parse(
                 Action::Loadout => Command::Loadout {
                     format: values.text(FORMAT).unwrap_or_default().to_string(),
                 },
+                Action::ConfigShow => Command::ConfigShow,
+                Action::ConfigValidate => Command::ConfigValidate,
             },
             globals: Globals {
                 format: values.on_root(FORMAT).map(str::to_string),
@@ -273,8 +324,9 @@ fn usage(error: Usage) -> CliError {
     }
 }
 
-/// Run `invocation`, writing to `out` and `err` with messages from
-/// `catalog`; the exit code.
+/// Run `invocation` as if no config could be found, writing to `out` and
+/// `err` with messages from `catalog`; the exit code. A binary that reads a
+/// config runs it with [`run_with`].
 pub fn run(
     invocation: Invocation,
     context: &Context,
@@ -282,9 +334,29 @@ pub fn run(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
+    run_with(invocation, context, catalog, &config::NoConfig, out, err)
+}
+
+/// Run `invocation`, writing to `out` and `err` with messages from
+/// `catalog`, the config commands reading `config`; the exit code.
+pub fn run_with(
+    invocation: Invocation,
+    context: &Context,
+    catalog: &Catalog,
+    config: &dyn ConfigSource,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
     let Invocation { command, globals } = invocation;
     let asked = globals.format.as_deref();
     let result = match command {
+        Command::ConfigShow | Command::ConfigValidate => {
+            let verb = match command {
+                Command::ConfigShow => config::Verb::Show,
+                _ => config::Verb::Validate,
+            };
+            return config::run(verb, asked, context, catalog, config, out, err);
+        }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
         Command::Loadout { format } => companion::loadout(&format, out),

@@ -12,6 +12,8 @@ publish.workspace = true
 coded-diagnostic.workspace = true
 # The dialects and the command graph a frontend lowers to.
 command-graph.workspace = true
+# The config a source reads, as the language validates it.
+command-rules.workspace = true
 
 [lints]
 workspace = true

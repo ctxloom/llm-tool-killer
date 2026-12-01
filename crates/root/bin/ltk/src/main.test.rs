@@ -127,6 +127,9 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
     let samples: Vec<Box<dyn coded_diagnostic::Diagnostic>> = [
         guard_cli::diagnostic_samples(),
         presentation::diagnostic_samples(),
+        command_rules::diagnostic_samples(),
+        rules_config::diagnostic_samples(),
+        guard_application::diagnostic_samples(),
     ]
     .into_iter()
     .flatten()
@@ -143,3 +146,5 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
 
 #[path = "companion.test.rs"]
 mod companion;
+#[path = "config.test.rs"]
+mod config;

@@ -1,0 +1,16 @@
+schema_version: 1
+defaults:
+  shell: fish
+rules:
+  - id: a
+    action: block
+    message: "no"
+    match: {command: [git]}
+  - id: b
+    match: {command: [git]}
+  - id: a
+    message: "no"
+    mode: confirm
+    match:
+      command: [git, '-f']
+      align: prefix

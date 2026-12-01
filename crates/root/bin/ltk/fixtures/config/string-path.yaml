@@ -1,0 +1,6 @@
+schema_version: 1
+path_rules:
+  - id: string-path
+    message: "no"
+    match:
+      path: '*.rs'

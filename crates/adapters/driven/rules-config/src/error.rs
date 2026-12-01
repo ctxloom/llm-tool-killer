@@ -62,6 +62,36 @@ impl Diagnostic for NoConfig {
     }
 }
 
+/// A key the document does not have a place for: where it is, and the keys
+/// that belong there.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnknownKey {
+    pub key: String,
+    /// Its place in the document: `rules[0].colour`.
+    pub at: String,
+    pub expected: Vec<String>,
+}
+
+impl fmt::Display for UnknownKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for UnknownKey {
+    fn code(&self) -> &str {
+        code!("unknown-key")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![
+            ("key", Arg::Str(self.key.clone())),
+            ("at", Arg::Str(self.at.clone())),
+            ("expected", Arg::Str(self.expected.join(", "))),
+        ]
+    }
+}
+
 /// This crate's en-US messages, its name first.
 pub const EN_US: (&str, &str) = (
     env!("CARGO_PKG_NAME"),
@@ -87,6 +117,9 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
                 detail: "line 1: unterminated quote".to_string(),
             },
         }),
+        Box::new(LoadProblem::Yaml {
+            detail: "line 3: bad indentation".to_string(),
+        }),
         Box::new(LoadProblem::NotAMapping),
         Box::new(LoadProblem::BadVersion {
             key: crate::STAMP.to_string(),
@@ -105,6 +138,11 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
                 .arg("ext_err_txt", "unknown field"),
         )),
         Box::new(NoConfig),
+        Box::new(UnknownKey {
+            key: "version".to_string(),
+            at: "version".to_string(),
+            expected: vec![crate::STAMP.to_string(), "rules".to_string()],
+        }),
     ]
 }
 

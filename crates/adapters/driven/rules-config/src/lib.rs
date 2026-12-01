@@ -33,12 +33,17 @@ use file_system::Fs;
 use serde_json::Value;
 
 mod error;
+mod inspect;
 mod load;
+mod marked;
+mod source;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
-pub use error::{NoConfig, ReadError, EN_US};
+pub use error::{NoConfig, ReadError, UnknownKey, EN_US};
+pub use inspect::inspect;
 pub use load::{LoadError, LoadProblem};
+pub use source::FsConfigSource;
 
 /// The document kind refusals name.
 pub const KIND: &str = "ltk config";
