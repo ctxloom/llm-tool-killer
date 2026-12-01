@@ -1,11 +1,36 @@
 [package]
 name = "pwsh-frontend"
 version = "0.1.0"
-description = "The PowerShell frontend: PowerShell's own parser over a child process"
+description = "The PowerShell frontend: PowerShell's own parser, run under a deadline, never to execute the command"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+coded-diagnostic.workspace = true
+command-graph.workspace = true
+# Every lookup of the interpreter goes through the seam.
+file-system.workspace = true
+# The Frontend port it implements.
+guard-ports.workspace = true
+os.workspace = true
+# The interpreter runs under a deadline, its whole process tree killed when
+# it passes.
+
+[dev-dependencies]
+file-system = { workspace = true, features = ["test-support"] }
+# A fake interpreter for the tests to run.
+fixture-program.workspace = true
+os = { workspace = true, features = ["test-support"] }
+presentation = { workspace = true, features = ["test-support"] }
+
+[build-dependencies]
+coded-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
 
 [lints]
 workspace = true

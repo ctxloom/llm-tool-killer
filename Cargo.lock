@@ -459,6 +459,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
+name = "fixture-program"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
+dependencies = [
+ "file-system",
+ "os",
+]
+
+[[package]]
 name = "fluent-bundle"
 version = "0.15.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1036,6 +1045,15 @@ dependencies = [
 [[package]]
 name = "pwsh-frontend"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "command-graph",
+ "file-system",
+ "fixture-program",
+ "guard-ports",
+ "os",
+ "presentation",
+]
 
 [[package]]
 name = "quote"

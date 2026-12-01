@@ -39,6 +39,11 @@ serde-saphyr = "=2.2.0"
 os = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
 file-system = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
 file-lock = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+# run-within: a program under a deadline, its whole process tree killed when
+# it passes (the pwsh frontend's parse), and fixture-program: a fake program
+# for a test to run.
+run-within = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
+fixture-program = { git = "https://github.com/benjaminabbitt/rust-support", rev = "72bb67a27dab8df9ef63e98be0f337a2345d87ff" }
 
 # This workspace's crates (ltk-rs-port.plan.md §3.2; the names are the
 # plan's proposals).
