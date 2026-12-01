@@ -100,3 +100,33 @@ fn test_a_config_that_is_refused_is_declined_and_one_that_is_missing_fails() {
         Err(Unloaded::Failed(_))
     ));
 }
+
+#[test]
+fn test_a_relative_config_is_reported_by_its_absolute_canonical_path() {
+    let fs = tree(
+        &[
+            ("/w/sub/x.yaml", "rules: []\n"),
+            ("/w/.ltk.yaml", "rules: []\n"),
+        ],
+        "/w/sub",
+    );
+    let source = FsConfigSource::new(&fs);
+    let wanted = fs
+        .canonicalize(&at("/w/sub/x.yaml"))
+        .expect("the file is there")
+        .display()
+        .to_string();
+    let inspected = source
+        .inspect(Some("x.yaml"), false)
+        .expect("reads")
+        .expect("a config");
+    assert_eq!(inspected.path, wanted);
+    let loaded = source.load(Some("../sub/x.yaml"), false).expect("loads");
+    assert_eq!(loaded.path, Some(wanted));
+    // The one found by the search is absolute too.
+    let found = source
+        .inspect(None, false)
+        .expect("reads")
+        .expect("a config");
+    assert!(Path::new(&found.path).is_absolute(), "{}", found.path);
+}

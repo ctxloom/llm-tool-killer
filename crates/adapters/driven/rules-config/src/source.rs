@@ -23,6 +23,17 @@ impl<'a> FsConfigSource<'a> {
 }
 
 impl FsConfigSource<'_> {
+    /// `path` as an answer names it: absolute, and canonical where the file
+    /// can be resolved, so a relative `--config` is never reported relative.
+    fn absolute(&self, path: PathBuf) -> PathBuf {
+        self.fs
+            .canonicalize(&path)
+            .unwrap_or_else(|_| match (path.is_absolute(), self.fs.cwd()) {
+                (false, Ok(cwd)) => cwd.join(&path),
+                _ => path,
+            })
+    }
+
     /// `path`, replaced by its current generation when `upgrade` and it is
     /// an older one that loads: the backup's path when it was.
     fn upgraded(&self, path: &Path, upgrade: bool) -> Result<Option<Upgraded>, ReadError> {
@@ -49,7 +60,7 @@ impl ConfigSource for FsConfigSource<'_> {
             Some(explicit) => Some(PathBuf::from(explicit)),
             None => discover(self.fs),
         };
-        let Some(path) = found else {
+        let Some(path) = found.map(|path| self.absolute(path)) else {
             return Ok(None);
         };
         let shown = path.display().to_string();
@@ -92,6 +103,7 @@ impl RulesSource for FsConfigSource<'_> {
                 }
             },
         };
+        let path = self.absolute(path);
         let failed = |e: ReadError| match e {
             ReadError::Refused(_) => Unloaded::Declined(Box::new(e)),
             _ => Unloaded::Failed(Box::new(e)),

@@ -471,3 +471,21 @@ fn test_a_mechanical_fix_carries_its_edit_and_a_choice_does_not() {
         )]
     );
 }
+
+#[test]
+fn test_config_path_is_always_absolute_even_for_a_relative_config_flag() {
+    let (temp, _) = project_with_file("valid.yaml");
+    let canonical = temp.path().join("unsaved-copy.yaml").display().to_string();
+    for args in [
+        &["config", "show", "--config", "unsaved-copy.yaml"][..],
+        &["config", "validate", "--config", "./unsaved-copy.yaml"],
+        &["check", "--command", "ls", "--config", "unsaved-copy.yaml"],
+    ] {
+        let mut full = args.to_vec();
+        full.extend(["--format", "json"]);
+        let ran = run_in(temp.path(), &full);
+        assert_eq!(ran.code, 0, "{args:?}: {}", ran.stderr);
+        let said: Value = serde_json::from_str(&ran.stdout).expect("json");
+        assert_eq!(said["config_path"], canonical.as_str(), "{args:?}");
+    }
+}
