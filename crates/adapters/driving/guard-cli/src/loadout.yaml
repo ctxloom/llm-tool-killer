@@ -96,8 +96,9 @@ run:
           retry the command the way the rule asks.
         - Prefer the project's task runner (e.g. `just <target>`) over invoking
           build/test/lint tools directly.
-        - **Agents do not cut releases.** Prepare the version bump and PR; a
-          human (or CI) cuts the tag.
+        - **Agents do not cut releases.** The project's rules may block release
+          commands such as `git tag`. Prepare the version bump and PR; a human (or
+          CI) cuts the tag.
 
         ## What it is not
 
@@ -106,7 +107,7 @@ run:
         path the right one rather than enforcing hard isolation. For strict
         "never" boundaries, run the agent in a container.
       distilled_by: claude-opus-5-5
-      content_hash: sha256:a694c617f21018fee060b33cba55a0962112392face86e826eecfe35319510f2
+      content_hash: sha256:76e6615e2221afa07e6a44cad111179d7752bd4597b1f85b8fbda34745ee11fd
       distilled: |
         # llm-tool-killer (ltk)
 
@@ -124,8 +125,9 @@ run:
           way the rule asks.
         - Prefer the project's task runner (e.g. `just <target>`) over invoking
           build/test/lint tools directly.
-        - **Agents do not cut releases.** Prepare the version bump and PR; a human
-          (or CI) cuts the tag.
+        - **Agents do not cut releases.** The project's rules may block release
+          commands such as `git tag`. Prepare the version bump and PR; a human (or
+          CI) cuts the tag.
 
         ltk is a cooperative redirect, not a sandbox: an agent explicitly instructed
         to work around a rule can. It makes the easy, accidental path the right one.

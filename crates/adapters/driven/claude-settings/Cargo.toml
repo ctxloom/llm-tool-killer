@@ -11,9 +11,6 @@ publish.workspace = true
 guard-ports.workspace = true
 # Every file the engine looks for is looked for through the seam.
 file-system.workspace = true
-# A settings number is kept as it was written (`arbitrary_precision`: Go's
-# json.Number), so a rewrite changes no value of the user's.
-serde_json = { workspace = true, features = ["arbitrary_precision"] }
 
 [dev-dependencies]
 file-system = { workspace = true, features = ["test-support"] }
@@ -21,6 +18,7 @@ file-system = { workspace = true, features = ["test-support"] }
 os.workspace = true
 # Go's recorded answers read back.
 serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

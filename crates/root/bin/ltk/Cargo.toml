@@ -34,6 +34,8 @@ serde_json.workspace = true
 # diagnostic_samples for the catalog test.
 presentation = { workspace = true, features = ["test-support"] }
 guard-cli = { workspace = true, features = ["test-support"] }
+guard-application = { workspace = true, features = ["test-support"] }
+guard-ports = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

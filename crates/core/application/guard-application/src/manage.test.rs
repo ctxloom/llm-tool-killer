@@ -206,7 +206,7 @@ fn test_install_scaffolds_then_merges_and_says_so_in_order() {
             },
             Notice::Installed {
                 engine: "fake".to_string(),
-                settings: at("/w/.fake/settings.json").display().to_string(),
+                settings: "./.fake/settings.json".to_string(),
                 command: "ltk evaluate --config .ltk/config.yaml".to_string(),
             }
         ]
@@ -475,7 +475,7 @@ fn test_uninstall_removes_the_hook_and_says_so() {
         done.said,
         [Notice::Removed {
             engine: "fake".to_string(),
-            path: at("/w/.fake/settings.json").display().to_string()
+            path: "./.fake/settings.json".to_string()
         }]
     );
     assert_eq!(read(&fs, "/w/.fake/settings.json"), "keep\n");

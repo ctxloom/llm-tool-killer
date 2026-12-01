@@ -5,10 +5,12 @@
 //! other's file.
 
 mod canonical;
+mod json;
+mod settings;
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
-use file_system::Fs;
+use file_system::{Fs, Kind};
 use guard_ports::{Engine, EngineError, Installed, Uninstalled};
 
 /// Claude Code.
@@ -23,31 +25,74 @@ impl Engine for ClaudeCode {
         NAME
     }
 
-    fn detect(&self, _fs: &dyn Fs, _dir: &Path) -> bool {
-        todo!()
+    fn detect(&self, fs: &dyn Fs, dir: &Path) -> bool {
+        fs.metadata(&dir.join(CONFIG_DIR))
+            .is_ok_and(|meta| meta.kind == Kind::Dir)
     }
 
     fn settings_path(
         &self,
-        _dir: &Path,
-        _global: bool,
-        _home: Option<&Path>,
+        dir: &Path,
+        global: bool,
+        home: Option<&Path>,
     ) -> Result<PathBuf, EngineError> {
-        todo!()
+        let base = if global {
+            home.ok_or_else(|| EngineError::NoHome {
+                ext_err_txt: "$HOME is not defined".to_string(),
+            })?
+        } else {
+            dir
+        };
+        // As Go's filepath.Join cleans it: no `./` in front, no doubled
+        // separator.
+        Ok(base
+            .join(CONFIG_DIR)
+            .join(SETTINGS_FILE)
+            .components()
+            .filter(|part| !matches!(part, Component::CurDir))
+            .collect())
     }
 
-    fn hook_command(&self, _bin: &str, _config: &str) -> String {
-        todo!()
+    fn hook_command(&self, bin: &str, config: &str) -> String {
+        let mut command = format!("{bin} evaluate");
+        if !config.is_empty() {
+            command.push_str(" --config ");
+            command.push_str(&quoted_if_needed(config));
+        }
+        command
     }
 
-    fn install(&self, _settings: &[u8], _command: &str) -> Result<Installed, EngineError> {
-        let _ = canonical::canonical(&serde_json::Value::Null);
-        todo!()
+    fn install(&self, settings: &[u8], command: &str) -> Result<Installed, EngineError> {
+        settings::install(settings, command)
     }
 
-    fn uninstall(&self, _settings: &[u8], _command: &str) -> Result<Uninstalled, EngineError> {
-        todo!()
+    fn uninstall(&self, settings: &[u8], command: &str) -> Result<Uninstalled, EngineError> {
+        settings::uninstall(settings, command)
     }
+}
+
+/// Claude Code's configuration directory and its settings file in it.
+const CONFIG_DIR: &str = ".claude";
+const SETTINGS_FILE: &str = "settings.json";
+
+/// `path` as it can stand on the hook host's command line: unchanged when it
+/// is made only of `[A-Za-z0-9._/~-]`, else in double quotes with `\`, `"`,
+/// a backtick and `$` escaped, so no path can smuggle shell syntax into the
+/// hook command (and `$HOME` is not expanded).
+fn quoted_if_needed(path: &str) -> String {
+    let safe = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '~' | '-');
+    if !path.is_empty() && path.chars().all(safe) {
+        return path.to_string();
+    }
+    let mut quoted = String::from("\"");
+    for c in path.chars() {
+        if matches!(c, '\\' | '"' | '`' | '$') {
+            quoted.push('\\');
+        }
+        quoted.push(c);
+    }
+    quoted.push('"');
+    quoted
 }
 
 #[cfg(test)]

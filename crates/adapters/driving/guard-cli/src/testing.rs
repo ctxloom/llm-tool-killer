@@ -22,7 +22,8 @@ pub(crate) fn with_wiring<R>(
     schemas: &dyn Schemas,
     use_wiring: impl FnOnce(&Wiring<'_>) -> R,
 ) -> R {
-    let fs = file_system::Os::new(os::host(), Path::new(".")).expect("a working directory");
+    let fs = file_system::Os::new(os::host(), Path::new(env!("CARGO_MANIFEST_DIR")))
+        .expect("a working directory");
     let services = Services {
         fs: &fs,
         engines: &[],

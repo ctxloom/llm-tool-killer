@@ -3,7 +3,7 @@
 use super::canonical;
 
 fn written(json: &str) -> String {
-    let value: serde_json::Value = serde_json::from_str(json).expect("JSON");
+    let value = crate::json::parse(json.as_bytes()).expect("JSON");
     String::from_utf8(canonical(&value)).expect("UTF-8")
 }
 

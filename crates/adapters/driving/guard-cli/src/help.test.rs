@@ -42,7 +42,7 @@ fn theirs(name: &str, short: &str) -> Spec<Option<crate::Action>> {
 }
 
 /// Go ltk 0.7's command tree: this binary's without `config` (not Go's),
-/// plus `check`, `evaluate` and `manage` (their slices to come),
+/// plus `check` and `evaluate` (their slices to come),
 /// `completion` and the root's `--write-upgrades` (dropped by L9), in the
 /// order Go adds them.
 fn go_tree() -> Spec<Option<crate::Action>> {
@@ -58,10 +58,6 @@ fn go_tree() -> Spec<Option<crate::Action>> {
             theirs(
                 "check",
                 "Check whether a shell command would be allowed (structured output)",
-            ),
-            theirs(
-                "manage",
-                "Install or remove the pre-tool hook in your LLM agent's config",
             ),
         ],
     );

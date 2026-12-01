@@ -78,9 +78,15 @@ divergences:
       - ["-hv"]
       - ["-vh"]
       - ["--format", "json", "help", "bogus"]
+    manage:
+      - args/no-subcommand
+      - args/bad-subcommand
+      - args/help-manage
+      - args/help-install
+      - args/help-uninstall
   - id: commands-not-yet-ported
-    ruling: "plan §6, slices S5 (check), S6 (evaluate), S7 (manage); until each lands"
-    go: "The root's help lists `check`, `evaluate` and `manage`."
+    ruling: "plan §6, slices S5 (check) and S6 (evaluate); until each lands"
+    go: "The root's help lists `check` and `evaluate`."
     rust: "Until its slice lands, each is an unknown command and the help does not list it."
     surface:
       - ["--help"]
@@ -128,6 +134,21 @@ divergences:
       - ["-hv"]
       - ["-vh"]
       - ["--format", "json", "help", "bogus"]
+  - id: manage-settings-null-document
+    ruling: "S7 (manage): a refusal in place of a crash"
+    go: "`manage install` over a settings file holding `null` panics (assignment to entry in nil map): exit 2 and a goroutine trace on stderr. `manage uninstall` over it prints `null` and removes nothing."
+    rust: "`manage install` refuses it, `ltk: settings are not a JSON object`, exit 1, and writes nothing. `manage uninstall` answers as Go's does."
+    manage:
+      - settings/top-null/install
+      - settings/top-null/install-print
+  - id: manage-takes-no-settings-lock
+    ruling: "L6 (the settings-file lock shared with Go ctxloom), not yet ruled; L10 (`--print` creates nothing)"
+    go: "`manage install|uninstall` read-modify-write the settings file under ctxloom's home sidecar lock and its reap interlock, which makes `~/.ctxloom/locks/` (in the working directory when HOME is it), `--print` included."
+    rust: "No lock is taken, so nothing is made under `~/.ctxloom` and a `--print` creates nothing at all. The parity test leaves Go's `home/.ctxloom` out of the files it compares. A write is atomic (a sibling temporary file renamed over the settings) but does not exclude a Go ctxloom writing the same file at the same moment, which is the lost update the lock closed."
+  - id: manage-settings-nesting-bound
+    ruling: "S7 (manage): a reader that recurses is bounded well within its stack"
+    go: "A settings document may nest ten thousand levels deep."
+    rust: "It may nest a thousand; more is refused as `exceeded max depth`, Go's own words."
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."
@@ -202,4 +223,8 @@ divergences:
   - id: system-error-detail-in-the-hosts-words
     ruling: "plan §1.5's parity definition, which exempts a third-party parser's own error detail (named there for parse_error), read as covering the operating system's account of a failed read. ESCALATED (S2): confirm the reading"
     go: "A .gitmodules or .git that exists and cannot be read is refused with Go's os error: `read /repo/.gitmodules: open /repo/.gitmodules: permission denied`."
-    rust: "The same refusal, at the same path, with Rust's account of the failure in place of Go's (`read /repo/.gitmodules: Permission denied (os error 13)`)."
+    rust: "The same refusal, at the same path, with Rust's account of the failure in place of Go's (`read /repo/.gitmodules: Permission denied (os error 13)`). So for `manage`: a rules file, a directory or a settings file that cannot be made, read or checked is said with the host's account (`mkdir /abs: Permission denied (os error 13)`, where Go says `mkdir /abs: permission denied`; `check for an existing rules file: Not a directory (os error 20)`, where Go says `check for an existing rules file: stat .ltk/config.yaml: not a directory`)."
+    manage:
+      - global/absolute/install-keeps-others
+      - scaffold/parent-is-a-file
+      - scaffold/path-is-a-dir-force
