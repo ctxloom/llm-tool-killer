@@ -122,6 +122,9 @@ fn sample(property: &Value) -> String {
         return sample(any);
     }
     match kinds.first().copied() {
+        Some("object") => "{}".to_string(),
+        // A list of rules holds no string.
+        Some("array") if property["items"]["type"] == "object" => "[]".to_string(),
         Some("array") => "[x]".to_string(),
         Some("integer") => "1".to_string(),
         Some("boolean") => "true".to_string(),
@@ -211,7 +214,7 @@ const WORD_PLACES: [(&str, &str, &str); 7] = [
     (
         "rules.match",
         "align",
-        "rules:\n  - id: a\n    message: no\n    match: {command: [git], align: {w}}\n",
+        "rules:\n  - id: a\n    action: {a}\n    message: no\n    match: {command: [git], align: {w}}\n",
     ),
     ("defaults", "shell", "defaults:\n  shell: {w}\n"),
     (
@@ -238,19 +241,37 @@ fn test_every_enum_word_a_schema_lists_is_a_word_the_language_accepts() {
         } else {
             "defaults:\n  repeat_window_seconds: 10\n"
         };
-        let text = |word: &str| {
-            format!(
-                "schema_version: 2\n{defaults}{}",
-                template.replace("{w}", word)
-            )
+        // An alignment is judged against the rule's action: a word is
+        // listed when some action takes it.
+        let actions: &[&str] = if template.contains("{a}") {
+            &["deny", "allow"]
+        } else {
+            &[""]
+        };
+        let verdict = |word: &str| -> Result<(), Vec<String>> {
+            let refusals: Vec<String> = actions
+                .iter()
+                .filter_map(|action| {
+                    let text = format!(
+                        "schema_version: 2\n{defaults}{}",
+                        template.replace("{w}", word).replace("{a}", action)
+                    );
+                    parse(None, &text).err().map(|e| format!("{action}: {e}"))
+                })
+                .collect();
+            if refusals.len() < actions.len() {
+                Ok(())
+            } else {
+                Err(refusals)
+            }
         };
         for word in words {
             let word = word.as_str().expect("a word");
-            if let Err(error) = parse(None, &text(word)) {
-                panic!("{location}.{key}: {word} refused: {error}\n{}", text(word));
+            if let Err(refusals) = verdict(word) {
+                panic!("{location}.{key}: {word} is refused: {refusals:?}");
             }
         }
-        assert!(parse(None, &text("bogus")).is_err(), "{location}.{key}");
+        assert!(verdict("bogus").is_err(), "{location}.{key}");
     }
 }
 

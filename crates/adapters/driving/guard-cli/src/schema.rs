@@ -6,6 +6,7 @@ use std::io::Write;
 use std::ops::RangeInclusive;
 
 use crate::error::CliError;
+use crate::output_failed;
 
 /// The schemas of the config's generations.
 pub trait Schemas {
@@ -19,11 +20,26 @@ pub trait Schemas {
 /// Print the schema of the generation `asked` (the current one when not
 /// given) on `out`.
 pub(crate) fn print(
-    _schemas: &dyn Schemas,
-    _asked: Option<&str>,
-    _out: &mut dyn Write,
+    schemas: &dyn Schemas,
+    asked: Option<&str>,
+    out: &mut dyn Write,
 ) -> Result<(), CliError> {
-    Ok(())
+    let generations = schemas.generations();
+    let generation = match asked {
+        // The newest is the current one.
+        None => *generations.end(),
+        Some(text) => text
+            .parse::<u32>()
+            .map_err(|_| CliError::SchemaVersionInvalid {
+                text: text.to_string(),
+            })?,
+    };
+    let schema = schemas.render(generation).ok_or(CliError::NoSuchSchema {
+        generation,
+        first: *generations.start(),
+        last: *generations.end(),
+    })?;
+    out.write_all(schema.as_bytes()).map_err(output_failed)
 }
 
 #[cfg(test)]
