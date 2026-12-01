@@ -412,6 +412,10 @@ divergences:
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."
     rust: "None of the three: nothing generates the website's CLI reference, a lock failure is a returned diagnostic, and a test holds the committed sample.ltk.yaml to DEFAULTS.md."
+  - id: legacy-config-names-not-read
+    ruling: "owner ruling Q11, 2026-12-01: the legacy config names are dropped"
+    go: "A config is searched for as `.ltk/config.yaml`, `.ltk.yaml`, `llm-tool-killer.yaml`, `.llm-tool-killer.yaml` and `.config/llm-tool-killer.yaml`; the no-config note lists all five."
+    rust: "Only `.ltk/config.yaml` and `.ltk.yaml` are read, with no warning for the others: a directory holding only `llm-tool-killer.yaml` has no config (ltk gates nothing and says so), and the note lists the two names. The parity tests read Go's recorded note with the three names left out; the recorded case that put a config under `.config/llm-tool-killer.yaml` is deleted."
   - id: version-number
     ruling: L11
     go: "`version` reports v0.7.0-fbe71ce-20261028T201156."

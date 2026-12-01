@@ -36,8 +36,7 @@ const KNOWN_SHELLS: &str = "sh, bash, zsh, mksh, pwsh, cmd";
 
 /// The names tried for a config, in order, as the no-config note lists
 /// them (`rules-config`'s SEARCHED).
-const SEARCHED: &str =
-    ".ltk/config.yaml, .ltk.yaml, llm-tool-killer.yaml, .llm-tool-killer.yaml, .config/llm-tool-killer.yaml";
+const SEARCHED: &str = ".ltk/config.yaml, .ltk.yaml";
 
 /// What the hook decides with.
 pub struct Hook<'a> {

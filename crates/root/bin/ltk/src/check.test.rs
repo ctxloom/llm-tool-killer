@@ -113,8 +113,8 @@ fn difference(case: &Go) -> Option<String> {
                 .stderr
                 .replace(Temp::new().path().to_str().unwrap_or(""), "<dir>")
     {
-        let go_note = case.stderr.trim_end();
-        if !json.stderr.contains(go_note) {
+        let go_note = guard_cli::parity::as_ours_note(case.stderr.trim_end());
+        if !json.stderr.contains(&go_note) {
             return Some(format!("note: Go {go_note:?}, here {:?}", json.stderr));
         }
     }
@@ -293,6 +293,47 @@ fn test_with_no_config_nothing_is_gated_and_the_note_is_on_stderr() {
         ran.stderr
     );
     assert!(ran.stderr.trim_end().ends_with("nothing is being gated"));
+}
+
+/// A directory holding `name` with the sample rules, and nothing else.
+fn project_holding(name: &str) -> Temp {
+    use file_system::{Fs, Perms};
+    let temp = Temp::new();
+    let fs = file_system::Os::new(os::host(), temp.path()).expect("fs");
+    fs.write_atomic(
+        &temp.path().join(name),
+        include_str!("../fixtures/check/configs/sample.yaml").as_bytes(),
+        Perms::Exact(os::Mode::FILE),
+    )
+    .expect("the config");
+    temp
+}
+
+// The names of a config before ltk's own (`llm-tool-killer.yaml` and its
+// two dotted forms) are not read (owner ruling Q11, 2026-12-01): a directory
+// holding one has no config, so ltk gates nothing and says so, as it does
+// for any directory with no config. The same rules under `.ltk.yaml` deny.
+#[test]
+fn test_a_directory_holding_only_the_retired_config_name_has_no_config() {
+    let command = ["check", "--command", "git push --force", "--format", "json"];
+    let retired = project_holding("llm-tool-killer.yaml");
+    let ran = run_in(retired.path(), &command);
+    assert_eq!(ran.code, 0, "{}", ran.stderr);
+    let answer = json(&ran);
+    assert_eq!(answer["decision"], "allow");
+    assert_eq!(
+        (&answer["gating"], &answer["config_path"]),
+        (&Value::Bool(false), &Value::Null)
+    );
+    assert!(
+        ran.stderr.trim_end().ends_with("nothing is being gated"),
+        "{}",
+        ran.stderr
+    );
+    assert!(!ran.stderr.contains("llm-tool-killer"), "{}", ran.stderr);
+    let current = project_holding(".ltk.yaml");
+    let ran = run_in(current.path(), &command);
+    assert_eq!(json(&ran)["decision"], "deny", "{}", ran.stdout);
 }
 
 #[test]

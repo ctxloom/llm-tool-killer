@@ -384,16 +384,7 @@ pub(super) fn tree(files: &[(&str, &str)], dirs: &[&str], cwd: &str) -> Rooted {
 
 #[test]
 fn test_the_nearest_config_is_found_by_the_first_name_tried() {
-    assert_eq!(
-        SEARCHED,
-        [
-            ".ltk/config.yaml",
-            ".ltk.yaml",
-            "llm-tool-killer.yaml",
-            ".llm-tool-killer.yaml",
-            ".config/llm-tool-killer.yaml"
-        ]
-    );
+    assert_eq!(SEARCHED, [".ltk/config.yaml", ".ltk.yaml"]);
     let all: Vec<(&str, &str)> = SEARCHED.iter().map(|name| (*name, "")).collect();
     for first in 0..SEARCHED.len() {
         let files: Vec<(String, &str)> = all[first..]
@@ -405,19 +396,31 @@ fn test_the_nearest_config_is_found_by_the_first_name_tried() {
         assert_eq!(discover(&fs), Some(at(&format!("/w/{}", SEARCHED[first]))));
     }
     let fs = tree(
-        &[
-            ("/w/.ltk.yaml", ""),
-            ("/w/a/b/.config/llm-tool-killer.yaml", ""),
-        ],
+        &[("/w/.ltk.yaml", ""), ("/w/a/b/.ltk/config.yaml", "")],
         &[],
         "/w/a/b",
     );
-    assert_eq!(
-        discover(&fs),
-        Some(at("/w/a/b/.config/llm-tool-killer.yaml"))
-    );
+    assert_eq!(discover(&fs), Some(at("/w/a/b/.ltk/config.yaml")));
     let fs = tree(&[("/w/.ltk.yaml", "")], &["/w/a/b"], "/w/a/b");
     assert_eq!(discover(&fs), Some(at("/w/.ltk.yaml")));
+}
+
+// The names Go read before `.ltk/` (owner ruling Q11, 2026-12-01) are not
+// read: a directory holding only one has no config, in the directory itself
+// and from below it.
+#[test]
+fn test_the_retired_config_names_are_not_read() {
+    for name in [
+        "llm-tool-killer.yaml",
+        ".llm-tool-killer.yaml",
+        ".config/llm-tool-killer.yaml",
+    ] {
+        let file = format!("/w/{name}");
+        let fs = tree(&[(file.as_str(), "")], &["/w/a"], "/w");
+        assert_eq!(discover(&fs), None, "{name}");
+        let fs = tree(&[(file.as_str(), "")], &["/w/a"], "/w/a");
+        assert_eq!(discover(&fs), None, "{name} from below");
+    }
 }
 
 // The walk stops at the first directory holding a .git directory, after
@@ -451,7 +454,15 @@ fn test_no_config_is_the_built_in_allow_all_with_gos_note() {
     let empty = Config::empty();
     assert_eq!(empty.defaults.on_parse_error, Action::Allow);
     let note = format!("ltk: {}\n", catalog().message(&NoConfig));
-    assert_eq!(note, include_str!("../fixtures/go/no-config-note.txt"));
+    // Go's note lists three names ltk no longer reads (ruling Q11).
+    let go = include_str!("../fixtures/go/no-config-note.txt");
+    assert_eq!(
+        note,
+        go.replace(
+            ", llm-tool-killer.yaml, .llm-tool-killer.yaml, .config/llm-tool-killer.yaml",
+            ""
+        )
+    );
 }
 
 #[test]

@@ -289,6 +289,7 @@ fn as_ours(case: &Case, step: &Step) -> (Vec<String>, Step) {
         stdout: step
             .stdout
             .replace(&quoted("opencode"), &quoted(UNKNOWN_FOR_GO)),
+        stderr: guard_cli::parity::as_ours_note(&step.stderr),
         ..step.clone()
     };
     (args, step)

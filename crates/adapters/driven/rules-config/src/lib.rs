@@ -76,14 +76,9 @@ pub(crate) fn reader_options() -> serde_saphyr::Options {
 }
 
 /// The names tried in each directory, in order (Go's configSearch): the
-/// `.ltk/` layout first, then the flat and the legacy names.
-pub const SEARCHED: [&str; 5] = [
-    ".ltk/config.yaml",
-    ".ltk.yaml",
-    "llm-tool-killer.yaml",
-    ".llm-tool-killer.yaml",
-    ".config/llm-tool-killer.yaml",
-];
+/// `.ltk/` layout first, then the flat name. The names Go also read
+/// (`llm-tool-killer.yaml` and its dotted forms) are not (owner ruling Q11).
+pub const SEARCHED: [&str; 2] = [".ltk/config.yaml", ".ltk.yaml"];
 
 /// The nearest config from `fs`'s working directory, or none. A working
 /// directory that cannot be read is searched as `.`, as Go's is.

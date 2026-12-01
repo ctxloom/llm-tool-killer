@@ -433,7 +433,7 @@ fn test_no_config_says_nothing_is_being_gated() {
     assert_eq!(out.stdout, b"");
     assert_eq!(
         stderr(&out),
-        "ltk: no rules config found (searched cwd and ancestors for .ltk/config.yaml, .ltk.yaml, llm-tool-killer.yaml, .llm-tool-killer.yaml, .config/llm-tool-killer.yaml); nothing is being gated\n"
+        "ltk: no rules config found (searched cwd and ancestors for .ltk/config.yaml, .ltk.yaml); nothing is being gated\n"
     );
     // Another note already said suppresses it.
     let out = run.say("Bash|echo 'unterminated|");
@@ -765,11 +765,7 @@ fn test_the_state_is_kept_beside_the_resolved_config() {
             Some("/home/u/proj/.ltk.yaml"),
             "/home/u/proj/.ltk/state.json",
         ),
-        (Some("llm-tool-killer.yaml"), ".ltk/state.json"),
-        (
-            Some(".config/llm-tool-killer.yaml"),
-            ".config/.ltk/state.json",
-        ),
+        (Some("conf/rules.yaml"), "conf/.ltk/state.json"),
         (Some("../.ltk/config.yaml"), "../.ltk/state.json"),
         (None, ".ltk/state.json"),
     ] {

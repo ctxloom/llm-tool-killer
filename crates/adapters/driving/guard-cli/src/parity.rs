@@ -108,6 +108,17 @@ pub fn divergences() -> Vec<Divergence> {
         .collect()
 }
 
+/// The config names Go's no-config note lists that ltk no longer reads
+/// (owner ruling Q11, divergence `legacy-config-names-not-read`).
+const GO_ONLY_CONFIG_NAMES: &str =
+    ", llm-tool-killer.yaml, .llm-tool-killer.yaml, .config/llm-tool-killer.yaml";
+
+/// Go's `text` (a recorded no-config note) as this binary words it: the
+/// names it no longer reads left out of the list.
+pub fn as_ours_note(text: &str) -> String {
+    text.replace(GO_ONLY_CONFIG_NAMES, "")
+}
+
 /// The ids of the divergences that list the surface case `args`.
 pub fn surface_divergences(args: &[String]) -> Vec<String> {
     divergences()

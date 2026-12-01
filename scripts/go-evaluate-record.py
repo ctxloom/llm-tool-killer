@@ -266,7 +266,6 @@ case("confirm-corrupt-state-then-repeat", steps=[RM, RM], files={".ltk/config.ya
 case("confirm-state-next-to-config-in-parent", RM, cwd="a/b", dirs=["a/b"])
 case("confirm-state-for-flat-config", RM, files={".ltk.yaml": CONFIG})
 case("confirm-state-for-named-config", RM, files={"conf/rules.yaml": CONFIG}, args=["--config", "conf/rules.yaml"])
-case("confirm-state-for-config-in-dot-config", RM, files={".config/llm-tool-killer.yaml": CONFIG})
 case("confirm-key-with-html-chars", steps=[BASH("rm -rf a<b>&c")])
 case("confirm-two-keys-sorted-in-the-state", steps=[BASH("rm -rf zzz"), BASH("rm -rf aaa"), BASH("rm -rf mmm")])
 case("confirm-tiny-window-rearms", steps=[BASH("tinycmd"), BASH("tinycmd")])
