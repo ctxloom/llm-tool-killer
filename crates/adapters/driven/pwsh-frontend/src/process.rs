@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use file_system::Fs;
+use run_within::{run_within, Spec, Within};
 
 use crate::error::PwshError;
 use crate::script::PARSE_SCRIPT;
@@ -83,10 +84,39 @@ impl ProcessRunner {
 }
 
 impl Runner for ProcessRunner {
-    fn run(&self, _source: &str) -> Result<Vec<u8>, PwshError> {
-        let _ = (&self.fs, &self.env, self.deadline, &self.interpreter);
-        let _ = (PARSE_SCRIPT, self.find());
-        Err(PwshError::Unavailable)
+    fn run(&self, source: &str) -> Result<Vec<u8>, PwshError> {
+        let interpreter = self
+            .interpreter
+            .get_or_init(|| self.find())
+            .as_ref()
+            .ok_or(PwshError::Unavailable)?;
+        let spec = Spec::new(interpreter)
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-NoLogo",
+                "-Command",
+                PARSE_SCRIPT,
+            ])
+            .envs(self.env.iter().map(|(k, v)| (k, v)))
+            .envs([("LTK_SRC", source)]);
+        let outcome =
+            run_within(&spec, &Within::new(self.deadline)).map_err(|e| PwshError::RunFailed {
+                detail: e.to_string(),
+                stderr: String::new(),
+            })?;
+        if outcome.timed_out {
+            return Err(PwshError::TimedOut {
+                deadline: format!("{:?}", self.deadline),
+            });
+        }
+        match outcome.status {
+            Some(status) if status.success() => Ok(outcome.stdout),
+            status => Err(PwshError::RunFailed {
+                detail: status.map_or_else(|| "no exit status".to_string(), |s| s.to_string()),
+                stderr: String::from_utf8_lossy(&outcome.stderr).trim().to_string(),
+            }),
+        }
     }
 }
 

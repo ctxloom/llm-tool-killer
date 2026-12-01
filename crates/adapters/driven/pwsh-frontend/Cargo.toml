@@ -17,6 +17,9 @@ guard-ports.workspace = true
 os.workspace = true
 # The interpreter runs under a deadline, its whole process tree killed when
 # it passes.
+run-within.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 file-system = { workspace = true, features = ["test-support"] }

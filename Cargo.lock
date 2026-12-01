@@ -1053,6 +1053,9 @@ dependencies = [
  "guard-ports",
  "os",
  "presentation",
+ "run-within",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1121,6 +1124,15 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+]
+
+[[package]]
+name = "run-within"
+version = "0.1.0"
+source = "git+https://github.com/benjaminabbitt/rust-support?rev=72bb67a27dab8df9ef63e98be0f337a2345d87ff#72bb67a27dab8df9ef63e98be0f337a2345d87ff"
+dependencies = [
+ "coded-diagnostic",
+ "os",
 ]
 
 [[package]]
