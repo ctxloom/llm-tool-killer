@@ -153,5 +153,8 @@ fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
 }
 
 #[cfg(test)]
+#[path = "oracle.test.rs"]
+mod oracle;
+#[cfg(test)]
 #[path = "lib.test.rs"]
 mod tests;
