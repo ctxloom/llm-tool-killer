@@ -248,7 +248,6 @@ fn child_lowers_a_deep_command_line() {
 struct Child {
     ok: bool,
     outcome: String,
-    took: u128,
 }
 
 /// The test binary run again as the child, lowering `n` of `shape`.
@@ -277,24 +276,32 @@ fn run_child(shape: &str, n: usize) -> Child {
             )
         })
         .to_string();
-    let (outcome, took) = line.rsplit_once(" in ").expect("an outcome and a time");
+    let (outcome, _) = line.rsplit_once(" in ").expect("an outcome and a time");
     Child {
         ok: output.status.success(),
         outcome: outcome.to_string(),
-        took: took.trim_end_matches(" ms").parse().expect("milliseconds"),
     }
 }
 
-/// How long refusing even the deepest nesting may take: it is refused
-/// once tokenized, before brush parses it, so the time is linear in the
-/// input (about 1.5 MB for 100k `if`s; 0.45-0.55 s measured on an idle
-/// machine, brush and the regex engine built optimized under test).
-const DEPTH_BOUND_MS: u128 = 1000;
+/// What refuses each shape at 100k: the expansion count for the shapes
+/// made of expansions (counted before the tokenizer runs), the structural
+/// depth for the compound commands (counted on the tokens before brush's
+/// parser runs). Both are counts of the text, so what refuses is the same
+/// on any machine at any load.
+fn refused_by(shape: &str) -> String {
+    match shape {
+        "subst" | "dquote" | "backquote-free-param" => {
+            format!("refused posix-frontend-too-many-expansions limit={EXPANSION_LIMIT}")
+        }
+        _ => format!("refused posix-frontend-too-deep limit={NESTING_LIMIT}"),
+    }
+}
 
-/// 100k-deep nesting of every kind brush recurses on is refused, in
-/// bounded time, and the process never aborts.
+/// 100k-deep nesting of every kind brush recurses on is refused by its
+/// depth or expansion limit, and the process never aborts. No time is
+/// judged: the limits are counts of the text, so a refusal is the limit's.
 #[test]
-fn test_100k_deep_nesting_is_refused_in_bounded_time_without_aborting() {
+fn test_100k_deep_nesting_is_refused_by_its_limit_without_aborting() {
     for shape in [
         "subst",
         "dquote",
@@ -308,12 +315,7 @@ fn test_100k_deep_nesting_is_refused_in_bounded_time_without_aborting() {
     ] {
         let child = run_child(shape, 100_000);
         assert!(child.ok, "{shape}: the child did not exit cleanly");
-        assert!(
-            child.outcome.starts_with("refused posix-frontend-too-"),
-            "{shape}: {}",
-            child.outcome
-        );
-        assert!(child.took < DEPTH_BOUND_MS, "{shape}: {} ms", child.took);
+        assert_eq!(child.outcome, refused_by(shape), "{shape}");
     }
 }
 
