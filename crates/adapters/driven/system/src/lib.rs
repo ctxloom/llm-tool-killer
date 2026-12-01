@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use file_system::Fs;
-use guard_ports::{Environment, HookInput};
+use guard_ports::{Clock, Environment, HookInput};
 
 /// The environment of this process.
 pub struct ProcessEnvironment {
@@ -42,6 +42,17 @@ impl HookInput for ProcessInput {
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut bytes)?;
         Ok(bytes)
+    }
+}
+
+/// The time, from the process's host.
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now_seconds(&self) -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs())
     }
 }
 

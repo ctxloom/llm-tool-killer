@@ -27,6 +27,7 @@ mod config;
 mod error;
 mod evaluate;
 mod help;
+mod log;
 mod manage;
 mod schema;
 
@@ -36,7 +37,8 @@ use std::io::{self, Write};
 use guard_application::{Existing, Request, Scope, Starter, Write as WriteMode};
 use guard_ports::config::{ConfigSource, RulesSource, Submodules};
 use guard_ports::{
-    Environment, Frontend, HookAdapter, HookInput, NoInput, NoWrappers, WrapperExpander,
+    Clock, DenialLog, Environment, EpochClock, Frontend, HookAdapter, HookInput, NoDenialLog,
+    NoInput, NoWrappers, WrapperExpander,
 };
 use presentation::{Catalog, CatalogError, Source};
 
@@ -138,6 +140,13 @@ pub enum Command {
         /// `--config`: print the schema of the generation this file is.
         config: Option<String>,
     },
+    /// The denials the denial log holds.
+    Log {
+        /// `--since`: only denials at or after this time.
+        since: Option<String>,
+        /// `--config`: the config whose log it is, instead of the nearest.
+        config: Option<String>,
+    },
     /// Add the pre-tool hook to an engine's settings.
     Install(Request),
     /// Remove it.
@@ -172,6 +181,7 @@ enum Action {
     ManageStatus,
     Capabilities,
     Evaluate,
+    Log,
 }
 
 /// The switch of the commands that read a config: write an older
@@ -305,6 +315,39 @@ by hand."
             "evaluate",
             "Evaluate a hook payload from stdin and emit an allow/deny decision".to_string(),
             Kind::Runs(Action::Evaluate),
+        )
+    }
+}
+
+/// `log`: the denials the denial log holds.
+fn log_command(program: &str) -> Spec<Action> {
+    let text = |name, usage: &str| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Text { default: "" },
+    };
+    Spec {
+        long: format!(
+            "log prints the denials the denial log holds, oldest first: when each was, the rule \
+that made it, whether it was of a command or of a file edit, the dialect the command was \
+parsed as, and the command (masked, cut at 200 characters). The log is \
+.ltk/denials.jsonl beside the state file, and {program} writes it only when the config says \
+`defaults.log_denials: true`. A log with none is an empty list."
+        ),
+        local: vec![
+            text(
+                "since",
+                "only the denials at or after this time (2026-12-01T10:00:00Z, or a date)",
+            ),
+            text(
+                "config",
+                "path to rules YAML whose log to read (default: search cwd)",
+            ),
+        ],
+        ..command(
+            "log",
+            "Print the denials the denial log holds".to_string(),
+            Kind::RunsWithoutArgs(Action::Log),
         )
     }
 }
@@ -542,6 +585,10 @@ fn command_read(action: Action, values: &cobra::Values) -> Command {
         },
         Action::ManageStatus => Command::ManageStatus,
         Action::Capabilities => Command::Capabilities,
+        Action::Log => Command::Log {
+            since: values.given("since").map(str::to_string),
+            config: values.given("config").map(str::to_string),
+        },
         Action::Evaluate => Command::Evaluate {
             config: values.given("config").map(str::to_string),
             shell: values.given("shell").map(str::to_string),
@@ -643,6 +690,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             loadout,
             config,
             check,
+            log_command(program),
             help,
         ],
         ..command(
@@ -744,6 +792,10 @@ pub struct Wiring<'a> {
     pub hooks: &'a [&'a dyn HookAdapter],
     /// What `evaluate` reads the host's payload from.
     pub input: &'a dyn HookInput,
+    /// Where a denial is logged, and read back from.
+    pub denials: &'a dyn DenialLog,
+    /// The time a denial is logged at.
+    pub clock: &'a dyn Clock,
 }
 
 impl<'a> Wiring<'a> {
@@ -765,6 +817,8 @@ impl<'a> Wiring<'a> {
             environment: &config::NoConfig,
             hooks: &[],
             input: &NoInput,
+            denials: &NoDenialLog,
+            clock: &EpochClock,
         }
     }
 }
@@ -832,6 +886,10 @@ pub fn run(
                 engine,
             };
             return evaluate::run(args, asked, context, catalog, wiring, out, err);
+        }
+        Command::Log { since, config } => {
+            let args = log::Args { since, config };
+            return log::run(args, asked, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),

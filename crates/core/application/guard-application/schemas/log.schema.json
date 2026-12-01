@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ctxloom.dev/ltk/schemas/log.schema.json",
+  "title": "ltk log --format json",
+  "description": "The denials the denial log (.ltk/denials.jsonl, written when defaults.log_denials is on) holds, oldest first.",
+  "type": "object",
+  "required": ["format", "denials", "skipped"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "description": "This answer's format generation.",
+      "const": 1
+    },
+    "denials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["time", "rule_id", "kind", "decision", "shell", "command"],
+        "additionalProperties": false,
+        "properties": {
+          "time": {
+            "description": "When, in UTC, to the second: 2026-12-01T10:00:00Z.",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "The rule that denied; null when no rule did (a command that could not be analyzed, under on_parse_error: deny).",
+            "type": ["string", "null"]
+          },
+          "kind": {
+            "enum": ["command", "path"]
+          },
+          "decision": {
+            "const": "deny"
+          },
+          "shell": {
+            "description": "The dialect a command was parsed as; null for a file edit.",
+            "type": ["string", "null"]
+          },
+          "command": {
+            "description": "The command, with what looks like a secret masked, cut at 200 characters; for a file edit, its path.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "description": "Lines of the log that are no denial, which are left out.",
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

@@ -233,20 +233,25 @@ fn document(generation: u32) -> Value {
         json!({"const": generation, "description": "The config's generation."})
     };
     properties.insert("schema_version".into(), stamp);
-    properties.insert(
-        "defaults".into(),
-        json!({
-            "type": "object",
-            "additionalProperties": false,
-            "description": "What applies when no rule says.",
-            "properties": {
-                "shell": words(&SHELLS, "The shell a call is parsed as when its tool names none."),
-                "on_parse_error": words(&["allow", "deny"], "What a command that does not parse is decided as."),
-                "repeat_window_seconds": seconds("The default window of a confirm rule, at most 30."),
-                "repeat_delay_seconds": seconds("The default delay of a confirm rule, below its window."),
-            },
-        }),
-    );
+    let mut defaults = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What applies when no rule says.",
+        "properties": {
+            "shell": words(&SHELLS, "The shell a call is parsed as when its tool names none."),
+            "on_parse_error": words(&["allow", "deny"], "What a command that does not parse is decided as."),
+            "repeat_window_seconds": seconds("The default window of a confirm rule, at most 30."),
+            "repeat_delay_seconds": seconds("The default delay of a confirm rule, below its window."),
+        },
+    });
+    // Go 0.7's schema has no denial log: the key is the current generation's.
+    if !lenient {
+        defaults["properties"]["log_denials"] = json!({
+            "type": "boolean",
+            "description": "Append each denial to .ltk/denials.jsonl beside the state file (read it with `ltk log`). The command is masked and cut at 200 characters. Off unless written.",
+        });
+    }
+    properties.insert("defaults".into(), defaults);
     let command_rule = rule(
         vec![("match", command_match(lenient))],
         &["enable", "disable", "confirm"],

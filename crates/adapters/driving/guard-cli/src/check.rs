@@ -69,6 +69,10 @@ pub(crate) fn run(
         wrappers: wiring.wrappers,
         environment: wiring.environment,
         words: &words,
+        denials: Some(guard_application::Denials {
+            log: wiring.denials,
+            clock: wiring.clock,
+        }),
     };
     let request = CheckRequest {
         target,

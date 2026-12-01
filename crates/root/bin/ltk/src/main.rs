@@ -23,6 +23,7 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         cmd_frontend::EN_US,
         pwsh_frontend::EN_US,
         hook_opencode::EN_US,
+        denial_log::EN_US,
     ])
 }
 
@@ -114,6 +115,8 @@ fn main() -> ExitCode {
     let opencode = hook_opencode::OpenCode;
     let hooks: [&dyn guard_ports::HookAdapter; 1] = [&opencode];
     let input = system::ProcessInput;
+    let denials = denial_log::FsDenialLog::new(&fs);
+    let clock = system::SystemClock;
     let wiring = guard_cli::Wiring {
         manage: &services,
         config: &source,
@@ -125,6 +128,8 @@ fn main() -> ExitCode {
         schemas: &ConfigSchemas,
         hooks: &hooks,
         input: &input,
+        denials: &denials,
+        clock: &clock,
     };
     ExitCode::from(guard_cli::run(
         invocation,

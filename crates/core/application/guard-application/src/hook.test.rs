@@ -138,6 +138,7 @@ fn run(rules: Rules, input: &str) -> HookOutput {
         wrappers: &NoWrappers,
         environment: &Env,
         words: &words,
+        denials: None,
     };
     evaluate_hook(&Host, input.as_bytes(), HookCall::default(), &wiring)
 }

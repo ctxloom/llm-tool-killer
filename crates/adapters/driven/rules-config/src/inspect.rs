@@ -33,6 +33,7 @@ const DEFAULTS_KEYS: &[&str] = &[
     "on_parse_error",
     "repeat_window_seconds",
     "repeat_delay_seconds",
+    "log_denials",
 ];
 const RULE_KEYS: &[&str] = &[
     "id",

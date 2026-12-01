@@ -46,6 +46,9 @@ pub struct DefaultsDocument {
     pub repeat_window_seconds: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat_delay_seconds: Option<String>,
+    /// Whether each denial is appended to the denial log.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_denials: Option<bool>,
 }
 
 /// One of `rules:`.

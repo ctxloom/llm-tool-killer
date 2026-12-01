@@ -277,6 +277,7 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
             "commands-not-yet-ported",
             "config-commands",
             "manage-status-and-capabilities-commands",
+            "log-command",
             "config-schema-command"
         ])
     );

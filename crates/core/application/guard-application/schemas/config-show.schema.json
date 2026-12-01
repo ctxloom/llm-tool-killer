@@ -108,7 +108,8 @@
         "shell",
         "on_parse_error",
         "repeat_window_seconds",
-        "repeat_delay_seconds"
+        "repeat_delay_seconds",
+        "log_denials"
       ],
       "additionalProperties": false,
       "properties": {
@@ -141,6 +142,10 @@
         "repeat_delay_seconds": {
           "type": "integer",
           "minimum": 0
+        },
+        "log_denials": {
+          "description": "Whether each denial is appended to the denial log, .ltk/denials.jsonl.",
+          "type": "boolean"
         }
       }
     },

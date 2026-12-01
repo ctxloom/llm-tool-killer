@@ -23,6 +23,8 @@ pub struct Wiring<'a> {
     pub wrappers: &'a dyn WrapperExpander,
     pub environment: &'a dyn Environment,
     pub words: &'a dyn Words,
+    /// Where a denial is logged, when the config asks for it.
+    pub denials: Option<crate::Denials<'a>>,
 }
 
 /// What is asked.
@@ -103,6 +105,40 @@ pub struct Checked {
     pub warnings: Vec<Box<dyn Diagnostic>>,
 }
 
+/// Append a denial to the denial log when the config asks for it. A log that
+/// cannot be written is a note, never a different decision.
+fn log_denial(
+    request: &CheckRequest<'_>,
+    config: &command_rules::Config,
+    answer: &Check,
+    wiring: &Wiring<'_>,
+) -> Option<Box<dyn Diagnostic>> {
+    let denials = wiring.denials.as_ref()?;
+    if answer.decision != "deny" || !config.defaults.log_denials {
+        return None;
+    }
+    let (kind, text) = match request.target {
+        Target::Command(command) => ("command", command),
+        Target::Path(path) => ("path", path),
+    };
+    let record = crate::DenialRecord {
+        time: crate::rfc3339(denials.clock.now_seconds()),
+        rule_id: answer.rule_id.clone(),
+        kind: kind.to_string(),
+        decision: "deny".to_string(),
+        shell: answer.shell.map(str::to_string),
+        command: crate::masked_and_cut(text),
+    };
+    let path = crate::log_path(answer.config_path.as_deref());
+    crate::append_denial(denials, &path, &record)
+        .err()
+        .map(|why| {
+            Box::new(crate::DenialNotLogged {
+                detail: wiring.words.message(&*why),
+            }) as Box<dyn Diagnostic>
+        })
+}
+
 /// Decide `request` against the config its rules source gives.
 pub fn check(request: CheckRequest<'_>, wiring: &Wiring<'_>) -> Result<Checked, Refused> {
     let force = match request.shell {
@@ -137,6 +173,10 @@ pub fn check(request: CheckRequest<'_>, wiring: &Wiring<'_>) -> Result<Checked, 
     let generation = loaded.generation;
     let upgraded = crate::answers::upgraded_of(generation, loaded.upgraded);
     let (mut answer, warnings) = answer_of(&config, verdict, loaded.path, wiring.words);
+    let mut warnings = warnings;
+    if let Some(note) = log_denial(&request, &config, &answer, wiring) {
+        warnings.push(note);
+    }
     answer.generation = generation.map(crate::answers::GenerationAnswer::from);
     answer.upgraded = upgraded;
     Ok(Checked {

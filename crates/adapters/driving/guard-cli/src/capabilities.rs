@@ -47,6 +47,10 @@ pub(crate) const TABLE: &[Row] = &[
         feature: Some("evaluate"),
     },
     Row {
+        command: &["log"],
+        feature: Some("denial_log"),
+    },
+    Row {
         command: &["config", "show"],
         feature: Some("config_show"),
     },

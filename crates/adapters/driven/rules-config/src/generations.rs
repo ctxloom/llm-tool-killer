@@ -186,6 +186,33 @@ pub(crate) struct LoosePathRule {
     matching: Option<LoosePathMatch>,
 }
 
+/// `defaults:` as Go 0.7's schema has it: the current generation's, without
+/// `log_denials`, which Go does not read.
+#[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LooseDefaults {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shell: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    on_parse_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    repeat_window_seconds: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    repeat_delay_seconds: Option<String>,
+}
+
+impl From<LooseDefaults> for DefaultsDocument {
+    fn from(old: LooseDefaults) -> DefaultsDocument {
+        DefaultsDocument {
+            shell: old.shell,
+            on_parse_error: old.on_parse_error,
+            repeat_window_seconds: old.repeat_window_seconds,
+            repeat_delay_seconds: old.repeat_delay_seconds,
+            log_denials: None,
+        }
+    }
+}
+
 /// Generation 1: Go 0.7's schema, read leniently.
 #[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -193,7 +220,7 @@ pub(crate) struct Gen1 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     schema_version: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    defaults: Option<DefaultsDocument>,
+    defaults: Option<LooseDefaults>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rules: Option<Vec<LooseRule>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -210,7 +237,7 @@ pub(crate) struct Gen0 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     schema_version: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    defaults: Option<DefaultsDocument>,
+    defaults: Option<LooseDefaults>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rules: Option<Vec<LooseRule>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -354,7 +381,7 @@ impl TryFrom<Gen1> for Document {
         }
         Ok(Document {
             schema_version: Some(CURRENT),
-            defaults: old.defaults,
+            defaults: old.defaults.map(Into::into),
             rules: had_rules.then_some(rules),
             path_rules: (had_path_rules || moved).then_some(path_rules),
         })

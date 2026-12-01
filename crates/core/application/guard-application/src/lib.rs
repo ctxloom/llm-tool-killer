@@ -8,6 +8,7 @@
 mod answers;
 mod check;
 mod decide;
+mod denials;
 mod diagnostics;
 mod error;
 mod frontends;
@@ -25,12 +26,16 @@ pub use answers::{
 };
 pub use check::{check, Check, CheckRequest, Checked, Warning, Wiring};
 pub use decide::{Decider, Force, Target, Verdict};
+pub use denials::{
+    append_denial, log_path, masked_and_cut, parse_time, read_log, rfc3339, DenialRecord, Denials,
+    LogAnswer, COMMAND_CHARS,
+};
 pub use diagnostics::{ManageError, Notice};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{
-    ConfigInvalid, InternalError, Refused, UngatedTool, UnknownHostShell, UnknownShell,
-    UnsupportedShell, EN_US,
+    ConfigInvalid, DenialNotLogged, InternalError, Refused, UngatedTool, UnknownHostShell,
+    UnknownShell, UnknownTime, UnsupportedShell, EN_US,
 };
 pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
 pub use hook::{evaluate_hook, HookCall};

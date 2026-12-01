@@ -164,6 +164,50 @@ impl Diagnostic for UngatedTool {
     }
 }
 
+/// A denial that could not be appended to the denial log: the decision stands.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DenialNotLogged {
+    pub detail: String,
+}
+
+impl fmt::Display for DenialNotLogged {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for DenialNotLogged {
+    fn code(&self) -> &str {
+        code!("denial-not-logged")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![("detail", Arg::Str(self.detail.clone()))]
+    }
+}
+
+/// `--since` names no time.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnknownTime {
+    pub value: String,
+}
+
+impl fmt::Display for UnknownTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for UnknownTime {
+    fn code(&self) -> &str {
+        code!("unknown-time")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![("value", Arg::Str(self.value.clone()))]
+    }
+}
+
 /// Why a use case gave no answer: it failed (something broke), or it
 /// declined (the state forbids it).
 #[derive(Debug)]
@@ -202,6 +246,12 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             outcome: "ALLOWED".to_string(),
         }),
     ];
+    samples.push(Box::new(DenialNotLogged {
+        detail: "permission denied".to_string(),
+    }));
+    samples.push(Box::new(UnknownTime {
+        value: "yesterday".to_string(),
+    }));
     samples.push(Box::new(UngatedTool {
         engine: "opencode".to_string(),
         tool: "webfetch".to_string(),

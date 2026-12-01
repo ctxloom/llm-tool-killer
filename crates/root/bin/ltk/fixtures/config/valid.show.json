@@ -12,7 +12,8 @@
     "shell": null,
     "on_parse_error": "allow",
     "repeat_window_seconds": 30,
-    "repeat_delay_seconds": 10
+    "repeat_delay_seconds": 10,
+    "log_denials": false
   },
   "rules": [
     {

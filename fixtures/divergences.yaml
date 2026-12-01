@@ -381,6 +381,31 @@ divergences:
       - args/no-subcommand
       - args/bad-subcommand
       - args/help-manage
+  - id: log-command
+    ruling: "plan L9 (the denial log, Q10 option a, pending the owner): `ltk log [--since <time>]` reads `.ltk/denials.jsonl` back"
+    go: "No `log` command: the root's help does not list it, and `ltk load` suggests `loadout` alone. Go's config has no `defaults.log_denials`, and writes no denial log."
+    rust: "`log` prints the denials the log holds; the root's help lists it, and a word near it (`load`) suggests `log` beside `loadout`. `defaults.log_denials: true`, a key of the current generation (2), turns the log on; it is off unless written."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."
