@@ -25,26 +25,32 @@ pub struct Band {
 
 impl Band {
     /// The band an arm at `now` makes: `[now + delay, now + window]`.
-    pub fn arm(_now: i64, _delay: i64, _window: i64) -> Band {
+    pub fn arm(now: i64, delay: i64, window: i64) -> Band {
         Band {
-            not_before: 0,
-            expiry: 0,
+            not_before: now.saturating_add(delay),
+            expiry: now.saturating_add(window),
         }
     }
 
-    /// The window has not closed.
-    pub fn live(self, _now: i64) -> bool {
-        false
+    /// The window has not closed: the override exists, whether or not its
+    /// delay has elapsed.
+    pub fn live(self, now: i64) -> bool {
+        now < self.expiry
     }
 
-    /// The repeat may be honoured now.
-    pub fn consumable(self, _now: i64) -> bool {
-        false
+    /// The repeat may be honoured now: the delay has elapsed and the window
+    /// has not closed.
+    pub fn consumable(self, now: i64) -> bool {
+        now >= self.not_before && self.live(now)
     }
 
     /// Seconds before the band opens, 0 once it has.
-    pub fn remaining_delay(self, _now: i64) -> i64 {
-        0
+    pub fn remaining_delay(self, now: i64) -> i64 {
+        if now >= self.not_before {
+            0
+        } else {
+            self.not_before - now
+        }
     }
 }
 
@@ -53,30 +59,58 @@ impl Band {
 pub enum Repeat {
     /// The first denial, or the last arm expired: arm this band and explain.
     Arm(Band),
-    /// Inside the delay: refuse harder, keep the held band.
+    /// Inside the delay: refuse harder, keep the held band (the timer is not
+    /// reset and nothing is written).
     TooEarly { remaining: i64 },
     /// In the band: allow, and spend it.
     Consume,
 }
 
-/// What a repeat at `now` means given the band `held` for its key.
-pub fn judge(_held: Option<Band>, _now: i64, _delay: i64, _window: i64) -> Repeat {
-    Repeat::Consume
+/// What a repeat at `now` means given the band `held` for its key, under a
+/// rule whose delay and window are `delay` and `window` seconds.
+pub fn judge(held: Option<Band>, now: i64, delay: i64, window: i64) -> Repeat {
+    match held {
+        Some(band) if band.live(now) => {
+            if band.consumable(now) {
+                Repeat::Consume
+            } else {
+                Repeat::TooEarly {
+                    remaining: band.remaining_delay(now),
+                }
+            }
+        }
+        _ => Repeat::Arm(Band::arm(now, delay, window)),
+    }
 }
 
-/// The key a call is held under.
-pub fn key_of(_command: &str, _file_path: &str) -> String {
-    String::new()
+/// The key a call is held under: the command, trimmed, or `edit:<path>` for
+/// a file edit.
+pub fn key_of(command: &str, file_path: &str) -> String {
+    if file_path.is_empty() {
+        command.trim().to_string()
+    } else {
+        format!("edit:{file_path}").trim().to_string()
+    }
 }
 
-/// A fresh denial with the override instructions appended.
-pub fn arm_reason(reason: &str, _delay: i64, _window: i64) -> String {
-    reason.to_string()
+/// A fresh denial with the override instructions appended. The tone is
+/// deliberately discouraging: a repeat is a logged, intentional escape hatch,
+/// not a retry button, and the agent should prefer the suggested
+/// alternative.
+pub fn arm_reason(reason: &str, delay: i64, window: i64) -> String {
+    let base = reason.trim_end_matches('\n');
+    let lead = "\n\nSTOP and re-evaluate. The user has set this rule because they do NOT want this run \u{2014} they want you to use the suggested alternative above. Switch to it. Do not just re-run this to push past the rule: a repeat is a deliberate, logged override, not a retry button. The ONLY valid reason to override is that the alternative genuinely cannot do what you need \u{2014} not that it is slower or less convenient.";
+    if delay > 0 {
+        format!("{base}{lead} If that is truly the case, wait at least {delay}s, then run the exact same command again (within {window}s) to proceed.")
+    } else {
+        format!("{base}{lead} If that is truly the case, run the exact same command again within {window}s to proceed.")
+    }
 }
 
 /// The rebuke of a repeat made before the delay elapsed.
-pub fn too_early_reason(reason: &str, _remaining: i64) -> String {
-    reason.to_string()
+pub fn too_early_reason(reason: &str, remaining: i64) -> String {
+    let base = reason.trim_end_matches('\n');
+    format!("{base}\n\nYou repeated this almost immediately instead of following the guidance \u{2014} that is exactly the reflexive bypass this rule guards against. Stop and use the suggested alternative. If you genuinely have a reason to override, wait {remaining}s more, then run the exact same command again.")
 }
 
 #[cfg(test)]
