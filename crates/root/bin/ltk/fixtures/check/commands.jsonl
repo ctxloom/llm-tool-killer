@@ -1,0 +1,73 @@
+{"id":"empty","command":""}
+{"id":"blank","command":"   "}
+{"id":"plain-allow","command":"ls -la"}
+{"id":"git-status","command":"git status"}
+{"id":"git-status-short","command":"git status -sb"}
+{"id":"git-push","command":"git push origin main"}
+{"id":"git-push-force","command":"git push --force"}
+{"id":"git-push-f","command":"git push -f origin main"}
+{"id":"git-push-plus","command":"git push origin +main"}
+{"id":"git-reset-hard","command":"git reset --hard HEAD~1"}
+{"id":"git-clean","command":"git clean -fd"}
+{"id":"git-clean-dry","command":"git clean -n"}
+{"id":"git-commit-noverify","command":"git commit -m x --no-verify"}
+{"id":"git-add-all","command":"git add -A"}
+{"id":"git-add-file","command":"git add file.txt"}
+{"id":"git-config-identity","command":"git config user.name bob"}
+{"id":"git-config-get","command":"git config --get user.name"}
+{"id":"rm-rf","command":"rm -rf build"}
+{"id":"rm-tmp","command":"rm /tmp/x"}
+{"id":"rm-file","command":"rm file"}
+{"id":"sudo","command":"sudo apt install x"}
+{"id":"chain-and","command":"ls && git push --force"}
+{"id":"chain-first-wins","command":"git push --force && rm -rf x"}
+{"id":"chain-semicolon","command":"echo hi; sudo ls"}
+{"id":"chain-or","command":"false || pkill foo"}
+{"id":"pipe","command":"cat x | sudo tee y"}
+{"id":"subshell","command":"(sudo ls)"}
+{"id":"cmdsubst","command":"echo $(git push --force)"}
+{"id":"backtick","command":"echo `sudo id`"}
+{"id":"procsubst","command":"diff <(sudo ls) x"}
+{"id":"env-prefix-assign","command":"FOO=1 git push --force"}
+{"id":"quoted-arg","command":"git commit -m 'a b' --no-verify"}
+{"id":"double-quoted","command":"git push \"--force\""}
+{"id":"redirect","command":"echo x > /tmp/f"}
+{"id":"heredoc","command":"cat <<EOF\nhello\nEOF"}
+{"id":"heredoc-subst","command":"cat <<EOF\n$(sudo id)\nEOF"}
+{"id":"variable","command":"cmd=git; $cmd push --force"}
+{"id":"background","command":"sleep 10 &"}
+{"id":"foreground-sleep","command":"sleep 10"}
+{"id":"echo","command":"echo hi"}
+{"id":"curl","command":"curl https://example.com"}
+{"id":"curl-local","command":"curl localhost"}
+{"id":"make-deploy","command":"make deploy"}
+{"id":"make-test","command":"make test"}
+{"id":"ls-disabled","command":"ls"}
+{"id":"go-test","command":"go test ./..."}
+{"id":"newline-list","command":"ls\nsudo id"}
+{"id":"if-then","command":"if true; then sudo id; fi"}
+{"id":"for-loop","command":"for i in 1 2; do git push --force; done"}
+{"id":"function-def","command":"f() { sudo id; }; f"}
+{"id":"unterminated-quote","command":"echo \"abc"}
+{"id":"unbalanced-paren","command":"echo (("}
+{"id":"stray-fi","command":"fi"}
+{"id":"unterminated-subst","command":"echo $(git push"}
+{"id":"unicode","command":"echo héllo"}
+{"id":"bash-c","command":"bash -c 'git push --force'","needs":"wrappers"}
+{"id":"sh-c-sudo","command":"sh -c \"sudo id\"","needs":"wrappers"}
+{"id":"eval","command":"eval 'git reset --hard'","needs":"wrappers"}
+{"id":"env-wrapper","command":"env git push --force","needs":"wrappers"}
+{"id":"timeout-wrapper","command":"timeout 5 sudo id","needs":"wrappers"}
+{"id":"nohup-wrapper","command":"nohup sudo id","needs":"wrappers"}
+{"id":"xargs-wrapper","command":"echo x | xargs sudo","needs":"wrappers"}
+{"id":"nested-bash-c","command":"bash -c \"bash -c 'sudo id'\"","needs":"wrappers"}
+{"id":"bash-c-unparseable","command":"bash -c 'echo \"abc'","needs":"wrappers"}
+{"id":"cmd-c","command":"cmd /c del x","needs":"wrappers"}
+{"id":"pwsh-command","command":"pwsh -Command Get-ChildItem","needs":"wrappers"}
+{"id":"force-sh-1","command":"sudo ls","shell":"sh"}
+{"id":"force-bash-1","command":"git push --force","shell":"bash"}
+{"id":"force-zsh-1","command":"git push --force","shell":"zsh"}
+{"id":"force-mksh-1","command":"git push --force","shell":"mksh"}
+{"id":"force-cmd-1","command":"git push --force","shell":"cmd","needs":"frontends"}
+{"id":"force-pwsh-1","command":"git push --force","shell":"pwsh","needs":"frontends"}
+{"id":"force-bogus","command":"ls","shell":"fish"}

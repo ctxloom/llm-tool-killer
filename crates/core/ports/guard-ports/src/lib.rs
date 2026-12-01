@@ -38,3 +38,31 @@ pub trait Environment: Sync {
     /// The home directory of the user `name`, when there is one.
     fn home_of(&self, user: &str) -> Option<String>;
 }
+
+/// Expands the trivial wrappers a script holds (`bash -c "..."`, `eval`,
+/// `env ...`, `timeout N ...`): each wrapper's body is lowered and nested
+/// in the command that wraps it, so a rule sees the command that really
+/// runs (Go's `Registry.ExpandWrappers`). A guard with none sees only the
+/// wrapper.
+pub trait WrapperExpander {
+    fn expand(&self, script: &mut Script) -> Expanded;
+}
+
+/// What expanding the wrappers of a script left undone.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+pub struct Expanded {
+    /// A wrapper's body was left unexpanded (the depth limit): no rule saw
+    /// the command that runs.
+    pub truncated: bool,
+    /// A nested command could not be parsed.
+    pub unanalyzed: bool,
+}
+
+/// No wrapper is expanded.
+pub struct NoWrappers;
+
+impl WrapperExpander for NoWrappers {
+    fn expand(&self, _script: &mut Script) -> Expanded {
+        Expanded::default()
+    }
+}

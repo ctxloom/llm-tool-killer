@@ -30,6 +30,112 @@ impl Diagnostic for ConfigInvalid {
     }
 }
 
+/// `--shell` names no dialect.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnknownShell {
+    pub value: String,
+}
+
+impl fmt::Display for UnknownShell {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for UnknownShell {
+    fn code(&self) -> &str {
+        code!("unknown-shell")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        let known: Vec<&str> = command_graph::Shell::ALL.iter().map(|s| s.name()).collect();
+        vec![
+            ("value", Arg::Str(self.value.clone())),
+            ("known", Arg::Str(known.join(", "))),
+        ]
+    }
+}
+
+/// No frontend parses the dialect, so the command is decided as one that
+/// does not parse.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct NoFrontend {
+    pub shell: String,
+}
+
+impl fmt::Display for NoFrontend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for NoFrontend {
+    fn code(&self) -> &str {
+        code!("no-frontend")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![("shell", Arg::Str(self.shell.clone()))]
+    }
+}
+
+/// A warning: `$SHELL` names a shell with no dialect here, so the command
+/// was parsed as the fallback.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnknownHostShell {
+    pub value: String,
+    pub parsed_as: String,
+}
+
+impl fmt::Display for UnknownHostShell {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for UnknownHostShell {
+    fn code(&self) -> &str {
+        code!("unknown-host-shell")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![
+            ("value", Arg::Str(self.value.clone())),
+            ("parsed_as", Arg::Str(self.parsed_as.clone())),
+        ]
+    }
+}
+
+/// A warning: the analysis failed on a bug of ltk's, and the action was
+/// decided as one that does not parse.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct InternalError {
+    pub subject: String,
+    pub detail: String,
+    /// `ALLOWED` or `DENIED`.
+    pub outcome: String,
+}
+
+impl fmt::Display for InternalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for InternalError {
+    fn code(&self) -> &str {
+        code!("internal-error")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![
+            ("subject", Arg::Str(self.subject.clone())),
+            ("detail", Arg::Str(self.detail.clone())),
+            ("outcome", Arg::Str(self.outcome.clone())),
+        ]
+    }
+}
+
 /// Why a use case gave no answer: it failed (something broke), or it
 /// declined (the state forbids it).
 #[derive(Debug)]
@@ -47,10 +153,27 @@ pub const EN_US: (&str, &str) = (
 /// One value of every diagnostic this crate defines.
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
-    vec![Box::new(ConfigInvalid {
-        path: "/w/.ltk.yaml".to_string(),
-        count: 2,
-    })]
+    vec![
+        Box::new(ConfigInvalid {
+            path: "/w/.ltk.yaml".to_string(),
+            count: 2,
+        }),
+        Box::new(UnknownShell {
+            value: "fish".to_string(),
+        }),
+        Box::new(NoFrontend {
+            shell: "pwsh".to_string(),
+        }),
+        Box::new(UnknownHostShell {
+            value: "/usr/bin/fish".to_string(),
+            parsed_as: "bash".to_string(),
+        }),
+        Box::new(InternalError {
+            subject: "git push".to_string(),
+            detail: "index out of bounds".to_string(),
+            outcome: "ALLOWED".to_string(),
+        }),
+    ]
 }
 
 #[cfg(test)]

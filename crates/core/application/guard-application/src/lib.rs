@@ -6,14 +6,22 @@
 //! Schema committed beside it ([`schema`]).
 
 mod answers;
+mod check;
+mod decide;
 mod error;
 pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
 mod schema_check;
+mod shellenv;
 
 pub use answers::{
     show, validate, Defaults, Match, Problem, Rule, Show, SpanAnswer, Validate, FORMAT,
 };
+pub use check::{check, Check, CheckRequest, Checked, Warning, Wiring};
+pub use decide::{Decider, Force, Target, Verdict};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
-pub use error::{ConfigInvalid, Refused, EN_US};
+pub use error::{
+    ConfigInvalid, InternalError, NoFrontend, Refused, UnknownHostShell, UnknownShell, EN_US,
+};
+pub use shellenv::shell_from_path;

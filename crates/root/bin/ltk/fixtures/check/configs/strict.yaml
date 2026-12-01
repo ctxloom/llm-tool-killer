@@ -1,0 +1,7 @@
+schema_version: 1
+defaults:
+  on_parse_error: deny
+rules:
+  - id: no-sudo
+    match: { command: [sudo] }
+    message: "no sudo"

@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 coded-diagnostic.workspace = true
+command-graph.workspace = true
 command-rules.workspace = true
 guard-ports.workspace = true
 serde.workspace = true
@@ -22,6 +23,8 @@ presentation = { workspace = true, features = ["test-support"] }
 fluent-syntax.workspace = true
 # The configs the answers are made from.
 rules-config.workspace = true
+# The real POSIX frontend, to decide commands as the guard does.
+posix-frontend.workspace = true
 
 [build-dependencies]
 coded-diagnostic = { workspace = true, features = ["build"] }

@@ -1,0 +1,34 @@
+# Allows above denies, unless, shells, backgrounded, confirm, disabled.
+schema_version: 1
+defaults:
+  repeat_window_seconds: 20
+  repeat_delay_seconds: 2
+rules:
+  - id: allow-status
+    action: allow
+    match: { command: [git, status] }
+  - id: no-git
+    match: { command: [git] }
+    message: "git is off limits here"
+    suggest: "ask a human"
+  - id: no-curl-pipe-sh
+    match: { command: [curl], args_any: ['http.*'] }
+    message: "no network from the agent"
+  - id: no-rm-unless-tmp
+    match: { command: [rm], unless: ['/tmp/.*'] }
+    message: "rm only under /tmp"
+  - id: no-background
+    match: { command: [sleep], backgrounded: true }
+    message: "no detached sleeps"
+  - id: bash-only-echo
+    match: { command: [echo], shells: [bash] }
+    message: "no echo in bash"
+  - id: confirm-make
+    mode: confirm
+    match: { command: [make, deploy] }
+    message: "deploys need a repeat"
+    suggest: "make deploy-dry"
+  - id: off
+    mode: disable
+    match: { command: [ls] }
+    message: "never fires"

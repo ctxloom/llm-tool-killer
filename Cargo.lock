@@ -591,9 +591,11 @@ name = "guard-application"
 version = "0.1.0"
 dependencies = [
  "coded-diagnostic",
+ "command-graph",
  "command-rules",
  "fluent-syntax",
  "guard-ports",
+ "posix-frontend",
  "presentation",
  "rules-config",
  "serde",

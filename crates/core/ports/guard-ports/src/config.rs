@@ -68,3 +68,37 @@ pub trait Words {
     fn message(&self, diagnostic: &dyn Diagnostic) -> String;
     fn fix(&self, diagnostic: &dyn Diagnostic) -> Option<String>;
 }
+
+/// What the guard decides against: the config as the rules source loads it.
+pub trait RulesSource {
+    /// The config at `explicit` (a path), else the nearest one; the
+    /// built-in allow-all (no path) when there is none, with the note that
+    /// says so.
+    fn load(&self, explicit: Option<&str>) -> Result<Loaded, Unloaded>;
+}
+
+/// A config loaded.
+#[derive(Debug)]
+pub struct Loaded {
+    /// Where it was read from; none for the built-in allow-all.
+    pub path: Option<String>,
+    pub config: Config,
+    /// Said when there is no config: nothing is gated.
+    pub note: Option<Box<dyn Diagnostic>>,
+}
+
+/// A config that could not be loaded.
+#[derive(Debug)]
+pub enum Unloaded {
+    /// Something broke: the file cannot be read.
+    Failed(Box<dyn Diagnostic>),
+    /// The file is read and is refused.
+    Declined(Box<dyn Diagnostic>),
+}
+
+/// The submodule paths `@submodules` stands for.
+pub trait Submodules {
+    /// The paths the nearest `.gitmodules` declares; an error when that
+    /// cannot be found out, which is not the same as there being none.
+    fn paths(&self) -> Result<Vec<String>, Box<dyn Diagnostic>>;
+}

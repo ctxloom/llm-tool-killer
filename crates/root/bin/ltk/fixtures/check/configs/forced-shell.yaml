@@ -1,0 +1,7 @@
+schema_version: 1
+defaults:
+  shell: sh
+rules:
+  - id: no-sudo
+    match: { command: [sudo] }
+    message: "no sudo"
