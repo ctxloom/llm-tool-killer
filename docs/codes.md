@@ -140,8 +140,10 @@ stderr, and refuses with the error envelope.
 | `guard-application-internal-error` | internal error while analyzing <subject>: <detail>; recovered and <outcome> this action. This is an ltk bug, not a problem with the command; please report it. |  |
 | `guard-application-unsupported-shell` | unsupported shell: "<shell>" (no frontend reads the dialect; the command is decided as one that does not parse) |  |
 | `guard-application-unknown-shell` | unknown --shell <value> (known: <known>) | write one of the known dialects, or leave --shell out to follow the config and $SHELL |
+| `guard-application-ungated-tool` | ltk could not read <engine> tool <tool>'s payload: it matched the installed hook but is not in ltk's gated tool set, so no rule could be evaluated against it, and the call is denied rather than let through unchecked (`evaluate` answers it in the host's own denial) | add the tool to the engine's gated tools and re-run `ltk manage install` |
 | `guard-cli-check-needs-target` | check needs a target: --command <command> or --path <file> |  |
 | `guard-cli-check-targets` | --command and --path are mutually exclusive: check one or the other |  |
+| `guard-cli-unknown-hook-engine` | unknown --engine <engine>; this ltk answers the hook of: <known> (`evaluate` refuses it, exit 48) |  |
 
 ## Exit codes
 

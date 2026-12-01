@@ -135,6 +135,7 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
         cmd_frontend::diagnostic_samples(),
         pwsh_frontend::diagnostic_samples(),
         posix_frontend::diagnostic_samples(),
+        hook_opencode::diagnostic_samples(),
     ]
     .into_iter()
     .flatten()
@@ -157,5 +158,7 @@ mod companion;
 mod config;
 #[path = "manage.test.rs"]
 mod manage;
+#[path = "opencode.test.rs"]
+mod opencode;
 #[path = "status.test.rs"]
 mod status;

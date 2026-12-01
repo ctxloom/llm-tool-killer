@@ -13,9 +13,14 @@ pub use engine::{Engine, HookSource, HookStatus, Installed, MatcherUpgrade, Unin
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{EngineError, EN_US};
+mod hook;
 
 use coded_diagnostic::Diagnostic;
 use command_graph::{Script, Shell};
+
+pub use hook::{
+    HookAdapter, HookInput, HookOutput, HookRequest, HookResponse, HookTarget, NoInput,
+};
 
 /// Lowers a command line in one of its dialects to the command graph
 /// (Go's `frontend.Frontend`).

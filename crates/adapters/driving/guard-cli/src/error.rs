@@ -57,6 +57,9 @@ pub enum CliError {
     ConfigFormat { value: String },
     /// `check` with neither `--command` nor `--path`.
     CheckNeedsTarget,
+    /// `evaluate --engine` names no hook host this binary answers: it, and
+    /// those it does.
+    UnknownHookEngine { engine: String, known: String },
     /// `check` with both.
     CheckTargets,
 }
@@ -93,6 +96,7 @@ impl Diagnostic for CliError {
             CliError::Output { .. } => code!("output"),
             CliError::ConfigFormat { .. } => code!("config-format"),
             CliError::CheckNeedsTarget => code!("check-needs-target"),
+            CliError::UnknownHookEngine { .. } => code!("unknown-hook-engine"),
             CliError::CheckTargets => code!("check-targets"),
         }
     }
@@ -140,6 +144,9 @@ impl Diagnostic for CliError {
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
             CliError::ConfigFormat { value } => vec![("value", text(value))],
             CliError::CheckNeedsTarget | CliError::CheckTargets => Vec::new(),
+            CliError::UnknownHookEngine { engine, known } => {
+                vec![("engine", quoted(engine)), ("known", text(known))]
+            }
         }
     }
 }
@@ -192,6 +199,10 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         }),
         Box::new(CliError::ConfigFormat { value: s("yaml") }),
         Box::new(CliError::CheckNeedsTarget),
+        Box::new(CliError::UnknownHookEngine {
+            engine: s("claude-code"),
+            known: s("opencode"),
+        }),
         Box::new(CliError::CheckTargets),
     ]
 }

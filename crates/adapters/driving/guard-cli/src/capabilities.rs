@@ -43,6 +43,10 @@ pub(crate) const TABLE: &[Row] = &[
         feature: Some("check"),
     },
     Row {
+        command: &["evaluate"],
+        feature: Some("evaluate"),
+    },
+    Row {
         command: &["config", "show"],
         feature: Some("config_show"),
     },
@@ -97,6 +101,8 @@ pub(crate) struct Capabilities {
     pub formats: Vec<&'static str>,
     /// The hook hosts `manage` installs into.
     pub engines: Vec<String>,
+    /// The hook hosts `evaluate --engine` answers.
+    pub hook_engines: Vec<&'static str>,
     pub shells: Vec<&'static str>,
     pub features: std::collections::BTreeMap<&'static str, bool>,
 }
@@ -115,6 +121,7 @@ pub(crate) fn capabilities(context: &Context, wiring: &Wiring<'_>) -> Capabiliti
             .iter()
             .map(|engine| engine.name().to_string())
             .collect(),
+        hook_engines: wiring.hooks.iter().map(|hook| hook.name()).collect(),
         shells: Shell::ALL.iter().map(|shell| shell.name()).collect(),
         features: TABLE
             .iter()
@@ -154,12 +161,13 @@ fn text_of(context: &Context, answer: &Capabilities) -> String {
         .map(|(name, _)| *name)
         .collect();
     format!(
-        "{} {}\ncommands: {}\nformats: {}\nengines: {}\nshells: {}\nconfig schema versions: {}\nfeatures: {}\n",
+        "{} {}\ncommands: {}\nformats: {}\nengines: {}\nhook engines: {}\nshells: {}\nconfig schema versions: {}\nfeatures: {}\n",
         context.program,
         answer.ltk_version,
         answer.commands.join(", "),
         answer.formats.join(", "),
         answer.engines.join(", "),
+        answer.hook_engines.join(", "),
         answer.shells.join(", "),
         versions.join(", "),
         features.join(", ")

@@ -37,3 +37,7 @@ check-rules-file = check for an existing rules file: { $ext_err_txt }
 backup-failed = back up { $path }: { $ext_err_txt }
 write-rules = write rules file { $path }: { $ext_err_txt }
 make-directory = mkdir { $path }: { $ext_err_txt }
+
+## `evaluate`: a call the hook host sent that no rule can be evaluated against.
+ungated-tool = { $program } could not read { $engine } tool { $tool }'s payload — it matched the installed hook but is not in ltk's gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked.
+ungated-tool-fix = add { $tool } to the engine's gated tools and re-run '{ $program } manage install'

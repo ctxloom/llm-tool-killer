@@ -63,6 +63,7 @@ claude-settings = { path = "crates/adapters/driven/claude-settings" }
 system = { path = "crates/adapters/driven/system" }
 guard-cli = { path = "crates/adapters/driving/guard-cli" }
 claude-hook = { path = "crates/adapters/driving/claude-hook" }
+hook-opencode = { path = "crates/adapters/driving/hook-opencode" }
 guard-lib = { path = "crates/root/lib/guard-lib" }
 
 # Third-party.

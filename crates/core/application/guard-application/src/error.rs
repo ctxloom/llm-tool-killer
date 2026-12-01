@@ -135,6 +135,35 @@ impl Diagnostic for UnsupportedShell {
     }
 }
 
+/// A call that reached the hook but that the host's adapter cannot read: no
+/// rule can be evaluated against it, so it is denied rather than let through
+/// unchecked.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UngatedTool {
+    pub engine: String,
+    pub tool: String,
+}
+
+impl fmt::Display for UngatedTool {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for UngatedTool {
+    fn code(&self) -> &str {
+        code!("ungated-tool")
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        vec![
+            ("program", Arg::Str("ltk".to_string())),
+            ("engine", Arg::Str(self.engine.clone())),
+            ("tool", Arg::Str(go_text::quote(&self.tool))),
+        ]
+    }
+}
+
 /// Why a use case gave no answer: it failed (something broke), or it
 /// declined (the state forbids it).
 #[derive(Debug)]
@@ -173,6 +202,10 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             outcome: "ALLOWED".to_string(),
         }),
     ];
+    samples.push(Box::new(UngatedTool {
+        engine: "opencode".to_string(),
+        tool: "webfetch".to_string(),
+    }));
     samples.extend(crate::diagnostics::manage_samples());
     samples
 }

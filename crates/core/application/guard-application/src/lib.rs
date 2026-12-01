@@ -11,6 +11,7 @@ mod decide;
 mod diagnostics;
 mod error;
 mod frontends;
+mod hook;
 mod manage;
 pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
@@ -28,9 +29,11 @@ pub use diagnostics::{ManageError, Notice};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{
-    ConfigInvalid, InternalError, Refused, UnknownHostShell, UnknownShell, UnsupportedShell, EN_US,
+    ConfigInvalid, InternalError, Refused, UngatedTool, UnknownHostShell, UnknownShell,
+    UnsupportedShell, EN_US,
 };
 pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
+pub use hook::{evaluate_hook, HookCall};
 pub use manage::{install, uninstall, Action, Existing, Request, Scope, Services, Starter, Write};
 pub use shellenv::shell_from_path;
 pub use status::{status, EngineStatus, FileScope, Status, FORMAT as STATUS_FORMAT};

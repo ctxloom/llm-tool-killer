@@ -22,6 +22,7 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         posix_frontend::EN_US,
         cmd_frontend::EN_US,
         pwsh_frontend::EN_US,
+        hook_opencode::EN_US,
     ])
 }
 
@@ -110,6 +111,9 @@ fn main() -> ExitCode {
         starters: guard_lib::STARTERS,
         home: home.as_deref(),
     };
+    let opencode = hook_opencode::OpenCode;
+    let hooks: [&dyn guard_ports::HookAdapter; 1] = [&opencode];
+    let input = system::ProcessInput;
     let wiring = guard_cli::Wiring {
         manage: &services,
         config: &source,
@@ -119,6 +123,8 @@ fn main() -> ExitCode {
         wrappers: &frontends,
         environment: &environment,
         schemas: &ConfigSchemas,
+        hooks: &hooks,
+        input: &input,
     };
     ExitCode::from(guard_cli::run(
         invocation,
