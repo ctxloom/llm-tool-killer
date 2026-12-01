@@ -7,8 +7,10 @@
 //! denial resurrected it and the next repeat was allowed with no fresh
 //! denial and no fresh delay (a lost clear fails OPEN). Here every
 //! transaction is one atomic read-merge-write of the ONE key it concerns:
-//! under an advisory lock (`<state>.lock`, rust-support's `file-lock`) the
-//! file is read afresh, the key's step is applied to what is there now, the
+//! under an advisory lock on the state file itself (rust-support's
+//! `file-lock`, which locks the file again when an atomic write has
+//! replaced the one it held, so nothing is left beside it for `git status`
+//! to show) the file is read afresh, the key's step is applied to what is there now, the
 //! expired entries are pruned, and the file is written atomically. No run
 //! can write back what another spent or lose what another armed.
 //!
@@ -24,7 +26,7 @@ use coded_diagnostic::Diagnostic;
 use confirm_policy::Band;
 use file_lock::{lock, lock_within, LockError, LOCK_WAIT};
 use file_system::{Fs, Perms};
-use guard_ports::{Change, ConfirmStore};
+use guard_ports::{Change, ConfirmStore, ConfirmStores};
 use os::Mode;
 
 mod error;
@@ -76,16 +78,13 @@ impl<'a> FsConfirmStore<'a> {
         self.path.display().to_string()
     }
 
-    fn lock_path(path: &Path) -> PathBuf {
-        let mut name = path.as_os_str().to_os_string();
-        name.push(".lock");
-        PathBuf::from(name)
-    }
-
     /// The bands held, and what went wrong reading them: an absent file is
     /// the ordinary first run, not a trouble.
     fn held(&self, path: &Path, troubles: &mut Vec<Box<dyn Diagnostic>>) -> Pending {
         let text = match self.fs.read(path) {
+            // Taking the lock makes the file when there is none: an empty
+            // file is no state yet, not a corrupt one.
+            Ok(bytes) if bytes.is_empty() => return Pending::new(),
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(e) if e.kind() == ErrorKind::NotFound => return Pending::new(),
             Err(e) => {
@@ -121,6 +120,15 @@ impl<'a> FsConfirmStore<'a> {
     }
 }
 
+/// The stores of one filesystem, one for each state file.
+pub struct FsConfirmStores<'a>(pub &'a dyn Fs);
+
+impl ConfirmStores for FsConfirmStores<'_> {
+    fn at(&self, state_path: &str) -> Box<dyn ConfirmStore + '_> {
+        Box::new(FsConfirmStore::new(self.0, state_path))
+    }
+}
+
 impl ConfirmStore for FsConfirmStore<'_> {
     fn transact(
         &self,
@@ -143,10 +151,9 @@ impl ConfirmStore for FsConfirmStore<'_> {
                 return troubles;
             }
         };
-        let lock_path = Self::lock_path(&path);
         let locked = match &self.pause {
-            Some(pause) => lock(self.fs, &lock_path, &mut || pause()),
-            None => lock_within(self.fs, &lock_path, LOCK_WAIT),
+            Some(pause) => lock(self.fs, &path, &mut || pause()),
+            None => lock_within(self.fs, &path, LOCK_WAIT),
         };
         // Held until this returns.
         let _held = match locked {

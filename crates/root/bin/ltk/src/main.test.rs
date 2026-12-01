@@ -150,3 +150,5 @@ mod check;
 mod companion;
 #[path = "config.test.rs"]
 mod config;
+#[path = "evaluate.test.rs"]
+mod evaluate;

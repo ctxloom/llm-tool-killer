@@ -50,6 +50,9 @@ pub enum CliError {
     },
     /// The answer could not be written out.
     Output { detail: String },
+    /// `evaluate`'s decision could not be written to stdout: the host never
+    /// sees it, so the one failure of the hook that is an error.
+    DecisionNotWritten { detail: String },
     /// A `--format` the config commands do not answer in (they speak text
     /// and json): the value as written.
     ConfigFormat { value: String },
@@ -82,6 +85,7 @@ impl Diagnostic for CliError {
             CliError::SchemaVersionInvalid { .. } => code!("schema-version-invalid"),
             CliError::NoSuchSchema { .. } => code!("no-such-schema"),
             CliError::Output { .. } => code!("output"),
+            CliError::DecisionNotWritten { .. } => code!("decision-not-written"),
             CliError::ConfigFormat { .. } => code!("config-format"),
             CliError::CheckNeedsTarget => code!("check-needs-target"),
             CliError::CheckTargets => code!("check-targets"),
@@ -128,6 +132,7 @@ impl Diagnostic for CliError {
                 ("last", Arg::from(*last)),
             ],
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
+            CliError::DecisionNotWritten { detail } => vec![("ext_err_txt", text(detail))],
             CliError::ConfigFormat { value } => vec![("value", text(value))],
             CliError::CheckNeedsTarget | CliError::CheckTargets => Vec::new(),
         }
@@ -176,6 +181,9 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             generation: 3,
             first: 0,
             last: 2,
+        }),
+        Box::new(CliError::DecisionNotWritten {
+            detail: "broken pipe".to_string(),
         }),
         Box::new(CliError::Output {
             detail: s("broken pipe"),

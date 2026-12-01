@@ -649,6 +649,7 @@ version = "0.1.0"
 dependencies = [
  "coded-diagnostic",
  "command-rules",
+ "confirm-policy",
  "fluent-syntax",
  "go-text",
  "guard-application",
@@ -806,8 +807,10 @@ dependencies = [
 name = "ltk"
 version = "0.1.0"
 dependencies = [
+ "claude-hook",
  "coded-diagnostic",
  "command-rules",
+ "confirm-store",
  "file-lock",
  "file-system",
  "gitmodules",

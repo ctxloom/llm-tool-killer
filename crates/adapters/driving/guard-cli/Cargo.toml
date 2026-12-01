@@ -14,6 +14,8 @@ presentation.workspace = true
 go-text.workspace = true
 # The config verbs: what they answer with, and the source they read.
 command-rules.workspace = true
+# The band the overrides are judged on.
+confirm-policy.workspace = true
 guard-application.workspace = true
 guard-ports.workspace = true
 serde.workspace = true

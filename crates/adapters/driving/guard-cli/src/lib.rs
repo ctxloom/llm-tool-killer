@@ -24,6 +24,7 @@ mod cobra;
 mod companion;
 mod config;
 mod error;
+mod evaluate;
 mod help;
 mod schema;
 
@@ -31,7 +32,9 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 
 use guard_ports::config::{ConfigSource, RulesSource, Submodules};
-use guard_ports::{Environment, Frontend, NoWrappers, WrapperExpander};
+use guard_ports::{
+    Clock, ConfirmStores, Environment, Frontend, HookEngine, NoWrappers, WrapperExpander,
+};
 use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
@@ -39,6 +42,7 @@ pub use companion::{Format, LOADOUT};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{CliError, EN_US};
+pub use evaluate::Input;
 pub use schema::Schemas;
 
 /// What the command line reads from its process besides its arguments.
@@ -124,6 +128,17 @@ pub enum Command {
     /// Print the JSON Schema of a generation of the config: the one its
     /// `--schema-version` names (read at run), else the current one.
     ConfigSchema { schema_version: Option<String> },
+    /// The hook: a payload on stdin, a decision on stdout.
+    Evaluate {
+        /// `--config`: the file to read instead of searching for one.
+        config: Option<String>,
+        /// `--shell`: force a dialect.
+        shell: Option<String>,
+        /// `--engine`: the hook engine's name.
+        engine: String,
+        /// `--write-upgrades`.
+        write_upgrades: bool,
+    },
 }
 
 /// What a command found runs: the tree's actions.
@@ -135,6 +150,7 @@ enum Action {
     ConfigValidate,
     Check,
     ConfigSchema,
+    Evaluate,
 }
 
 /// The switch of the commands that read a config: write an older
@@ -212,6 +228,51 @@ unreadable config rather than failing closed. {program} check answers a deny wit
             "check",
             "Check whether a shell command would be allowed (structured output)".to_string(),
             Kind::Runs(Action::Check),
+        )
+    }
+}
+
+/// `evaluate`: the hook, Go ltk's command word for word.
+fn evaluate_command() -> Spec<Action> {
+    let text = |name, usage: &str, default| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Text { default },
+    };
+    Spec {
+        long: "Evaluate reads a hook payload (JSON) on stdin and emits an allow/deny decision.
+
+It handles both kinds of payload the editing agent sends:
+
+  \u{2022} a shell command (tool_input.command) \u{2014} parsed and matched against command
+    rules, in the shell the tool implies (or --shell to force one).
+  \u{2022} a file edit (tool_input.file_path) \u{2014} matched against file rules (path_rules):
+    globs, directory subtrees (a trailing slash, e.g. vendor/), and the
+    \"@submodules\" sentinel, which is resolved against this repo's .gitmodules so
+    one rule blocks edits inside every submodule.
+
+A denial is written in the engine's format (for Claude Code, a permissionDecision
+on stdout, exit 0); an allow writes nothing. Intended to be run by the hook, not
+by hand."
+            .to_string(),
+        local: vec![
+            text("config", "path to rules YAML (default: search cwd)", ""),
+            text("engine", "hook engine adapter", evaluate::DEFAULT_ENGINE),
+            text(
+                "shell",
+                "force a shell dialect, overriding the engine's tool-derived shell",
+                "",
+            ),
+            Flag {
+                name: WRITE_UPGRADES,
+                usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
+                kind: FlagKind::Switch { shorthand: None },
+            },
+        ],
+        ..command(
+            "evaluate",
+            "Evaluate a hook payload from stdin and emit an allow/deny decision".to_string(),
+            Kind::Runs(Action::Evaluate),
         )
     }
 }
@@ -323,6 +384,7 @@ prints."
     };
     let config = config_commands(program);
     let check = check_command(program);
+    let evaluate = evaluate_command();
     let help = Spec {
         long: format!(
             "Help provides help for any command in the application.\nSimply type {program} help \
@@ -357,7 +419,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![version, loadout, config, check, help],
+        commands: vec![version, loadout, config, check, evaluate, help],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -384,6 +446,23 @@ pub fn parse(
         .collect();
     let tree = commands(context.program);
     match cobra::read(&tree, &words) {
+        // Go's `cobra.NoArgs`: `evaluate` takes no operand, and says the
+        // first it is given is no command of its own.
+        Reading::Run {
+            action: Action::Evaluate,
+            values,
+            operands,
+        } if !operands.is_empty() => Err(report(
+            &CliError::UnknownCommand {
+                command: operands[0].clone(),
+                program: format!("{} evaluate", context.program),
+                suggestions: Vec::new(),
+            },
+            values.on_root(FORMAT),
+            context,
+            catalog,
+            err,
+        )),
         Reading::Run { action, values, .. } => Ok(Invocation {
             command: match action {
                 Action::Version => Command::Version,
@@ -401,6 +480,15 @@ pub fn parse(
                     path: values.given("path").map(str::to_string),
                     config: values.given("config").map(str::to_string),
                     shell: values.given("shell").map(str::to_string),
+                    write_upgrades: values.on(WRITE_UPGRADES),
+                },
+                Action::Evaluate => Command::Evaluate {
+                    config: values.given("config").map(str::to_string),
+                    shell: values.given("shell").map(str::to_string),
+                    engine: values
+                        .text("engine")
+                        .unwrap_or(evaluate::DEFAULT_ENGINE)
+                        .to_string(),
                     write_upgrades: values.on(WRITE_UPGRADES),
                 },
                 Action::ConfigSchema => Command::ConfigSchema {
@@ -496,6 +584,14 @@ pub struct Wiring<'a> {
     pub environment: &'a dyn Environment,
     /// The schemas `config schema` prints.
     pub schemas: &'a dyn Schemas,
+    /// The hook engines `evaluate` speaks; the first is the default.
+    pub engines: &'a [&'a dyn HookEngine],
+    /// Where `evaluate` keeps the overrides it has armed.
+    pub stores: &'a dyn ConfirmStores,
+    /// The clock the overrides are judged on.
+    pub clock: &'a dyn Clock,
+    /// What `evaluate` reads its payload from.
+    pub input: &'a dyn Input,
 }
 
 impl<'a> Wiring<'a> {
@@ -510,6 +606,10 @@ impl<'a> Wiring<'a> {
             frontends: &[],
             wrappers: &NoWrappers,
             environment: &config::NoConfig,
+            engines: &[],
+            stores: &evaluate::Nothing,
+            clock: &evaluate::Nothing,
+            input: &evaluate::Nothing,
         }
     }
 }
@@ -558,6 +658,20 @@ pub fn run_with(
                 write_upgrades,
             };
             return check::run(request, asked, context, catalog, wiring, out, err);
+        }
+        Command::Evaluate {
+            config,
+            shell,
+            engine,
+            write_upgrades,
+        } => {
+            let args = evaluate::Args {
+                config,
+                shell,
+                engine,
+                upgrade: write_upgrades,
+            };
+            return evaluate::run(args, context, catalog, wiring, out, err);
         }
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
@@ -610,6 +724,9 @@ pub(crate) fn output_failed(error: io::Error) -> CliError {
 #[cfg(any(test, feature = "test-support"))]
 pub mod parity;
 
+#[cfg(test)]
+#[path = "evaluate.test.rs"]
+mod evaluate_tests;
 #[cfg(test)]
 #[path = "lib.test.rs"]
 mod tests;

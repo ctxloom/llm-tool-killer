@@ -21,6 +21,9 @@ rules-config.workspace = true
 gitmodules.workspace = true
 posix-frontend.workspace = true
 system.workspace = true
+# The hook: its wire, and where the overrides it arms are kept.
+claude-hook.workspace = true
+confirm-store.workspace = true
 guard-ports.workspace = true
 file-system.workspace = true
 os.workspace = true

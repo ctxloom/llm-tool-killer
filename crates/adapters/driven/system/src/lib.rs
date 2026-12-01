@@ -8,7 +8,21 @@
 use std::path::Path;
 
 use file_system::Fs;
-use guard_ports::Environment;
+use guard_ports::{Clock, Environment};
+
+/// The wall clock, in unix seconds as Go's `time.Now().Unix()` counts them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> i64 {
+        match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(since) => i64::try_from(since.as_secs()).unwrap_or(i64::MAX),
+            // A clock before the epoch counts back, as Unix() does.
+            Err(before) => -i64::try_from(before.duration().as_secs()).unwrap_or(i64::MAX),
+        }
+    }
+}
 
 /// The environment of this process.
 pub struct ProcessEnvironment {

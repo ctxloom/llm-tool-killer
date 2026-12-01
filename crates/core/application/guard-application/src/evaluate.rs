@@ -17,6 +17,7 @@
 use std::path::Path;
 use std::str::FromStr;
 
+use coded_diagnostic::{Arg, Diagnostic};
 use command_graph::Shell;
 use command_rules::Denial;
 use confirm_policy::{arm_reason, judge, key_of, too_early_reason, Repeat};
@@ -232,7 +233,7 @@ impl Hook<'_> {
         let loaded = self.rules.load(request.config, request.upgrade).map_err(
             |(Unloaded::Failed(why) | Unloaded::Declined(why))| FailClosed::ConfigUnloaded {
                 program: program.clone(),
-                why: self.words.message(&*why),
+                why: self.cause_words(&*why),
             },
         )?;
         if let (Some(upgraded), Some(path)) = (&loaded.upgraded, &loaded.path) {
@@ -304,6 +305,25 @@ impl Hook<'_> {
         HookOutput {
             stdout,
             stderr: std::mem::take(stderr).into_bytes(),
+        }
+    }
+
+    /// What a refusal says of itself, down to its cause. A refusal to load
+    /// wraps its cause (`rules-config` says which document, `config` says
+    /// which loader) for a person who asked for a command; the hook says
+    /// what Go's loader said, the cause, since the agent relays it to the
+    /// user as the reason a rule did not read.
+    fn cause_words(&self, refusal: &dyn Diagnostic) -> String {
+        let cause = refusal
+            .args()
+            .into_iter()
+            .find_map(|(name, arg)| match arg {
+                Arg::Nested(inner) if matches!(name, "error" | "problem") => Some(inner),
+                _ => None,
+            });
+        match cause {
+            Some(inner) => self.cause_words(&*inner),
+            None => self.words.message(refusal),
         }
     }
 

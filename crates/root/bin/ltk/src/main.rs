@@ -7,7 +7,7 @@
 //! by reflection (its package's), and file-lock's lock protocol. It holds
 //! no logic of its own.
 
-use std::io::{self, IsTerminal};
+use std::io::{self, IsTerminal, Read};
 use std::process::ExitCode;
 
 use guard_cli::{Context, Stdout};
@@ -21,6 +21,8 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         gitmodules::EN_US,
         posix_frontend::EN_US,
         guard_application::EN_US,
+        claude_hook::EN_US,
+        confirm_store::EN_US,
     ])
 }
 
@@ -48,6 +50,20 @@ fn context() -> Context {
     }
 }
 
+/// The hook's payload: all of stdin.
+struct Stdin;
+
+impl guard_cli::Input for Stdin {
+    fn read_all(&self) -> Result<Vec<u8>, String> {
+        let mut payload = Vec::new();
+        io::stdin()
+            .lock()
+            .read_to_end(&mut payload)
+            .map(|_| payload)
+            .map_err(|e| e.to_string())
+    }
+}
+
 /// The config's schemas, as the config reader holds them.
 struct ConfigSchemas;
 
@@ -61,6 +77,70 @@ impl guard_cli::Schemas for ConfigSchemas {
     }
 }
 
+/// The process's surroundings the composition is run over: its
+/// filesystem, environment, clock and stdin. `main` hands it the real ones;
+/// the acceptance tests hand it their own, which is how a clock is moved and
+/// a payload fed without a process.
+struct Surroundings<'a> {
+    context: Context,
+    fs: file_system::Os,
+    environment: &'a (dyn guard_ports::Environment + Sync),
+    clock: &'a dyn guard_ports::Clock,
+    input: &'a dyn guard_cli::Input,
+}
+
+/// An environment borrowed, for a frontend that owns its own.
+struct Borrowed<'a>(&'a (dyn guard_ports::Environment + Sync));
+
+impl guard_ports::Environment for Borrowed<'_> {
+    fn var(&self, name: &str) -> Option<String> {
+        self.0.var(name)
+    }
+
+    fn home_of(&self, user: &str) -> Option<String> {
+        self.0.home_of(user)
+    }
+}
+
+/// The command line `args` (the program's name first), composed and run
+/// over `surroundings`, writing to `stdout` and `stderr`: the exit code.
+fn run(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+    surroundings: &Surroundings<'_>,
+    catalog: &presentation::Catalog,
+    stdout: &mut dyn io::Write,
+    stderr: &mut dyn io::Write,
+) -> u8 {
+    let context = &surroundings.context;
+    let invocation = match guard_cli::parse(args, context, catalog, stdout, stderr) {
+        Ok(invocation) => invocation,
+        Err(code) => return code,
+    };
+    let fs = &surroundings.fs;
+    let source = rules_config::FsConfigSource::new(fs);
+    let submodules = gitmodules::FsSubmodules::new(fs);
+    let posix = posix_frontend::PosixFrontend::new(Borrowed(surroundings.environment));
+    // S4's wrappers, and the cmd and pwsh frontends, join here.
+    let frontends: [&dyn guard_ports::Frontend; 1] = [&posix];
+    let claude = claude_hook::ClaudeCode;
+    let engines: [&dyn guard_ports::HookEngine; 1] = [&claude];
+    let stores = confirm_store::FsConfirmStores(fs);
+    let wiring = guard_cli::Wiring {
+        config: &source,
+        rules: &source,
+        submodules: &submodules,
+        frontends: &frontends,
+        wrappers: &guard_ports::NoWrappers,
+        environment: surroundings.environment,
+        schemas: &ConfigSchemas,
+        engines: &engines,
+        stores: &stores,
+        clock: surroundings.clock,
+        input: surroundings.input,
+    };
+    guard_cli::run_with(invocation, context, catalog, &wiring, stdout, stderr)
+}
+
 fn main() -> ExitCode {
     let context = context();
     let catalog = match catalog() {
@@ -70,40 +150,21 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let fs = filesystem();
+    let environment = system::ProcessEnvironment::new(fs.clone());
+    let surroundings = Surroundings {
+        context,
+        fs,
+        environment: &environment,
+        clock: &system::SystemClock,
+        input: &Stdin,
+    };
     // Stdout and stderr are locked for one call at a time.
     let (stdout, stderr) = (io::stdout(), io::stderr());
-    let parsed = guard_cli::parse(
+    ExitCode::from(run(
         std::env::args_os(),
-        &context,
+        &surroundings,
         &catalog,
-        &mut stdout.lock(),
-        &mut stderr.lock(),
-    );
-    let invocation = match parsed {
-        Ok(invocation) => invocation,
-        Err(code) => return ExitCode::from(code),
-    };
-    let fs = filesystem();
-    let source = rules_config::FsConfigSource::new(&fs);
-    let submodules = gitmodules::FsSubmodules::new(&fs);
-    let environment = system::ProcessEnvironment::new(fs.clone());
-    let posix = posix_frontend::PosixFrontend::new(system::ProcessEnvironment::new(fs.clone()));
-    // S4's wrappers, and the cmd and pwsh frontends, join here.
-    let frontends: [&dyn guard_ports::Frontend; 1] = [&posix];
-    let wiring = guard_cli::Wiring {
-        config: &source,
-        rules: &source,
-        submodules: &submodules,
-        frontends: &frontends,
-        wrappers: &guard_ports::NoWrappers,
-        environment: &environment,
-        schemas: &ConfigSchemas,
-    };
-    ExitCode::from(guard_cli::run_with(
-        invocation,
-        &context,
-        &catalog,
-        &wiring,
         &mut stdout.lock(),
         &mut stderr.lock(),
     ))

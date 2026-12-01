@@ -171,9 +171,10 @@ fn test_a_kept_entry_writes_nothing() {
         Change::Keep
     });
     assert!(troubles.is_empty());
+    // Taking the lock makes an empty file; nothing is written to it.
     assert_eq!(
-        on_disk(&fs),
-        None,
+        on_disk(&fs).unwrap_or_default(),
+        "",
         "nothing was armed, so nothing is written"
     );
     arm(&store, "k", 100, 30);
@@ -223,22 +224,23 @@ fn test_a_corrupt_file_is_said_and_replaced_without_changing_the_step() {
     assert!(on_disk(&fs).expect("replaced").contains("\"k\""));
 }
 
-// A write that fails is said, and the step still ran once.
+// A state file that is no file (a directory stands in its place) cannot be
+// locked: the step still runs once, with nothing held, and the failure is
+// said; nothing is written.
 #[test]
-fn test_a_failed_write_is_said_and_the_step_ran() {
+fn test_a_state_that_is_no_file_is_said_and_the_step_ran() {
     let fs = machine();
-    // A directory where the file goes: the read fails and so does the write.
     fs.create_dir_all(&path(), Mode::DIR).expect("a directory");
     let store = FsConfirmStore::new(&fs, path());
     let mut ran = 0;
-    let troubles = store.transact("k", 100, &mut |_| {
+    let troubles = store.transact("k", 100, &mut |held| {
         ran += 1;
+        assert_eq!(held, None);
         Change::Set(Band::arm(100, 0, 30))
     });
     assert_eq!(ran, 1);
     let codes: Vec<&str> = troubles.iter().map(|t| t.code()).collect();
-    assert!(codes.contains(&"confirm-store-unreadable"), "{codes:?}");
-    assert!(codes.contains(&"confirm-store-unwritable"), "{codes:?}");
+    assert_eq!(codes, ["confirm-store-unlocked"]);
 }
 
 // A lock that cannot be had leaves the store alone, the step run once with
