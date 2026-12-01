@@ -265,7 +265,7 @@ impl Seconds {
 
 /// Seconds as written: none is 0; else a decimal integer with no leading
 /// zero (and no sign but `-`).
-fn seconds(text: &Option<String>) -> Result<i64, Problem> {
+pub(crate) fn seconds(text: &Option<String>) -> Result<i64, Problem> {
     let Some(text) = text else {
         return Ok(0);
     };
@@ -282,7 +282,7 @@ fn seconds(text: &Option<String>) -> Result<i64, Problem> {
 }
 
 /// An action as written, or the refusal of it.
-fn action(text: &str) -> Result<Action, Problem> {
+pub(crate) fn action(text: &str) -> Result<Action, Problem> {
     match text {
         "allow" => Ok(Action::Allow),
         "deny" => Ok(Action::Deny),
@@ -292,7 +292,7 @@ fn action(text: &str) -> Result<Action, Problem> {
     }
 }
 
-fn shell(text: &str) -> Result<Shell, Problem> {
+pub(crate) fn shell(text: &str) -> Result<Shell, Problem> {
     text.parse().map_err(|_| Problem::InvalidShell {
         value: text.to_string(),
     })
@@ -407,7 +407,7 @@ fn rule(
 
 /// A confirm rule's window and delay: its own when positive, else the
 /// defaults'; a window above 0 and within the cap, a delay below it.
-fn confirm(defaults: &Defaults, window: i64, delay: i64) -> Result<Confirm, Problem> {
+pub(crate) fn confirm(defaults: &Defaults, window: i64, delay: i64) -> Result<Confirm, Problem> {
     let window = if window > 0 {
         window
     } else {
@@ -557,7 +557,7 @@ fn command_match(
 
 /// The alignment written, refused if unknown, without a command, or not
 /// the action's; the action's own when none is written.
-fn alignment(
+pub(crate) fn alignment(
     written: Option<&str>,
     action: Action,
     no_command: bool,
