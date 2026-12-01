@@ -158,8 +158,10 @@ fn test_an_engine_no_host_answers_to_is_refused() {
     let (code, stdout, stderr) = ask(&["evaluate", "--engine", "emacs"]);
     assert_eq!(code, 48);
     assert_eq!(stdout, "");
-    assert!(
-        stderr.contains("unknown --engine \"emacs\"") && stderr.contains("one, two"),
-        "{stderr}"
+    let envelope: serde_json::Value = serde_json::from_str(&stderr).expect("the envelope");
+    assert_eq!(envelope["code"], "guard-cli-unknown-hook-engine");
+    assert_eq!(
+        envelope["message"],
+        "unknown --engine \"emacs\"; this ltk answers the hook of: one, two"
     );
 }

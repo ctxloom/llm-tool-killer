@@ -204,12 +204,11 @@ fn test_an_engine_there_is_no_adapter_for_is_refused() {
     );
     assert_eq!(ran.code, 48);
     assert_eq!(ran.stdout, "");
-    assert!(
-        ran.stderr.contains("unknown --engine \"emacs\""),
-        "{}",
-        ran.stderr
+    let envelope: serde_json::Value = serde_json::from_str(&ran.stderr).expect("the envelope");
+    assert_eq!(
+        envelope["message"],
+        "unknown --engine \"emacs\"; this ltk answers the hook of: opencode"
     );
-    assert!(ran.stderr.contains("opencode"), "{}", ran.stderr);
 }
 
 // ----------------------------------------------- through ctxloom's plugin
