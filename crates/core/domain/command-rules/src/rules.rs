@@ -324,7 +324,7 @@ fn validate_defaults(
         on_parse_error,
         repeat_window_seconds: seconds.window,
         repeat_delay_seconds: seconds.delay,
-        log_denials: false,
+        log_denials: defaults.log_denials.unwrap_or(false),
     })
 }
 

@@ -53,7 +53,7 @@ fn context(stdout: Stdout) -> Context {
 
 fn ask(held: Option<&str>, args: &[&str], stdout: Stdout) -> (u8, String, String) {
     let context = context(stdout);
-    let catalog = catalog(&[guard_application::EN_US, rules_config_en_us()]).expect("the catalog");
+    let catalog = catalog(&[]).expect("the catalog");
     let words = std::iter::once("ltk".into()).chain(args.iter().map(Into::into));
     let invocation =
         parse(words, &context, &catalog, &mut Vec::new(), &mut Vec::new()).expect("a command");
@@ -71,10 +71,6 @@ fn ask(held: Option<&str>, args: &[&str], stdout: Stdout) -> (u8, String, String
         String::from_utf8(out).expect("UTF-8"),
         String::from_utf8(err).expect("UTF-8"),
     )
-}
-
-fn rules_config_en_us() -> presentation::Source {
-    guard_application::EN_US
 }
 
 #[test]

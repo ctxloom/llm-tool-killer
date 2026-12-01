@@ -95,7 +95,7 @@ fn test_show_gives_every_rule_effective_with_its_lines() {
     assert_eq!(
         answer["defaults"],
         json!({"shell": null, "on_parse_error": "deny", "repeat_window_seconds": 20,
-               "repeat_delay_seconds": 0})
+               "repeat_delay_seconds": 0, "log_denials": false})
     );
     assert_eq!(
         answer["rules"][0],

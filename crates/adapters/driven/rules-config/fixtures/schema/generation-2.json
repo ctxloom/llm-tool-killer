@@ -6,6 +6,10 @@
       "additionalProperties": false,
       "description": "What applies when no rule says.",
       "properties": {
+        "log_denials": {
+          "description": "Append each denial to .ltk/denials.jsonl beside the state file (read it with `ltk log`). The command is masked and cut at 200 characters. Off unless written.",
+          "type": "boolean"
+        },
         "on_parse_error": {
           "description": "What a command that does not parse is decided as.",
           "enum": [

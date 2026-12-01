@@ -272,6 +272,7 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
             "no-write-upgrades-flag",
             "commands-not-yet-ported",
             "config-commands",
+            "log-command",
             "config-schema-command"
         ])
     );

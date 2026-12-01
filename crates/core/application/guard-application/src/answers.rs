@@ -90,6 +90,8 @@ pub struct Defaults {
     pub on_parse_error: &'static str,
     pub repeat_window_seconds: i64,
     pub repeat_delay_seconds: i64,
+    /// Whether each denial is appended to the denial log.
+    pub log_denials: bool,
 }
 
 /// One rule, every field effective.
@@ -231,6 +233,7 @@ pub fn show(source: &dyn ConfigSource, upgrade: bool) -> Result<Show, Refused> {
             on_parse_error: defaults.on_parse_error.name(),
             repeat_window_seconds: defaults.repeat_window_seconds,
             repeat_delay_seconds: defaults.repeat_delay_seconds,
+            log_denials: defaults.log_denials,
         }),
         rules: Some(
             rules
