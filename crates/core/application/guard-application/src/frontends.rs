@@ -9,7 +9,7 @@
 //! lowers the inner string is whatever frontend the registry holds for the
 //! inner dialect.
 
-use command_graph::{Script, Shell, SimpleCommand};
+use command_graph::{prefix_wrapped, wrapped_command, Pipeline, Script, Shell, SimpleCommand};
 use guard_ports::{Frontend, ParseFailure};
 
 use crate::UnsupportedShell;
@@ -123,7 +123,44 @@ impl Frontends {
         at_cap: bool,
         outcome: &mut Expansion,
     ) {
-        let _ = (command, shell, at_cap, outcome);
+        if let Some(wrapped) = wrapped_command(&command.argv, shell) {
+            if !wrapped.inner.is_empty() {
+                if at_cap {
+                    outcome.truncated = true;
+                } else if !self.reads(wrapped.shell) {
+                    outcome.unanalyzed = true;
+                } else {
+                    // Append what the frontend salvaged even on a refusal:
+                    // dropping it would fail open.
+                    match self.parse(wrapped.shell, &wrapped.inner) {
+                        Ok(nested) => command.nested.push(nested),
+                        Err(failure) => {
+                            outcome.unanalyzed = true;
+                            command.nested.push(failure.salvaged);
+                        }
+                    }
+                }
+            }
+        }
+        // An argv-prepending wrapper's inner command is already argv: a
+        // same-dialect nested command, for the walk (and further
+        // expansion) to see.
+        if let Some(inner) = prefix_wrapped(&command.argv) {
+            if at_cap {
+                outcome.truncated = true;
+            } else {
+                command.nested.push(Script {
+                    shell,
+                    pipelines: vec![Pipeline {
+                        connector: Default::default(),
+                        commands: vec![SimpleCommand {
+                            argv: inner,
+                            ..SimpleCommand::default()
+                        }],
+                    }],
+                });
+            }
+        }
     }
 }
 
