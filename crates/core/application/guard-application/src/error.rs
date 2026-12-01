@@ -152,7 +152,7 @@ pub const EN_US: (&str, &str) = (
 /// One value of every diagnostic this crate defines.
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
-    vec![
+    let mut samples: Vec<Box<dyn Diagnostic>> = vec![
         Box::new(ConfigInvalid {
             path: "/w/.ltk.yaml".to_string(),
             count: 2,
@@ -172,7 +172,9 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             detail: "index out of bounds".to_string(),
             outcome: "ALLOWED".to_string(),
         }),
-    ]
+    ];
+    samples.extend(crate::diagnostics::manage_samples());
+    samples
 }
 
 #[cfg(test)]

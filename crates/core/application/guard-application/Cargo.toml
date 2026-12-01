@@ -13,6 +13,11 @@ command-graph.workspace = true
 command-rules.workspace = true
 guard-ports.workspace = true
 serde.workspace = true
+# Every file read and written goes through the seam.
+file-system.workspace = true
+os.workspace = true
+# Go's %q, as the messages that quote a value write it.
+go-text.workspace = true
 # The schema checker the tests (and a binary's acceptance tests) hold answers
 # to the committed schemas with.
 serde_json = { workspace = true, optional = true }
@@ -25,6 +30,9 @@ fluent-syntax.workspace = true
 rules-config.workspace = true
 # The real POSIX frontend, to decide commands as the guard does.
 posix-frontend.workspace = true
+guard-ports = { workspace = true, features = ["test-support"] }
+file-system = { workspace = true, features = ["test-support"] }
+os = { workspace = true, features = ["test-support"] }
 
 [build-dependencies]
 coded-diagnostic = { workspace = true, features = ["build"] }

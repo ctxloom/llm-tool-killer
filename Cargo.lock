@@ -205,6 +205,13 @@ version = "0.1.0"
 [[package]]
 name = "claude-settings"
 version = "0.1.0"
+dependencies = [
+ "file-system",
+ "guard-ports",
+ "os",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cmd-frontend"
@@ -623,8 +630,11 @@ dependencies = [
  "coded-diagnostic",
  "command-graph",
  "command-rules",
+ "file-system",
  "fluent-syntax",
+ "go-text",
  "guard-ports",
+ "os",
  "posix-frontend",
  "presentation",
  "rules-config",
@@ -638,10 +648,12 @@ version = "0.1.0"
 dependencies = [
  "coded-diagnostic",
  "command-rules",
+ "file-system",
  "fluent-syntax",
  "go-text",
  "guard-application",
  "guard-ports",
+ "os",
  "presentation",
  "rules-config",
  "serde",
@@ -653,6 +665,11 @@ dependencies = [
 [[package]]
 name = "guard-lib"
 version = "0.1.0"
+dependencies = [
+ "command-rules",
+ "guard-ports",
+ "serde-saphyr",
+]
 
 [[package]]
 name = "guard-ports"
@@ -661,6 +678,8 @@ dependencies = [
  "coded-diagnostic",
  "command-graph",
  "command-rules",
+ "file-system",
+ "presentation",
 ]
 
 [[package]]
@@ -794,6 +813,7 @@ dependencies = [
 name = "ltk"
 version = "0.1.0"
 dependencies = [
+ "claude-settings",
  "cmd-frontend",
  "coded-diagnostic",
  "command-rules",
@@ -802,6 +822,7 @@ dependencies = [
  "gitmodules",
  "guard-application",
  "guard-cli",
+ "guard-lib",
  "guard-ports",
  "os",
  "posix-frontend",

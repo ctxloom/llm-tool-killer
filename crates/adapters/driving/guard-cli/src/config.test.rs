@@ -38,12 +38,7 @@ struct Ran {
 }
 
 fn catalog() -> presentation::Catalog {
-    crate::catalog(&[
-        command_rules::EN_US,
-        rules_config::EN_US,
-        guard_application::EN_US,
-    ])
-    .expect("the catalog")
+    crate::catalog(&[command_rules::EN_US, rules_config::EN_US]).expect("the catalog")
 }
 
 fn ran(source: Source, args: &[&str], stdout: Stdout) -> Ran {
@@ -60,14 +55,9 @@ fn ran(source: Source, args: &[&str], stdout: Stdout) -> Ran {
         .map(OsString::from);
     let invocation = crate::parse(words, &context, &catalog, &mut out, &mut err)
         .unwrap_or_else(|code| panic!("the line parses (exit {code})"));
-    let code = crate::run_with(
-        invocation,
-        &context,
-        &catalog,
-        &crate::Wiring::reading(&source, &crate::config::NoConfig),
-        &mut out,
-        &mut err,
-    );
+    let code = crate::testing::with_config(&source, &crate::config::NoConfig, |wiring| {
+        crate::run(invocation, &context, wiring, &catalog, &mut out, &mut err)
+    });
     Ran {
         code,
         stdout: String::from_utf8(out).expect("utf-8"),

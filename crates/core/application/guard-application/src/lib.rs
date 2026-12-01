@@ -1,6 +1,6 @@
 //! The guard's use cases: Decide, Check, Gate, Install and Uninstall.
 //!
-//! A skeleton of S0 (ltk-rs-port.plan.md §3.2): its slice brings its code.
+//! `manage install` and `manage uninstall` are here (S7).
 //! The config's two answers come first: what the rules are ([`show`]) and
 //! what is wrong with them ([`validate`]), each a serde type with a JSON
 //! Schema committed beside it ([`schema`]).
@@ -8,8 +8,10 @@
 mod answers;
 mod check;
 mod decide;
+mod diagnostics;
 mod error;
 mod frontends;
+mod manage;
 pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
 mod schema_check;
@@ -21,10 +23,12 @@ pub use answers::{
 };
 pub use check::{check, Check, CheckRequest, Checked, Warning, Wiring};
 pub use decide::{Decider, Force, Target, Verdict};
+pub use diagnostics::{ManageError, Notice};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{
     ConfigInvalid, InternalError, Refused, UnknownHostShell, UnknownShell, UnsupportedShell, EN_US,
 };
 pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
+pub use manage::{install, uninstall, Action, Existing, Request, Scope, Services, Starter, Write};
 pub use shellenv::shell_from_path;

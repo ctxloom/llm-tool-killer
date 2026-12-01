@@ -1,9 +1,18 @@
 //! The guard's ports: frontends, the rules source, submodules, the confirm
 //! store, the clock, the environment and the hook installer
 //! (ltk-rs-port.plan.md §3.2). Each slice brings the ports it drives: S3
-//! the [`Frontend`] and the [`Environment`] it expands words against.
+//! the [`Frontend`] and the [`Environment`] it expands words against, S7 the
+//! hook installer's ([`Engine`], an engine's settings found, merged and
+//! pruned) and the starters a fresh install writes.
 
 pub mod config;
+mod engine;
+mod error;
+
+pub use engine::{Engine, Installed, MatcherUpgrade, Uninstalled};
+#[cfg(any(test, feature = "test-support"))]
+pub use error::diagnostic_samples;
+pub use error::{EngineError, EN_US};
 
 use coded_diagnostic::Diagnostic;
 use command_graph::{Script, Shell};
@@ -65,4 +74,18 @@ impl WrapperExpander for NoWrappers {
     fn expand(&self, _script: &mut Script) -> Expanded {
         Expanded::default()
     }
+}
+
+/// The rules file a fresh install writes: the shipped defaults, or an empty
+/// config for the user to fill in.
+#[derive(Copy, Clone, Debug)]
+pub struct Starters<'a> {
+    pub defaults: &'a str,
+    pub empty: &'a str,
+}
+
+/// How many rules a rules file holds, as the rule language reads it: a
+/// document that is no rules file is an error, its account the reason.
+pub trait RuleCounter {
+    fn count(&self, text: &str) -> Result<usize, String>;
 }

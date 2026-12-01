@@ -248,3 +248,61 @@ fn test_help_is_asked_for_by_flag_command_or_a_group() {
         }
     );
 }
+
+/// `tool strict`, which takes no words but its flags, under `tool group`,
+/// a group that takes any.
+fn strict_tree() -> Spec<&'static str> {
+    let command = |usage: &str, kind, commands| Spec {
+        usage: usage.to_string(),
+        short: String::new(),
+        long: String::new(),
+        example: String::new(),
+        kind,
+        local: Vec::new(),
+        persistent: Vec::new(),
+        commands,
+    };
+    command(
+        "tool",
+        Kind::Group,
+        vec![command(
+            "group",
+            Kind::Group,
+            vec![command(
+                "strict",
+                Kind::RunsWithoutArgs("strict"),
+                Vec::new(),
+            )],
+        )],
+    )
+}
+
+// A command that takes no words refuses one as an unknown command, named by
+// the command's whole path, after help; a group answers its help for any.
+#[test]
+fn test_a_command_that_takes_no_words_refuses_one_as_an_unknown_command() {
+    let tree = strict_tree();
+    match read(&tree, &words(&["group", "strict"])) {
+        Reading::Run { action, .. } => assert_eq!(*action, "strict"),
+        other => panic!("{other:?}"),
+    }
+    match read(&tree, &words(&["group", "strict", "extra"])) {
+        Reading::Failed { error, .. } => assert_eq!(
+            error,
+            Usage::UnknownCommand {
+                command: "extra".to_string(),
+                program: "tool group strict".to_string(),
+                suggestions: Vec::new(),
+            }
+        ),
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(
+        read(&tree, &words(&["group", "strict", "extra", "--help"])),
+        Reading::Help(_)
+    ));
+    assert!(matches!(
+        read(&tree, &words(&["group", "bogus"])),
+        Reading::Help(_)
+    ));
+}

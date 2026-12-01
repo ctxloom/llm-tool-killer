@@ -39,25 +39,28 @@ pub const LOADOUT: &[(&str, &str)] = &[
         "    `just install` in the ltk repository installs the ltk binary in\n    \
          ~/.local/share/ltk-rs/bin, which must come first on PATH.\n",
     ),
-    // 4. The fragment's content: no rule ltk ships blocks `git tag` or a
-    // release command (the default rules, sample.ltk.yaml, name neither).
+    // 4. The fragment's content: ltk blocks nothing of its own, no rule it
+    // ships names `git tag` or a release command (the default rules,
+    // sample.ltk.yaml, name neither); the project's own rules may.
     (
         "        - **Agents do not cut releases.** ltk blocks `git tag` and release\n          \
          commands. Prepare the version bump and PR; a human (or CI) cuts the tag.\n",
-        "        - **Agents do not cut releases.** Prepare the version bump and PR; a\n          \
-         human (or CI) cuts the tag.\n",
+        "        - **Agents do not cut releases.** The project's rules may block release\n          \
+         commands such as `git tag`. Prepare the version bump and PR; a human (or\n          \
+         CI) cuts the tag.\n",
     ),
     // 5. The fragment's content_hash: the sha256 of the content 4 changed.
     (
         "      content_hash: sha256:e5de94d1856dd8ab77f9a1a014158e14994734417ca5f04fd8417dbd099f8e61\n",
-        "      content_hash: sha256:a694c617f21018fee060b33cba55a0962112392face86e826eecfe35319510f2\n",
+        "      content_hash: sha256:76e6615e2221afa07e6a44cad111179d7752bd4597b1f85b8fbda34745ee11fd\n",
     ),
     // 6. The fragment's distilled copy: 4's correction, the same way.
     (
         "        - **Agents do not cut releases.** ltk blocks `git tag` and release commands.\n          \
          Prepare the version bump and PR; a human (or CI) cuts the tag.\n",
-        "        - **Agents do not cut releases.** Prepare the version bump and PR; a human\n          \
-         (or CI) cuts the tag.\n",
+        "        - **Agents do not cut releases.** The project's rules may block release\n          \
+         commands such as `git tag`. Prepare the version bump and PR; a human (or\n          \
+         CI) cuts the tag.\n",
     ),
     // 7. The task-runner command: the fields a command rule's `match` takes
     // are command, align, args_any, args_all, unless, backgrounded and

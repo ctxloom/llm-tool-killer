@@ -22,7 +22,6 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         posix_frontend::EN_US,
         cmd_frontend::EN_US,
         pwsh_frontend::EN_US,
-        guard_application::EN_US,
     ])
 }
 
@@ -100,7 +99,19 @@ fn main() -> ExitCode {
         pwsh_frontend::ProcessRunner::new(Box::new(fs.clone()), std::env::vars_os().collect()),
     )));
     let registry: [&dyn guard_ports::Frontend; 1] = [&frontends];
+    // Go's os.UserHomeDir: the host's home variable, set and not empty.
+    let home = std::env::var_os(os::host().flavor().home_var())
+        .filter(|home| !home.is_empty())
+        .map(std::path::PathBuf::from);
+    let services = guard_application::Services {
+        fs: &fs,
+        engines: &[&claude_settings::ClaudeCode],
+        rules: &guard_lib::RulesInText,
+        starters: guard_lib::STARTERS,
+        home: home.as_deref(),
+    };
     let wiring = guard_cli::Wiring {
+        manage: &services,
         config: &source,
         rules: &source,
         submodules: &submodules,
@@ -109,11 +120,11 @@ fn main() -> ExitCode {
         environment: &environment,
         schemas: &ConfigSchemas,
     };
-    ExitCode::from(guard_cli::run_with(
+    ExitCode::from(guard_cli::run(
         invocation,
         &context,
-        &catalog,
         &wiring,
+        &catalog,
         &mut stdout.lock(),
         &mut stderr.lock(),
     ))

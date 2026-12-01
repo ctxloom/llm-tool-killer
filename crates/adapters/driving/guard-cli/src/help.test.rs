@@ -19,6 +19,7 @@ fn ours<A: Clone>(spec: &Spec<A>) -> Spec<Option<A>> {
             Kind::Group => Kind::Group,
             Kind::Help => Kind::Help,
             Kind::Runs(action) => Kind::Runs(Some(action.clone())),
+            Kind::RunsWithoutArgs(action) => Kind::RunsWithoutArgs(Some(action.clone())),
         },
         local: spec.local.clone(),
         persistent: spec.persistent.clone(),
@@ -41,24 +42,18 @@ fn theirs(name: &str, short: &str) -> Spec<Option<crate::Action>> {
 }
 
 /// Go ltk 0.7's command tree: this binary's, less `config` (the extension's
-/// L1 and L2, which Go has not) and with `check` as Go words it, plus `evaluate` and `manage`
-/// (their slices to come), `completion` and the root's `--write-upgrades`
-/// (dropped by L9), in the order Go adds them.
+/// L1 and L2, which Go has not), plus `evaluate` (its slice to come),
+/// `completion` and the root's `--write-upgrades` (dropped by L9), in the
+/// order Go adds them.
 fn go_tree() -> Spec<Option<crate::Action>> {
     let mut root = ours(&crate::commands("ltk"));
     root.commands.retain(|command| command.usage != "config");
     root.commands.splice(
         0..0,
-        [
-            theirs(
-                "evaluate",
-                "Evaluate a hook payload from stdin and emit an allow/deny decision",
-            ),
-            theirs(
-                "manage",
-                "Install or remove the pre-tool hook in your LLM agent's config",
-            ),
-        ],
+        [theirs(
+            "evaluate",
+            "Evaluate a hook payload from stdin and emit an allow/deny decision",
+        )],
     );
     root.commands.push(theirs(
         "completion",

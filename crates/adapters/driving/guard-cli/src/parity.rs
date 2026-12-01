@@ -46,6 +46,9 @@ pub struct Divergence {
     /// The `check` cases it accounts for, as `<config>/<case id>`
     /// (`-` for no config).
     pub checks: Vec<String>,
+    /// The `manage` cases (claude-settings' fixtures/go/manage.jsonl) it
+    /// accounts for, by their names.
+    pub manage: Vec<String>,
 }
 
 /// The workspace's divergences file, as written.
@@ -88,6 +91,7 @@ pub fn divergences() -> Vec<Divergence> {
                     .collect(),
                 configs: entry.get("configs").map(words).unwrap_or_default(),
                 checks: entry.get("checks").map(words).unwrap_or_default(),
+                manage: entry.get("manage").map(words).unwrap_or_default(),
             }
         })
         .collect()
@@ -98,6 +102,15 @@ pub fn surface_divergences(args: &[String]) -> Vec<String> {
     divergences()
         .into_iter()
         .filter(|d| d.surface.iter().any(|listed| listed == args))
+        .map(|d| d.id)
+        .collect()
+}
+
+/// The ids of the divergences that list the `manage` case `name`.
+pub fn manage_divergences(name: &str) -> Vec<String> {
+    divergences()
+        .into_iter()
+        .filter(|d| d.manage.iter().any(|listed| listed == name))
         .map(|d| d.id)
         .collect()
 }

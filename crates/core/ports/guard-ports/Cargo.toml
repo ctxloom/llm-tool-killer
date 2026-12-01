@@ -14,6 +14,18 @@ coded-diagnostic.workspace = true
 command-graph.workspace = true
 # The config a source reads, as the language validates it.
 command-rules.workspace = true
+# The filesystem an engine looks for its own directory in.
+file-system.workspace = true
+
+[dev-dependencies]
+presentation = { workspace = true, features = ["test-support"] }
+
+[build-dependencies]
+coded-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
 
 [lints]
 workspace = true

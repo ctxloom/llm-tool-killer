@@ -1,11 +1,24 @@
 [package]
 name = "claude-settings"
 version = "0.1.0"
-description = "The hook installer over .claude/settings.json: merge, remove, Go-canonical JSON, under the settings lock"
+description = "The hook installer over .claude/settings.json: merge, remove and Go-canonical JSON"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+guard-ports.workspace = true
+# Every file the engine looks for is looked for through the seam.
+file-system.workspace = true
+
+[dev-dependencies]
+file-system = { workspace = true, features = ["test-support"] }
+# The host the test trees are made on.
+os.workspace = true
+# Go's recorded answers read back.
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

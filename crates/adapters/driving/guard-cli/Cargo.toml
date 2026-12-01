@@ -12,7 +12,8 @@ coded-diagnostic.workspace = true
 presentation.workspace = true
 # Go's quoting and encoders, as Go ltk's answers carry them.
 go-text.workspace = true
-# The config verbs: what they answer with, and the source they read.
+# The config verbs and `manage`: what they answer with, and the source they
+# read, and the ports their errors are worded by.
 command-rules.workspace = true
 guard-application.workspace = true
 guard-ports.workspace = true
@@ -25,7 +26,6 @@ serde-saphyr = { workspace = true, optional = true }
 [dev-dependencies]
 # The config verbs' tests read real configs through the inspection.
 rules-config.workspace = true
-guard-application.workspace = true
 # Rendering the catalog's English (`english_for!`), for the tests that hold
 # it to an expected text.
 presentation = { workspace = true, features = ["test-support"] }
@@ -34,6 +34,9 @@ presentation = { workspace = true, features = ["test-support"] }
 serde-saphyr.workspace = true
 fluent-syntax.workspace = true
 sha2.workspace = true
+# The wiring the tests that run no `manage` give `run`.
+file-system.workspace = true
+os.workspace = true
 
 [build-dependencies]
 # The build writes the catalog's source under the crate's name

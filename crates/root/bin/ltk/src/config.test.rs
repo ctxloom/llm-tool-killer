@@ -263,7 +263,21 @@ fn test_every_code_a_problem_can_have_is_listed_in_the_codes_page() {
     let samples: Vec<Box<dyn coded_diagnostic::Diagnostic>> = [
         command_rules::diagnostic_samples(),
         rules_config::diagnostic_samples(),
-        guard_application::diagnostic_samples(),
+        // `manage`'s notices are the installer's words, not problems.
+        guard_application::diagnostic_samples()
+            .into_iter()
+            .filter(|d| {
+                [
+                    "config-invalid",
+                    "unknown-shell",
+                    "unknown-host-shell",
+                    "internal-error",
+                    "unsupported-shell",
+                ]
+                .iter()
+                .any(|name| d.code() == format!("guard-application-{name}"))
+            })
+            .collect(),
     ]
     .into_iter()
     .flatten()

@@ -57,6 +57,9 @@ pub(crate) enum Kind<A> {
     Help,
     /// Runs its action.
     Runs(A),
+    /// Runs its action, and takes no words that are no flag's (cobra's
+    /// `NoArgs`): one is an unknown command, named by the command's path.
+    RunsWithoutArgs(A),
 }
 
 /// One flag, as pflag declares it.
@@ -136,7 +139,7 @@ impl<A> Spec<A> {
     pub(crate) fn available(&self) -> bool {
         match self.kind {
             Kind::Help => false,
-            Kind::Runs(_) => true,
+            Kind::Runs(_) | Kind::RunsWithoutArgs(_) => true,
             Kind::Group => self.commands.iter().any(Spec::available),
         }
     }
@@ -579,6 +582,21 @@ pub(crate) fn read<'t, A>(root: &'t Spec<A>, words: &[String]) -> Reading<'t, A>
             Err(_) => Reading::UnknownTopic(args),
         },
         Kind::Runs(action) => Reading::Run { action, values },
+        Kind::RunsWithoutArgs(action) => match args.first() {
+            None => Reading::Run { action, values },
+            Some(word) => Reading::Failed {
+                error: Usage::UnknownCommand {
+                    command: word.clone(),
+                    program: path
+                        .iter()
+                        .map(|spec| spec.name())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                    suggestions: Vec::new(),
+                },
+                values,
+            },
+        },
     }
 }
 

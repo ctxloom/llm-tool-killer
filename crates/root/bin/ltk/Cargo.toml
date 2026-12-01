@@ -24,6 +24,10 @@ cmd-frontend.workspace = true
 pwsh-frontend.workspace = true
 system.workspace = true
 guard-ports.workspace = true
+# What `manage` works through: the hook installer, its use cases and ports,
+# the shipped rules files, and the filesystem it writes through.
+claude-settings.workspace = true
+guard-lib.workspace = true
 file-system.workspace = true
 os.workspace = true
 
@@ -43,6 +47,7 @@ rules-config = { workspace = true, features = ["test-support"] }
 cmd-frontend = { workspace = true, features = ["test-support"] }
 pwsh-frontend = { workspace = true, features = ["test-support"] }
 posix-frontend = { workspace = true, features = ["test-support"] }
+guard-ports = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

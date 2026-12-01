@@ -48,6 +48,8 @@ pub enum CliError {
         first: u32,
         last: u32,
     },
+    /// `manage` was refused, in its own words.
+    Manage(guard_application::ManageError),
     /// The answer could not be written out.
     Output { detail: String },
     /// A `--format` the config commands do not answer in (they speak text
@@ -57,6 +59,12 @@ pub enum CliError {
     CheckNeedsTarget,
     /// `check` with both.
     CheckTargets,
+}
+
+impl From<guard_application::ManageError> for CliError {
+    fn from(error: guard_application::ManageError) -> CliError {
+        CliError::Manage(error)
+    }
 }
 
 impl fmt::Display for CliError {
@@ -81,6 +89,7 @@ impl Diagnostic for CliError {
             CliError::LoadoutFormat { .. } => code!("loadout-format"),
             CliError::SchemaVersionInvalid { .. } => code!("schema-version-invalid"),
             CliError::NoSuchSchema { .. } => code!("no-such-schema"),
+            CliError::Manage(error) => error.code(),
             CliError::Output { .. } => code!("output"),
             CliError::ConfigFormat { .. } => code!("config-format"),
             CliError::CheckNeedsTarget => code!("check-needs-target"),
@@ -127,6 +136,7 @@ impl Diagnostic for CliError {
                 ("first", Arg::from(*first)),
                 ("last", Arg::from(*last)),
             ],
+            CliError::Manage(error) => error.args(),
             CliError::Output { detail } => vec![("ext_err_txt", text(detail))],
             CliError::ConfigFormat { value } => vec![("value", text(value))],
             CliError::CheckNeedsTarget | CliError::CheckTargets => Vec::new(),

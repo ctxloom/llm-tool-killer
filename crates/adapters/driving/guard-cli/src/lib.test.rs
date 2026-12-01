@@ -96,7 +96,9 @@ fn answer_with(
     let mut err = Vec::new();
     let words = std::iter::once("ltk".into()).chain(args.iter().map(Into::into));
     let code = match super::parse(words, context, &catalog, out, &mut err) {
-        Ok(invocation) => super::run(invocation, context, &NoSchemas, &catalog, out, &mut err),
+        Ok(invocation) => crate::testing::with_wiring(&NoSchemas, |wiring| {
+            super::run(invocation, context, wiring, &catalog, out, &mut err)
+        }),
         Err(code) => code,
     };
     (code, String::from_utf8(err).expect("UTF-8"))
@@ -280,5 +282,132 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
     assert_eq!(
         surface_divergences(&words(&["version"])),
         Vec::<String>::new()
+    );
+}
+
+// ------------------------------------------------------- the loadout's reader
+
+/// The loadout ctxloom's own reader (`library::loadout::parse_loadout`) is
+/// documented to read: `fixtures/companion-loadout.md` is ctxloom's
+/// docs/companion-loadout.md, whose key tables ctxloom holds to its parser by
+/// a test. A key in none of its tables is skipped there and said, one notice
+/// (`loadout-unknown-key`) for each.
+const COMPANION_LOADOUT: &str = include_str!("../fixtures/companion-loadout.md");
+
+/// The keys the page lists under `<!-- keys: <table> -->`.
+fn keys_of(table: &str) -> Vec<String> {
+    let marker = format!("<!-- keys: {table} -->");
+    COMPANION_LOADOUT
+        .lines()
+        .skip_while(|line| *line != marker)
+        .skip(1)
+        .take_while(|line| line.starts_with('|'))
+        .filter_map(|line| line.split('|').nth(1))
+        .filter_map(|cell| cell.trim().strip_prefix('`')?.strip_suffix('`'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The keys of `value` (a mapping) that `table` does not list, each with
+/// where it stands.
+fn unknown(value: &serde_json::Value, table: &str, at: &str) -> Vec<String> {
+    let listed = keys_of(table);
+    assert!(!listed.is_empty(), "the page lists keys for {table}");
+    value
+        .as_object()
+        .map(|map| {
+            map.keys()
+                .filter(|key| !listed.contains(key))
+                .map(|key| format!("{at}.{key}"))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Every key of the loadout `text` that ctxloom's reader would skip.
+fn unknown_keys(text: &str) -> Vec<String> {
+    let doc = serde_saphyr::from_str::<serde_json::Value>(text).expect("the loadout parses");
+    let mut found = unknown(&doc, "top", "");
+    let Some(run) = doc.get("run") else {
+        return found;
+    };
+    found.extend(unknown(run, "run", "run"));
+    let each = |section: &str, table: &str, found: &mut Vec<String>| {
+        if let Some(items) = run.get(section).and_then(|v| v.as_object()) {
+            for (name, item) in items {
+                found.extend(unknown(item, table, &format!("run.{section}.{name}")));
+            }
+        }
+    };
+    each("fragments", "fragment", &mut found);
+    each("commands", "command", &mut found);
+    each("mcp", "mcp", &mut found);
+    each("skills", "skill", &mut found);
+    each("profiles", "profile", &mut found);
+    if let Some(requires) = run.get("requires") {
+        found.extend(unknown(requires, "requires", "run.requires"));
+    }
+    if let Some(hooks) = run.get("hooks") {
+        found.extend(unknown(hooks, "hooks", "run.hooks"));
+        for (event, list) in hooks.as_object().into_iter().flatten() {
+            for (i, hook) in list.as_array().into_iter().flatten().enumerate() {
+                found.extend(unknown(hook, "hook", &format!("run.hooks.{event}[{i}]")));
+            }
+        }
+    }
+    if let Some(init) = doc.get("init") {
+        found.extend(unknown(init, "init", "init"));
+        for (i, question) in init
+            .get("questions")
+            .and_then(|q| q.as_array())
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            found.extend(unknown(
+                question,
+                "question",
+                &format!("init.questions[{i}]"),
+            ));
+        }
+    }
+    found
+}
+
+// The loadout `ltk loadout --format yaml` prints says nothing ctxloom's
+// reader would skip: it is read whole, with no unknown-key notice.
+#[test]
+fn test_the_loadout_has_no_key_ctxloom_would_skip() {
+    assert_eq!(unknown_keys(super::LOADOUT), Vec::<String>::new());
+}
+
+// The check can fail: a key the page does not list is found, at any depth.
+#[test]
+fn test_an_unlisted_key_is_found_at_any_depth() {
+    let text = "run:\n  version: 1.0.0\n  bogus: 1\n  fragments:\n    a:\n      content: x\n      extra: 1\n  hooks:\n    pre_tool:\n      - command: x\n        nope: 1\ninit:\n  setup_guidance: x\n  more: 1\n";
+    assert_eq!(
+        unknown_keys(text),
+        [
+            "run.bogus",
+            "run.fragments.a.extra",
+            "run.hooks.pre_tool[0].nope",
+            "init.more"
+        ]
+    );
+}
+
+// ltk blocks nothing of its own: the sentence about releases says the
+// project's rules may, in the fragment and in its distilled copy, and the
+// claim that ltk blocks `git tag` is gone.
+#[test]
+fn test_the_loadout_does_not_say_ltk_blocks_git_tag() {
+    assert!(!super::LOADOUT.contains("ltk blocks"));
+    let sentence = "The project's rules may block release";
+    assert_eq!(super::LOADOUT.matches(sentence).count(), 2);
+    assert_eq!(
+        super::LOADOUT
+            .matches("commands such as `git tag`.")
+            .count(),
+        2
     );
 }
