@@ -14,8 +14,14 @@ coded-diagnostic.workspace = true
 serde-saphyr.workspace = true
 serde_json.workspace = true
 command-rules.workspace = true
-# Every file read goes through the seam.
+# Every file read and written goes through the seam.
 file-system.workspace = true
+# The generations: the registry of steps, the file forms it loads and
+# writes back through, and YAML as its lossless form.
+tidemark.workspace = true
+tidemark-files.workspace = true
+tidemark-yaml.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 presentation = { workspace = true, features = ["test-support"] }

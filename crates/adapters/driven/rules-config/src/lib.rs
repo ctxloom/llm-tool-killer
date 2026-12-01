@@ -46,6 +46,9 @@ pub const KIND: &str = "ltk config";
 /// The key the generation is stamped under.
 pub const STAMP: &str = "schema_version";
 
+/// The oldest generation read.
+pub const OLDEST: u32 = 0;
+
 /// The config's generation.
 pub const CURRENT: u32 = 1;
 
@@ -88,11 +91,53 @@ pub fn read(fs: &dyn Fs, path: &Path) -> Result<Config, ReadError> {
         path: shown.clone(),
         detail: e.to_string(),
     })?;
-    parse(Some(&shown), &text).map_err(ReadError::Refused)
+    parse_text(Some(&shown), &text).map_err(ReadError::Refused)
+}
+
+/// A config read and migrated in memory: what it means, the generation it
+/// was written as and the steps that carried it to the current one.
+#[derive(Debug)]
+pub struct Loaded {
+    config: Config,
+}
+
+impl Loaded {
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    pub fn from(&self) -> u32 {
+        todo!()
+    }
+
+    pub fn applied(&self) -> &[u32] {
+        todo!()
+    }
+}
+
+/// What [`write_upgrades`] did.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Upgraded {
+    /// The file was current: nothing was written.
+    Current,
+    /// The file was replaced by its current form, its old bytes copied to
+    /// `backup` first.
+    Written { backup: PathBuf },
+}
+
+/// The config at `path`, read and migrated in memory; nothing is written.
+pub fn load(fs: &dyn Fs, path: &Path) -> Result<Loaded, ReadError> {
+    read(fs, path).map(|config| Loaded { config })
+}
+
+/// Write `loaded` back to its file as the current generation, after a
+/// backup. The only writer of a config.
+pub fn write_upgrades(_fs: &dyn Fs, _loaded: &Loaded) -> Result<Upgraded, ReadError> {
+    todo!()
 }
 
 /// The config `text` (from `source`, a path, named in refusals) holds.
-pub fn parse(source: Option<&str>, text: &str) -> Result<Config, LoadError> {
+fn parse_text(source: Option<&str>, text: &str) -> Result<Config, LoadError> {
     let fail = |problem| LoadError {
         kind: KIND.to_string(),
         source: source.map(str::to_string),
@@ -190,3 +235,7 @@ fn removed_form(root: &serde_json::Map<String, Value>) -> Option<ConfigError> {
 #[cfg(test)]
 #[path = "lib.test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "upgrade.test.rs"]
+mod upgrade_tests;

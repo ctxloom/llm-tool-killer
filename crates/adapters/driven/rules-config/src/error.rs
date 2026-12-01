@@ -72,7 +72,7 @@ pub const EN_US: (&str, &str) = (
 #[cfg(any(test, feature = "test-support"))]
 pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
     use crate::load::LoadProblem;
-    let refused = crate::parse(Some(".ltk/config.yaml"), "schema_version: 2\n")
+    let refused = crate::parse_text(Some(".ltk/config.yaml"), "schema_version: 3\n")
         .expect_err("a stamp above the current one is refused");
     vec![
         Box::new(ReadError::Unreadable {
