@@ -1,3 +1,10 @@
-//! The guard's use cases: Decide, Check, Gate, Install and Uninstall.
-//!
-//! A skeleton of S0 (ltk-rs-port.plan.md §3.2): its slice brings its code.
+//! The guard's use cases. `manage install` and `manage uninstall` are here
+//! (S7); Decide, Check and Gate come with their slices.
+
+mod diagnostics;
+mod manage;
+
+#[cfg(any(test, feature = "test-support"))]
+pub use diagnostics::diagnostic_samples;
+pub use diagnostics::{ManageError, Notice, EN_US};
+pub use manage::{install, uninstall, Action, Existing, Request, Scope, Services, Starter, Write};

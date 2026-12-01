@@ -10,6 +10,9 @@ publish.workspace = true
 [dependencies]
 coded-diagnostic.workspace = true
 presentation.workspace = true
+# The use cases `manage` runs, and the ports their errors are worded by.
+guard-application.workspace = true
+guard-ports.workspace = true
 # Go's quoting and encoders, as Go ltk's answers carry them.
 go-text.workspace = true
 serde.workspace = true
@@ -29,6 +32,9 @@ fluent-syntax.workspace = true
 # Go's recorded surface read back.
 serde_json.workspace = true
 sha2.workspace = true
+# The wiring the tests that run no `manage` give `run`.
+file-system.workspace = true
+os.workspace = true
 
 [build-dependencies]
 # The build writes the catalog's source under the crate's name

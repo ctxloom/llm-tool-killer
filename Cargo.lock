@@ -80,6 +80,13 @@ version = "0.1.0"
 [[package]]
 name = "claude-settings"
 version = "0.1.0"
+dependencies = [
+ "file-system",
+ "guard-ports",
+ "os",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cmd-frontend"
@@ -348,14 +355,26 @@ dependencies = [
 [[package]]
 name = "guard-application"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "file-system",
+ "go-text",
+ "guard-ports",
+ "os",
+ "presentation",
+]
 
 [[package]]
 name = "guard-cli"
 version = "0.1.0"
 dependencies = [
  "coded-diagnostic",
+ "file-system",
  "fluent-syntax",
  "go-text",
+ "guard-application",
+ "guard-ports",
+ "os",
  "presentation",
  "serde",
  "serde-saphyr",
@@ -366,10 +385,20 @@ dependencies = [
 [[package]]
 name = "guard-lib"
 version = "0.1.0"
+dependencies = [
+ "command-rules",
+ "guard-ports",
+ "serde-saphyr",
+]
 
 [[package]]
 name = "guard-ports"
 version = "0.1.0"
+dependencies = [
+ "coded-diagnostic",
+ "file-system",
+ "presentation",
+]
 
 [[package]]
 name = "hashbrown"
@@ -444,10 +473,14 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 name = "ltk"
 version = "0.1.0"
 dependencies = [
+ "claude-settings",
  "coded-diagnostic",
  "file-lock",
  "file-system",
+ "guard-application",
  "guard-cli",
+ "guard-lib",
+ "guard-ports",
  "os",
  "presentation",
  "rules-config",

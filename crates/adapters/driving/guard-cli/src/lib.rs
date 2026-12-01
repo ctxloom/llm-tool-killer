@@ -23,11 +23,13 @@ mod cobra;
 mod companion;
 mod error;
 mod help;
+mod manage;
 mod schema;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
 
+use guard_application::{Existing, Request, Scope, Starter, Write as WriteMode};
 use presentation::{Catalog, CatalogError, Source};
 
 use cobra::{Flag, FlagKind, Kind, Reading, Spec, Usage};
@@ -36,6 +38,15 @@ pub use companion::{Format, LOADOUT};
 pub use error::diagnostic_samples;
 pub use error::{CliError, EN_US};
 pub use schema::Schemas;
+
+/// What the commands that reach outside the process work through, which only
+/// the composition root knows.
+pub struct Wiring<'a> {
+    /// The config's schemas, for `config schema`.
+    pub schemas: &'a dyn Schemas,
+    /// The services `manage` runs on.
+    pub manage: &'a guard_application::Services<'a>,
+}
 
 /// What the command line reads from its process besides its arguments.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -64,7 +75,7 @@ pub enum Stdout {
 /// The catalog of every diagnostic the command line prints: its own and
 /// presentation's, and `adapters'`, which only the composition root knows.
 pub fn catalog(adapters: &[Source]) -> Result<Catalog, CatalogError> {
-    let mut sources = vec![EN_US];
+    let mut sources = vec![EN_US, guard_application::EN_US, guard_ports::EN_US];
     sources.extend_from_slice(adapters);
     Catalog::en_us(&sources)
 }
@@ -97,6 +108,10 @@ pub enum Command {
     /// Print the JSON Schema of a generation of the config: the one its
     /// `--schema-version` names (read at run), else the current one.
     ConfigSchema { schema_version: Option<String> },
+    /// Add the pre-tool hook to an engine's settings.
+    Install(Request),
+    /// Remove it.
+    Uninstall(Request),
 }
 
 /// What a command found runs: the tree's actions.
@@ -105,6 +120,8 @@ enum Action {
     Version,
     Loadout,
     ConfigSchema,
+    Install,
+    Uninstall,
 }
 
 /// The name of the root's `--format`, and of `loadout`'s own.
@@ -116,6 +133,14 @@ on a terminal, json when output is piped or redirected)";
 
 /// The name of `config schema`'s flag.
 const SCHEMA_VERSION: &str = "schema-version";
+
+/// The program `manage` installs the hook for, and `--bin`'s default: Go's
+/// progName.
+const DEFAULT_BIN: &str = "ltk";
+
+/// The rules file `manage` scaffolds and the hook uses, and `--config`'s
+/// default.
+const DEFAULT_CONFIG: &str = ".ltk/config.yaml";
 
 /// A command of `kind`, by its usage and short line, with no long text,
 /// examples, flags or commands of its own yet.
@@ -129,6 +154,108 @@ fn command(usage: &str, short: String, kind: Kind<Action>) -> Spec<Action> {
         local: Vec::new(),
         persistent: Vec::new(),
         commands: Vec::new(),
+    }
+}
+
+/// `manage install` or `manage uninstall`: no words but flags, and the
+/// flags both take, in Go's words.
+fn command_with_flags(usage: &str, short: &str, action: Action) -> Spec<Action> {
+    let text = |name, usage: &str, default| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Text { default },
+    };
+    let switch = |name, usage: &str| Flag {
+        name,
+        usage: usage.to_string(),
+        kind: FlagKind::Switch { shorthand: None },
+    };
+    Spec {
+        local: vec![
+            text(
+                "engine",
+                "force an engine (default: auto-detect the most relevant)",
+                "",
+            ),
+            text(
+                "settings",
+                "explicit settings file path (overrides the engine default)",
+                "",
+            ),
+            text("bin", "the ltk invocation the hook should run", DEFAULT_BIN),
+            text(
+                "config",
+                "rules file the hook should use (\"\" to omit)",
+                DEFAULT_CONFIG,
+            ),
+            switch(
+                "global",
+                "target the user-level config instead of the project",
+            ),
+            switch(
+                "print",
+                "print the resulting config to stdout instead of writing",
+            ),
+            switch(
+                "no-default-rules",
+                "scaffold an empty rules file instead of the shipped defaults",
+            ),
+            switch(
+                "force",
+                "overwrite an existing rules file (a .bak backup is written first)",
+            ),
+        ],
+        ..command(usage, short.to_string(), Kind::RunsWithoutArgs(action))
+    }
+}
+
+/// The `manage` group: `install` and `uninstall`.
+fn manage_commands() -> Spec<Action> {
+    Spec {
+        commands: vec![
+            command_with_flags(
+                "install",
+                "Add the pre-tool hook to the most relevant LLM config",
+                Action::Install,
+            ),
+            command_with_flags(
+                "uninstall",
+                "Remove the pre-tool hook from the LLM config",
+                Action::Uninstall,
+            ),
+        ],
+        ..command(
+            "manage",
+            "Install or remove the pre-tool hook in your LLM agent's config".to_string(),
+            Kind::Group,
+        )
+    }
+}
+
+/// What the flags of `manage install` and `manage uninstall` ask.
+fn manage_request(values: &cobra::Values) -> Request {
+    let given = |name| values.text(name).filter(|text| !text.is_empty());
+    fn flag<T>(values: &cobra::Values, name: &str, set: T, unset: T) -> T {
+        if values.on(name) {
+            set
+        } else {
+            unset
+        }
+    }
+    Request {
+        engine: given("engine").map(str::to_string),
+        settings: given("settings").map(Into::into),
+        bin: values.text("bin").unwrap_or(DEFAULT_BIN).to_string(),
+        config: values.text("config").unwrap_or(DEFAULT_CONFIG).to_string(),
+        scope: flag(values, "global", Scope::Global, Scope::Project),
+        write: flag(values, "print", WriteMode::Preview, WriteMode::Apply),
+        starter: flag(
+            values,
+            "no-default-rules",
+            Starter::Empty,
+            Starter::Defaults,
+        ),
+        existing: flag(values, "force", Existing::Replace, Existing::Keep),
     }
 }
 
@@ -193,6 +320,7 @@ read, and their schemas accept the shapes that were removed."
             Kind::Group,
         )
     };
+    let manage = manage_commands();
     let help = Spec {
         long: format!(
             "Help provides help for any command in the application.\nSimply type {program} help \
@@ -227,7 +355,7 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             usage: FORMAT_USAGE.to_string(),
             kind: FlagKind::Text { default: "" },
         }],
-        commands: vec![version, loadout, config, help],
+        commands: vec![manage, version, loadout, config, help],
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -260,6 +388,8 @@ pub fn parse(
                 Action::Loadout => Command::Loadout {
                     format: values.text(FORMAT).unwrap_or_default().to_string(),
                 },
+                Action::Install => Command::Install(manage_request(&values)),
+                Action::Uninstall => Command::Uninstall(manage_request(&values)),
                 Action::ConfigSchema => Command::ConfigSchema {
                     schema_version: values
                         .text(SCHEMA_VERSION)
@@ -320,7 +450,7 @@ fn usage(error: Usage) -> CliError {
 pub fn run(
     invocation: Invocation,
     context: &Context,
-    schemas: &dyn Schemas,
+    wiring: &Wiring<'_>,
     catalog: &Catalog,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -332,8 +462,26 @@ pub fn run(
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
         Command::Loadout { format } => companion::loadout(&format, out),
         Command::ConfigSchema { schema_version } => {
-            schema::print(schemas, schema_version.as_deref(), out)
+            schema::print(wiring.schemas, schema_version.as_deref(), out)
         }
+        Command::Install(request) => manage::run(
+            guard_application::install,
+            &request,
+            wiring.manage,
+            context,
+            catalog,
+            out,
+            err,
+        ),
+        Command::Uninstall(request) => manage::run(
+            guard_application::uninstall,
+            &request,
+            wiring.manage,
+            context,
+            catalog,
+            out,
+            err,
+        ),
     };
     match result {
         Ok(()) => 0,
@@ -370,6 +518,9 @@ pub(crate) fn output_failed(error: io::Error) -> CliError {
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod parity;
+
+#[cfg(test)]
+mod testing;
 
 #[cfg(test)]
 #[path = "lib.test.rs"]

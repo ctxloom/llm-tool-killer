@@ -38,7 +38,9 @@ fn ask(args: &[&str]) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let words = std::iter::once("ltk".into()).chain(args.iter().map(Into::into));
     let code = match parse(words, &context, &catalog, &mut out, &mut err) {
-        Ok(invocation) => run(invocation, &context, &Fake, &catalog, &mut out, &mut err),
+        Ok(invocation) => crate::testing::with_wiring(&Fake, |wiring| {
+            run(invocation, &context, wiring, &catalog, &mut out, &mut err)
+        }),
         Err(code) => code,
     };
     (

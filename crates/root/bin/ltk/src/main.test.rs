@@ -143,3 +143,5 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
 
 #[path = "companion.test.rs"]
 mod companion;
+#[path = "manage.test.rs"]
+mod manage;

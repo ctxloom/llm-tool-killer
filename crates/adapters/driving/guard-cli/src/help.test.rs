@@ -19,6 +19,7 @@ fn ours<A: Clone>(spec: &Spec<A>) -> Spec<Option<A>> {
             Kind::Group => Kind::Group,
             Kind::Help => Kind::Help,
             Kind::Runs(action) => Kind::Runs(Some(action.clone())),
+            Kind::RunsWithoutArgs(action) => Kind::RunsWithoutArgs(Some(action.clone())),
         },
         local: spec.local.clone(),
         persistent: spec.persistent.clone(),

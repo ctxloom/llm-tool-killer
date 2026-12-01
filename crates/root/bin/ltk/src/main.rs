@@ -66,10 +66,34 @@ fn main() -> ExitCode {
         Ok(invocation) => invocation,
         Err(code) => return ExitCode::from(code),
     };
+    // The filesystem `manage` works through: the working directory's, over
+    // the host. Its relative paths are the working directory's.
+    let fs = match std::env::current_dir().and_then(|cwd| file_system::Os::new(os::host(), &cwd)) {
+        Ok(fs) => fs,
+        Err(e) => {
+            eprintln!("{}: working directory: {e}", context.program);
+            return ExitCode::FAILURE;
+        }
+    };
+    // Go's os.UserHomeDir: the host's home variable, set and not empty.
+    let home = std::env::var_os(os::host().flavor().home_var())
+        .filter(|home| !home.is_empty())
+        .map(std::path::PathBuf::from);
+    let services = guard_application::Services {
+        fs: &fs,
+        engines: &[&claude_settings::ClaudeCode],
+        rules: &guard_lib::RulesInText,
+        starters: guard_lib::STARTERS,
+        home: home.as_deref(),
+    };
+    let wiring = guard_cli::Wiring {
+        schemas: &ConfigSchemas,
+        manage: &services,
+    };
     ExitCode::from(guard_cli::run(
         invocation,
         &context,
-        &ConfigSchemas,
+        &wiring,
         &catalog,
         &mut stdout.lock(),
         &mut stderr.lock(),

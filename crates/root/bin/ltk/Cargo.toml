@@ -15,6 +15,14 @@ file-lock.workspace = true
 guard-cli.workspace = true
 # The config's schemas, which `config schema` prints.
 rules-config.workspace = true
+# What `manage` works through: the hook installer, its use cases and ports,
+# the shipped rules files, and the filesystem it writes through.
+claude-settings.workspace = true
+guard-application.workspace = true
+guard-ports.workspace = true
+guard-lib.workspace = true
+file-system.workspace = true
+os.workspace = true
 
 [dev-dependencies]
 coded-diagnostic.workspace = true
