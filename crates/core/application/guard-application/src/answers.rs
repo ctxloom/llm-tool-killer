@@ -181,12 +181,31 @@ pub struct Problem {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<String>,
+    /// The fix as a replacement over a span, where it is mechanical.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edit: Option<EditAnswer>,
+}
+
+/// A replacement over a span of the config's text, LSP-style: 1-based lines
+/// and columns (in characters), the end exclusive; `text` replaces what the
+/// span holds.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct EditAnswer {
+    pub line: u32,
+    pub column: u32,
+    pub end_line: u32,
+    pub end_column: u32,
+    pub text: String,
 }
 
 /// The nearest config's effective rules. A config that holds problems has
 /// none to show: it is declined, naming how many (`validate` lists them).
-pub fn show(source: &dyn ConfigSource, upgrade: bool) -> Result<Show, Refused> {
-    let Some(found) = source.inspect(upgrade).map_err(Refused::Failed)? else {
+pub fn show(
+    source: &dyn ConfigSource,
+    config: Option<&str>,
+    upgrade: bool,
+) -> Result<Show, Refused> {
+    let Some(found) = source.inspect(config, upgrade).map_err(Refused::Failed)? else {
         return Ok(Show {
             format: FORMAT,
             config_path: None,
@@ -314,9 +333,10 @@ fn path_rule(index: usize, rule: &PathRule, span: Option<SpanAnswer>) -> Rule {
 pub fn validate(
     source: &dyn ConfigSource,
     words: &dyn Words,
+    config: Option<&str>,
     upgrade: bool,
 ) -> Result<Validate, Refused> {
-    let Some(found) = source.inspect(upgrade).map_err(Refused::Failed)? else {
+    let Some(found) = source.inspect(config, upgrade).map_err(Refused::Failed)? else {
         return Ok(Validate {
             format: FORMAT,
             config_path: None,
@@ -352,6 +372,13 @@ fn problem(located: &Located, words: &dyn Words) -> Problem {
         column: located.column,
         message: words.message(diagnostic),
         fix: words.fix(diagnostic),
+        edit: located.edit.as_ref().map(|edit| EditAnswer {
+            line: edit.line,
+            column: edit.column,
+            end_line: edit.end_line,
+            end_column: edit.end_column,
+            text: edit.text.clone(),
+        }),
     }
 }
 

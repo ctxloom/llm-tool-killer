@@ -209,6 +209,26 @@ impl Lines {
         u32::try_from(at.max(1)).unwrap_or(u32::MAX)
     }
 
+    /// The 1-based line and column (in characters) of the character at
+    /// `offset`.
+    pub fn position(&self, offset: u64) -> (u32, u32) {
+        let line = self.line_of(offset);
+        let start = self.starts.get(line as usize - 1).copied().unwrap_or(0);
+        (line, u32::try_from(offset - start + 1).unwrap_or(u32::MAX))
+    }
+
+    /// The characters `from..to`, white space at their end left off, and
+    /// where they end: the end offset.
+    pub fn trimmed(&self, from: u64, to: u64) -> (String, u64) {
+        let len = self.chars.len();
+        let from = usize::try_from(from).unwrap_or(len).min(len);
+        let mut end = usize::try_from(to).unwrap_or(len).min(len);
+        while end > from && self.chars[end - 1].is_whitespace() {
+            end -= 1;
+        }
+        (self.chars[from..end].iter().collect(), end as u64)
+    }
+
     /// The line of the last character before `end` that is not white
     /// space: where text that runs to `end` really stops, whatever line
     /// breaks and indentation the reader counts into it.

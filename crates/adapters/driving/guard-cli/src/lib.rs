@@ -104,11 +104,15 @@ pub enum Command {
     ConfigShow {
         /// `--write-upgrades`.
         write_upgrades: bool,
+        /// `--config`: the file to read instead of searching for one.
+        config: Option<String>,
     },
     /// List every problem the nearest config holds.
     ConfigValidate {
         /// `--write-upgrades`.
         write_upgrades: bool,
+        /// `--config`: the file to read instead of searching for one.
+        config: Option<String>,
     },
     /// Whether a command (or a file edit) would be blocked.
     Check {
@@ -125,7 +129,11 @@ pub enum Command {
     },
     /// Print the JSON Schema of a generation of the config: the one its
     /// `--schema-version` names (read at run), else the current one.
-    ConfigSchema { schema_version: Option<String> },
+    ConfigSchema {
+        schema_version: Option<String>,
+        /// `--config`: print the schema of the generation this file is.
+        config: Option<String>,
+    },
     /// Add the pre-tool hook to an engine's settings.
     Install(Request),
     /// Remove it.
@@ -148,6 +156,9 @@ enum Action {
 /// The switch of the commands that read a config: write an older
 /// generation back as the current one, keeping a backup.
 const WRITE_UPGRADES: &str = "write-upgrades";
+
+/// The flag that names the config file to read instead of searching for one.
+const CONFIG: &str = "config";
 
 /// The name of the root's `--format`, and of `loadout`'s own.
 const FORMAT: &str = "format";
@@ -246,6 +257,10 @@ problems has no effective rules: `{program} config validate` lists them."
                 ),
                 example: format!("  {program} config show --format json"),
                 local: vec![        Flag {
+                name: CONFIG,
+                usage: "path to rules YAML (default: search cwd)".to_string(),
+                kind: FlagKind::Text { default: "" },
+            }, Flag {
             name: WRITE_UPGRADES,
             usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
             kind: FlagKind::Switch { shorthand: None },
@@ -263,6 +278,10 @@ valid (or none is found) and 48 when it is not."
                     .to_string(),
                 example: format!("  {program} config validate --format json"),
                 local: vec![        Flag {
+                name: CONFIG,
+                usage: "path to rules YAML (default: search cwd)".to_string(),
+                kind: FlagKind::Text { default: "" },
+            }, Flag {
             name: WRITE_UPGRADES,
             usage: "write an older generation of the config back as the current one (the old file is kept as <file>.pre-<generation>)".to_string(),
             kind: FlagKind::Switch { shorthand: None },
@@ -283,7 +302,13 @@ read, and their schemas accept the shapes that were removed."
                 example: format!(
                     "  {program} config schema\n  {program} config schema --schema-version 1"
                 ),
-                local: vec![Flag {
+                local: vec![
+                    Flag {
+                name: CONFIG,
+                usage: "path to rules YAML (default: search cwd)".to_string(),
+                kind: FlagKind::Text { default: "" },
+            },
+                    Flag {
                     name: SCHEMA_VERSION,
                     usage: "the generation to print (default: the current one)".to_string(),
                     kind: FlagKind::Text { default: "" },
@@ -510,9 +535,11 @@ pub fn parse(
                     format: values.text(FORMAT).unwrap_or_default().to_string(),
                 },
                 Action::ConfigShow => Command::ConfigShow {
+                    config: values.given(CONFIG).map(str::to_string),
                     write_upgrades: values.on(WRITE_UPGRADES),
                 },
                 Action::ConfigValidate => Command::ConfigValidate {
+                    config: values.given(CONFIG).map(str::to_string),
                     write_upgrades: values.on(WRITE_UPGRADES),
                 },
                 Action::Check => Command::Check {
@@ -525,6 +552,7 @@ pub fn parse(
                 Action::Install => Command::Install(manage_request(&values)),
                 Action::Uninstall => Command::Uninstall(manage_request(&values)),
                 Action::ConfigSchema => Command::ConfigSchema {
+                    config: values.given(CONFIG).map(str::to_string),
                     schema_version: values
                         .text(SCHEMA_VERSION)
                         .filter(|text| !text.is_empty())
@@ -635,13 +663,20 @@ pub fn run(
     let Invocation { command, globals } = invocation;
     let asked = globals.format.as_deref();
     let result = match command {
-        Command::ConfigShow { write_upgrades } | Command::ConfigValidate { write_upgrades } => {
+        Command::ConfigShow {
+            write_upgrades,
+            ref config,
+        }
+        | Command::ConfigValidate {
+            write_upgrades,
+            ref config,
+        } => {
             let verb = match command {
                 Command::ConfigShow { .. } => config::Verb::Show,
                 _ => config::Verb::Validate,
             };
             return config::run(
-                (verb, write_upgrades),
+                (verb, write_upgrades, config.as_deref()),
                 asked,
                 context,
                 catalog,
@@ -669,10 +704,13 @@ pub fn run(
         Command::Version => Format::chosen(asked, context.stdout)
             .and_then(|format| companion::version(context, format, out).map_err(output_failed)),
         Command::Loadout { format } => companion::loadout(&format, out),
-        Command::ConfigSchema { schema_version } => {
+        Command::ConfigSchema {
+            schema_version,
+            config,
+        } => {
             return config::schema(
-                wiring.schemas,
-                schema_version.as_deref(),
+                (wiring.schemas, wiring.config),
+                (schema_version.as_deref(), config.as_deref()),
                 asked,
                 context,
                 catalog,
@@ -705,9 +743,10 @@ pub fn run(
     }
 }
 
-/// Say `error` on `err`, exit 1: in clifmt's envelope when the root's
-/// `--format` was `asked` and names a structured format, else after the
-/// program's name.
+/// Say `error` on `err`, in the family's conventions: the envelope when
+/// the root's `--format` was `asked` and names json (json off a terminal
+/// otherwise), else after the program's name; exit 48 (a refusal: a usage
+/// error is one), or 32 when the answer could not be written.
 fn report(
     error: &CliError,
     asked: Option<&str>,
@@ -715,15 +754,14 @@ fn report(
     catalog: &Catalog,
     err: &mut dyn Write,
 ) -> u8 {
-    let message = catalog.message(error);
-    let envelope = asked
-        .and_then(|asked| Format::chosen(Some(asked), context.stdout).ok())
-        .and_then(|format| format.envelope(&message));
-    let _ = match envelope {
-        Some(envelope) => err.write_all(envelope.as_bytes()),
-        None => writeln!(err, "{}: {message}", context.program),
+    let tty = context.stdout == Stdout::Terminal;
+    let format = config::chosen(asked, tty)
+        .unwrap_or_else(|_| presentation::Format::choose(false, None, tty));
+    let code = match error {
+        CliError::Output { .. } => config::FAILED,
+        _ => config::DECLINED,
     };
-    1
+    config::refuse(error, code, format, context, catalog, err)
 }
 
 pub(crate) fn output_failed(error: io::Error) -> CliError {

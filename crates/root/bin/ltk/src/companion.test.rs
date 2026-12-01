@@ -155,23 +155,30 @@ fn test_the_loadout_probe_prints_gos_document_reviewed() {
 // Go: `ltk: unknown format "json" (supported: yaml)`, exit 1, nothing on
 // stdout; in text, though json was asked for.
 #[test]
-fn test_the_loadout_refuses_format_json_as_go_does() {
-    assert_answers_as_go(&["loadout", "--format", "json"]);
+fn test_the_loadout_refuses_format_json_in_the_families_envelope() {
+    let ran = run(&["loadout", "--format", "json"]);
+    assert_eq!((ran.code, ran.stdout.as_str()), (48, ""));
+    let envelope: serde_json::Value = serde_json::from_str(&ran.stderr).expect("the envelope");
+    assert_eq!(envelope["code"], "guard-cli-loadout-format");
 }
 
 // `--json` is no flag of ltk's: Go's `ltk: unknown flag: --json`, exit 1
 // (not clap's 2), wherever it stands beside a --format.
 #[test]
-fn test_the_loadout_refuses_the_json_flag_as_go_does() {
-    assert_answers_as_go(&["loadout", "--json"]);
-    assert_answers_as_go(&["loadout", "--json", "--format", "json"]);
-    assert_answers_as_go(&["loadout", "--format", "json", "--json"]);
+fn test_the_loadout_refuses_the_json_flag_in_the_families_envelope() {
+    let ran = run(&["loadout", "--json"]);
+    assert_eq!((ran.code, ran.stdout.as_str()), (48, ""));
+    let envelope: serde_json::Value = serde_json::from_str(&ran.stderr).expect("the envelope");
+    assert_eq!(envelope["code"], "guard-cli-unknown-flag");
 }
 
 // Go: `ltk: unknown format "text" (supported: yaml)`, exit 1.
 #[test]
-fn test_the_loadout_refuses_format_text_as_go_does() {
-    assert_answers_as_go(&["loadout", "--format", "text"]);
+fn test_the_loadout_refuses_format_text_in_the_families_envelope() {
+    let ran = run(&["loadout", "--format", "text"]);
+    assert_eq!((ran.code, ran.stdout.as_str()), (48, ""));
+    let envelope: serde_json::Value = serde_json::from_str(&ran.stderr).expect("the envelope");
+    assert_eq!(envelope["code"], "guard-cli-loadout-format");
 }
 
 // Go answers `version --format yaml` in YAML: name, version and
@@ -227,9 +234,15 @@ fn test_every_recorded_go_case_answers_as_go_does_but_the_divergences() {
         } else {
             let args: Vec<&str> = case.args.iter().map(String::as_str).collect();
             let ran = run(&args);
-            assert_eq!(ran.code, i32::from(case.code), "{args:?}: exit code");
+            let exit = guard_cli::parity::divergences()
+                .iter()
+                .filter(|d| d.surface.contains(&case.args))
+                .find_map(|d| d.exit)
+                .unwrap_or(case.code);
+            assert_eq!(ran.code, i32::from(exit), "{args:?}: exit code");
             assert!(
-                (as_ours(&case.stdout), as_ours(&case.stderr)) != (ran.stdout, ran.stderr),
+                (as_ours(&case.stdout), as_ours(&case.stderr)) != (ran.stdout, ran.stderr)
+                    || i32::from(exit) != i32::from(case.code),
                 "{args:?} is listed as a divergence but answers as Go does"
             );
         }

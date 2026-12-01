@@ -18,7 +18,7 @@
 
 use command_rules::document::Document;
 use command_rules::{At, Config, ConfigError, List, Problem, Removed};
-use guard_ports::config::{Generation, Inspected, Located, Span, Spans};
+use guard_ports::config::{Edit, Generation, Inspected, Located, Span, Spans};
 use serde_json::{Map, Value};
 
 use crate::error::UnknownKey;
@@ -57,7 +57,7 @@ const PATH_MATCH_KEYS: &[&str] = &["path"];
 
 /// `text` inspected.
 pub fn inspect(text: &str) -> Inspected {
-    let mut found = Found::default();
+    let mut found = Found::new(text);
     let tree = match tree_of(text) {
         Ok(tree) => tree,
         Err(problem) => {
@@ -181,12 +181,82 @@ fn tree_of(text: &str) -> Result<Tree, (LoadProblem, (u32, u32))> {
     Ok(Tree { value, node })
 }
 
-#[derive(Default)]
 struct Found {
     problems: Vec<Located>,
+    lines: Lines,
 }
 
 impl Found {
+    fn new(text: &str) -> Found {
+        Found {
+            problems: Vec::new(),
+            lines: Lines::of(text),
+        }
+    }
+
+    /// `replacement` over the scalar `mark` is: the span the reader gave it,
+    /// less the white space it runs on into.
+    fn replace_scalar(&self, mark: Mark, replacement: String) -> Edit {
+        let (_, end) = self.lines.trimmed(mark.from, mark.to);
+        let (end_line, end_column) = self.lines.position(end);
+        Edit {
+            line: mark.line,
+            column: mark.column,
+            end_line,
+            end_column,
+            text: replacement,
+        }
+    }
+
+    /// The scalar at `mark` as written, its quotes left off.
+    fn scalar_text(&self, mark: Mark) -> String {
+        let (text, _) = self.lines.trimmed(mark.from, mark.to);
+        let unquoted = |q: char| text.strip_prefix(q).and_then(|t| t.strip_suffix(q));
+        unquoted('"')
+            .or_else(|| unquoted('\''))
+            .map_or(text.clone(), str::to_string)
+    }
+
+    /// The fix of `error`, over the value at `mark`, where it is mechanical.
+    fn edit_of(&self, error: &ConfigError, mark: Mark) -> Option<Edit> {
+        let lowered = |value: &str, allowed: &[&str]| {
+            let lower = value.to_lowercase();
+            (lower != value && allowed.contains(&lower.as_str())).then_some(lower)
+        };
+        let text = match &error.problem {
+            Problem::InvalidAction { value } => lowered(value, &["allow", "deny"]),
+            Problem::InvalidMode { value } => lowered(value, &["enable", "confirm", "disable"]),
+            Problem::InvalidAlignment { value } => {
+                lowered(value, &["subsequence", "prefix", "exact"])
+            }
+            Problem::InvalidShell { value } => {
+                lowered(value, &["sh", "bash", "zsh", "mksh", "pwsh", "cmd"])
+            }
+            // Decimal, with no leading zero.
+            Problem::NotAnInteger { text } => {
+                let (sign, digits) = text
+                    .strip_prefix('-')
+                    .map_or(("", text.as_str()), |d| ("-", d));
+                let stripped = digits.trim_start_matches('0');
+                (digits.len() > 1
+                    && digits.starts_with('0')
+                    && digits.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| format!("{sign}{}", if stripped.is_empty() { "0" } else { stripped }))
+            }
+            // A deny's alignment is the one that suits it.
+            Problem::AlignmentForAction { action, .. } if action == "deny" => {
+                Some("subsequence".to_string())
+            }
+            Problem::Removed(Removed::ScalarCommand) => {
+                let written = self.scalar_text(mark);
+                let words: Vec<String> = written.split_whitespace().map(flow_word).collect();
+                (!words.is_empty()).then(|| format!("[{}]", words.join(", ")))
+            }
+            _ => None,
+        }?;
+        Some(self.replace_scalar(mark, text))
+    }
+
     fn push_load(&mut self, problem: LoadProblem, (line, column): (u32, u32)) {
         self.problems.push(Located {
             diagnostic: Box::new(problem),
@@ -194,6 +264,7 @@ impl Found {
             path: String::new(),
             line,
             column,
+            edit: None,
         });
     }
 
@@ -215,6 +286,7 @@ impl Found {
             path,
             line: at.0,
             column: at.1,
+            edit: None,
         });
     }
 
@@ -248,16 +320,32 @@ impl Found {
             ),
         };
         let mark = place(root, &segments);
+        let edit = self.edit_of(&error, mark);
         self.problems.push(Located {
             diagnostic: Box::new(error),
             rule_id,
             path,
             line: mark.line,
             column: mark.column,
+            edit,
         });
     }
 
     fn push_unknown(&mut self, key: &str, path: String, mark: Mark, expected: &[&str], id: &str) {
+        // A key one or two letters off one that belongs there is a typo.
+        let typo = expected
+            .iter()
+            .map(|known| (distance(key, known), *known))
+            .filter(|(d, known)| *d <= 2 && *d * 3 <= known.len() && key.len() > 3)
+            .min()
+            .map(|(_, known)| known);
+        let edit = typo.map(|known| Edit {
+            line: mark.line,
+            column: mark.column,
+            end_line: mark.line,
+            end_column: mark.column + u32::try_from(key.chars().count()).unwrap_or(0),
+            text: known.to_string(),
+        });
         self.problems.push(Located {
             diagnostic: Box::new(UnknownKey {
                 key: key.to_string(),
@@ -268,6 +356,7 @@ impl Found {
             path,
             line: mark.line,
             column: mark.column,
+            edit,
         });
     }
 
@@ -309,6 +398,7 @@ impl Found {
                     path: STAMP.to_string(),
                     line: mark.line,
                     column: mark.column,
+                    edit: None,
                 });
                 (None, None)
             }
@@ -403,8 +493,8 @@ impl Found {
             };
             let field = format!("match.{}", key.key);
             match removed {
-                Some(removed) => self.problems.push(Located {
-                    diagnostic: Box::new(ConfigError {
+                Some(removed) => {
+                    let error = ConfigError {
                         at: At::Rule {
                             list,
                             index,
@@ -412,12 +502,17 @@ impl Found {
                             field: field.clone(),
                         },
                         problem: Problem::Removed(removed),
-                    }),
-                    rule_id: (!id.is_empty()).then(|| id.to_string()),
-                    path: at(&field),
-                    line: key.key_mark.line,
-                    column: key.key_mark.column,
-                }),
+                    };
+                    let edit = self.edit_of(&error, key.value.mark);
+                    self.problems.push(Located {
+                        diagnostic: Box::new(error),
+                        rule_id: (!id.is_empty()).then(|| id.to_string()),
+                        path: at(&field),
+                        line: key.key_mark.line,
+                        column: key.key_mark.column,
+                        edit,
+                    });
+                }
                 None if !known.contains(&key.key.as_str()) => {
                     self.push_unknown(&key.key, at(&field), key.key_mark, &known, id);
                 }
@@ -575,6 +670,40 @@ fn rule_id_of(path: &str, plain: &Map<String, Value>) -> Option<String> {
         .as_str()
         .filter(|id| !id.is_empty())
         .map(str::to_string)
+}
+
+/// A word of a flow list as the 1 to 2 step writes it: matched literally, so
+/// escaped as a regular expression, and quoted when YAML would read it as
+/// something else.
+fn flow_word(word: &str) -> String {
+    let escaped = regex::escape(word);
+    let plain = escaped
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '/' | '.'))
+        && !escaped.starts_with(['-', '.']);
+    if plain {
+        escaped
+    } else {
+        format!("'{}'", escaped.replace('\'', "''"))
+    }
+}
+
+/// The edit distance between two keys.
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (row[j + 1] + 1)
+                .min(row[j] + 1)
+                .min(diagonal + usize::from(ca != *cb));
+            diagonal = above;
+        }
+    }
+    row[b.len()]
 }
 
 /// A step down the tree.

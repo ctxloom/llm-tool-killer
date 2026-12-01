@@ -40,8 +40,16 @@ impl FsConfigSource<'_> {
 }
 
 impl ConfigSource for FsConfigSource<'_> {
-    fn inspect(&self, upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
-        let Some(path) = discover(self.fs) else {
+    fn inspect(
+        &self,
+        explicit: Option<&str>,
+        upgrade: bool,
+    ) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+        let found = match explicit.filter(|p| !p.is_empty()) {
+            Some(explicit) => Some(PathBuf::from(explicit)),
+            None => discover(self.fs),
+        };
+        let Some(path) = found else {
             return Ok(None);
         };
         let shown = path.display().to_string();

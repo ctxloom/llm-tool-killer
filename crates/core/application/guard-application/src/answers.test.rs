@@ -18,7 +18,11 @@ enum Source {
 }
 
 impl ConfigSource for Source {
-    fn inspect(&self, _upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+    fn inspect(
+        &self,
+        _explicit: Option<&str>,
+        _upgrade: bool,
+    ) -> Result<Option<Found>, Box<dyn Diagnostic>> {
         match self {
             Source::Nothing => Ok(None),
             Source::Text(text) => Ok(Some(Found {
@@ -58,7 +62,7 @@ fn schema(text: &str) -> Value {
 }
 
 fn shown(source: &Source) -> Value {
-    let answer = show(source, false).expect("an answer");
+    let answer = show(source, None, false).expect("an answer");
     let json = serde_json::to_value(&answer).expect("serializes");
     let schema = schema(crate::schema::CONFIG_SHOW);
     assert_eq!(conforms(&schema, &schema, &json), Ok(()), "{json:#}");
@@ -66,7 +70,7 @@ fn shown(source: &Source) -> Value {
 }
 
 fn validated(source: &Source) -> Value {
-    let answer = validate(source, &words(), false).expect("an answer");
+    let answer = validate(source, &words(), None, false).expect("an answer");
     let json = serde_json::to_value(&answer).expect("serializes");
     let schema = schema(crate::schema::CONFIG_VALIDATE);
     assert_eq!(conforms(&schema, &schema, &json), Ok(()), "{json:#}");
@@ -129,7 +133,7 @@ fn test_an_unstamped_config_shows_a_null_schema_version() {
 #[test]
 fn test_a_config_with_problems_has_nothing_to_show() {
     let refused =
-        show(&Source::Text("schema_version: 9\nrules: []\n"), false).expect_err("declined");
+        show(&Source::Text("schema_version: 9\nrules: []\n"), None, false).expect_err("declined");
     let Refused::Declined(why) = refused else {
         panic!("{refused:?}");
     };
@@ -138,12 +142,12 @@ fn test_a_config_with_problems_has_nothing_to_show() {
 
 #[test]
 fn test_a_config_that_cannot_be_read_fails() {
-    let Refused::Failed(why) = show(&Source::Unreadable, false).expect_err("failed") else {
+    let Refused::Failed(why) = show(&Source::Unreadable, None, false).expect_err("failed") else {
         panic!("declined");
     };
     assert_eq!(why.code(), "rules-config-unreadable");
     assert!(matches!(
-        validate(&Source::Unreadable, &words(), false),
+        validate(&Source::Unreadable, &words(), None, false),
         Err(Refused::Failed(_))
     ));
 }

@@ -13,6 +13,38 @@ has nothing for an absent field, the nearest place it has, the rule's own),
 reads them. The answer's JSON Schema is
 `crates/core/application/guard-application/schemas/config-validate.schema.json`.
 
+## `edit`: the fix as a replacement
+
+Where a problem's fix is mechanical, the problem also carries `edit` beside its prose
+`fix`: a replacement over a span of the config's text, in the shape of an LSP text edit.
+
+```json
+"edit": {"line": 16, "column": 14, "end_line": 16, "end_column": 20, "text": "subsequence"}
+```
+
+Lines and columns are 1-based and count characters; the end is exclusive; `text`
+replaces what the span holds (empty text deletes it). A client applies it as it would any
+quick fix. Where a fix is a choice, or something to write, `edit` is left out. Today the
+mechanical ones are:
+
+| Code | The edit |
+|---|---|
+| `rules-config-unknown-key` | renames a key that is a typo (one or two letters off a key that belongs there) to that key |
+| `command-rules-removed-scalar-command` | replaces the scalar with the list it means, each word escaped as a pattern and quoted where YAML needs it (`go test` becomes `[go, test]`) |
+| `command-rules-invalid-action`, `-invalid-mode`, `-invalid-alignment`, `-invalid-shell` | the value in lower case, when that is a known word (`Deny` becomes `deny`) |
+| `command-rules-not-an-integer` | the seconds in decimal with no leading zero (`010` becomes `10`) |
+| `command-rules-alignment-for-action` | on a deny, `align: subsequence` (an allow takes `prefix` or `exact`: a choice, no edit) |
+
+The span of a problem found in a migrated file (an older generation) is where the file
+has it; a migration needs no edit, since nothing is wrong.
+
+## `--config FILE`
+
+`check`, `config show`, `config validate` and `config schema` take `--config FILE`, to
+read that file instead of the one the search finds (a copy an editor has not saved, say).
+`config schema --config FILE` prints the schema of the generation the file was written as,
+unless `--schema-version` names one. A file that cannot be read is a failure (exit 32).
+
 ## What a document that does not read, or does not fit, says
 
 These are found on the YAML as a whole, every one of them listed. A document

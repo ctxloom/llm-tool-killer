@@ -20,6 +20,18 @@ pub struct Spans {
     pub path_rules: Vec<Span>,
 }
 
+/// A replacement over a span of the text, LSP-style: positions are 1-based
+/// lines and columns (in characters), the end exclusive; `text` replaces
+/// what the span holds (empty text deletes it).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Edit {
+    pub line: u32,
+    pub column: u32,
+    pub end_line: u32,
+    pub end_column: u32,
+    pub text: String,
+}
+
 /// One problem of a config, placed in the file.
 #[derive(Debug)]
 pub struct Located {
@@ -33,6 +45,8 @@ pub struct Located {
     /// 1-based; the nearest place the file has when the thing is absent.
     pub line: u32,
     pub column: u32,
+    /// The fix as a replacement, where the fix is mechanical.
+    pub edit: Option<Edit>,
 }
 
 /// The generation a config was written as, and the one it is read as.
@@ -85,11 +99,16 @@ pub struct Found {
 
 /// Where the config comes from.
 pub trait ConfigSource {
-    /// The nearest config's inspection; none when there is no config (so
+    /// The config at `explicit` (a path), else the nearest one, inspected;
+    /// none when there is no config (so
     /// nothing is gated); an error when the file cannot be read. With
     /// `upgrade`, a config of an older generation that holds no problem is
     /// first replaced with its current generation (a backup kept).
-    fn inspect(&self, upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>>;
+    fn inspect(
+        &self,
+        explicit: Option<&str>,
+        upgrade: bool,
+    ) -> Result<Option<Found>, Box<dyn Diagnostic>>;
 }
 
 /// The words a diagnostic is said in: its message, and the remedy when the

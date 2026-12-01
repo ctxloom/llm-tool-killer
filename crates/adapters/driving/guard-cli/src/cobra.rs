@@ -576,7 +576,22 @@ pub(crate) fn read<'t, A>(root: &'t Spec<A>, words: &[String]) -> Reading<'t, A>
         return Reading::Version;
     }
     match &command.kind {
-        Kind::Group => Reading::Help(path),
+        // A group answers its help; a word after it is a command it has not.
+        Kind::Group => match args.first() {
+            Some(word) if path.len() > 1 => Reading::Failed {
+                error: Usage::UnknownCommand {
+                    command: word.clone(),
+                    program: path
+                        .iter()
+                        .map(|spec| spec.name())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                    suggestions: Vec::new(),
+                },
+                values,
+            },
+            _ => Reading::Help(path),
+        },
         Kind::Help => match find(root, &args) {
             Ok((topic, _)) => Reading::Help(topic),
             Err(_) => Reading::UnknownTopic(args),

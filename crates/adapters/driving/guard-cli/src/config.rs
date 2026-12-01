@@ -73,7 +73,11 @@ impl crate::Schemas for NoConfig {
 }
 
 impl ConfigSource for NoConfig {
-    fn inspect(&self, _upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+    fn inspect(
+        &self,
+        _explicit: Option<&str>,
+        _upgrade: bool,
+    ) -> Result<Option<Found>, Box<dyn Diagnostic>> {
         Ok(None)
     }
 }
@@ -93,7 +97,7 @@ impl Words for CatalogWords<'_> {
 
 /// Run `verb`; the exit code.
 pub(crate) fn run(
-    (verb, upgrade): (Verb, bool),
+    (verb, upgrade, config): (Verb, bool, Option<&str>),
     asked: Option<&str>,
     context: &Context,
     catalog: &Catalog,
@@ -110,14 +114,15 @@ pub(crate) fn run(
         }
     };
     let result = match verb {
-        Verb::Show => {
-            guard_application::show(source, upgrade).map(|answer| (Answered::Show(answer), 0))
-        }
+        Verb::Show => guard_application::show(source, config, upgrade)
+            .map(|answer| (Answered::Show(answer), 0)),
         Verb::Validate => {
-            guard_application::validate(source, &CatalogWords(catalog), upgrade).map(|answer| {
-                let code = if answer.valid { 0 } else { DECLINED };
-                (Answered::Validate(answer), code)
-            })
+            guard_application::validate(source, &CatalogWords(catalog), config, upgrade).map(
+                |answer| {
+                    let code = if answer.valid { 0 } else { DECLINED };
+                    (Answered::Validate(answer), code)
+                },
+            )
         }
     };
     match result {
@@ -139,8 +144,8 @@ pub(crate) fn run(
 /// either format; a generation that is no number or has no schema is a
 /// refusal (exit 48) in the family's envelope.
 pub(crate) fn schema(
-    schemas: &dyn crate::Schemas,
-    asked_generation: Option<&str>,
+    (schemas, source): (&dyn crate::Schemas, &dyn ConfigSource),
+    (asked_generation, config): (Option<&str>, Option<&str>),
     asked: Option<&str>,
     context: &Context,
     catalog: &Catalog,
@@ -155,7 +160,18 @@ pub(crate) fn schema(
             return refuse(&error, DECLINED, seen, context, catalog, err);
         }
     };
-    match crate::schema::print(schemas, asked_generation, out) {
+    // `--config FILE` without a generation asked: the generation the file
+    // was written as.
+    let written = match (asked_generation, config) {
+        (None, Some(config)) => match source.inspect(Some(config), false) {
+            Ok(found) => found
+                .and_then(|found| found.inspected.generation)
+                .map(|generation| generation.found.to_string()),
+            Err(why) => return refuse(&*why, FAILED, format, context, catalog, err),
+        },
+        _ => None,
+    };
+    match crate::schema::print(schemas, asked_generation.or(written.as_deref()), out) {
         Ok(()) => 0,
         Err(error @ CliError::Output { .. }) => {
             refuse(&error, FAILED, format, context, catalog, err)

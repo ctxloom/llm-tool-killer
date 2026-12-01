@@ -68,7 +68,14 @@
       "line": 16,
       "column": 14,
       "message": "rule \"a\": match.align: align does not suit the action: allow takes prefix or exact, deny takes subsequence: prefix on deny",
-      "fix": "an allow takes `prefix` or `exact`; a deny takes `subsequence`"
+      "fix": "an allow takes `prefix` or `exact`; a deny takes `subsequence`",
+      "edit": {
+        "line": 16,
+        "column": 14,
+        "end_line": 16,
+        "end_column": 20,
+        "text": "subsequence"
+      }
     }
   ]
 }

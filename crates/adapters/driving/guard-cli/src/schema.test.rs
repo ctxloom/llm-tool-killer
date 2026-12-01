@@ -89,13 +89,15 @@ fn test_the_flag_is_read_into_the_command() {
     assert_eq!(
         read(&["config", "schema"]),
         Ok(Command::ConfigSchema {
-            schema_version: None
+            schema_version: None,
+            config: None
         })
     );
     assert_eq!(
         read(&["config", "schema", "--schema-version", "1"]),
         Ok(Command::ConfigSchema {
-            schema_version: Some("1".to_string())
+            schema_version: Some("1".to_string()),
+            config: None
         })
     );
 }

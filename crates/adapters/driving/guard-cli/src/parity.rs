@@ -46,6 +46,9 @@ pub struct Divergence {
     /// The `check` cases it accounts for, as `<config>/<case id>`
     /// (`-` for no config).
     pub checks: Vec<String>,
+    /// The exit code the listed surface cases answer with, when it is not
+    /// Go's.
+    pub exit: Option<u8>,
     /// The `manage` cases (claude-settings' fixtures/go/manage.jsonl) it
     /// accounts for, by their names.
     pub manage: Vec<String>,
@@ -91,6 +94,10 @@ pub fn divergences() -> Vec<Divergence> {
                     .collect(),
                 configs: entry.get("configs").map(words).unwrap_or_default(),
                 checks: entry.get("checks").map(words).unwrap_or_default(),
+                exit: entry
+                    .get("exit")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|code| u8::try_from(code).ok()),
                 manage: entry.get("manage").map(words).unwrap_or_default(),
             }
         })

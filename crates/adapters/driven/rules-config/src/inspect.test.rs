@@ -388,3 +388,99 @@ fn test_inspection_agrees_with_the_one_refusal_reader_on_every_config_case() {
     }
     assert_eq!(disagreements, Vec::<String>::new());
 }
+
+/// An edit as line, column, end line, end column and text.
+type Edited = (u32, u32, u32, u32, String);
+
+/// The edits of the problems of `yaml`, with each problem's code, in order.
+fn edits(yaml: &str) -> Vec<(String, Option<Edited>)> {
+    inspect(yaml)
+        .problems
+        .into_iter()
+        .map(|p| {
+            (
+                p.diagnostic.code().to_string(),
+                p.edit
+                    .map(|e| (e.line, e.column, e.end_line, e.end_column, e.text)),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn test_a_misspelt_key_is_mended_by_renaming_it() {
+    let found = edits("path_rule:\n  - id: a\n");
+    assert_eq!(
+        found,
+        vec![(
+            s("rules-config-unknown-key"),
+            Some((1, 1, 1, 10, s("path_rules")))
+        )]
+    );
+}
+
+#[test]
+fn test_a_key_that_is_nothing_like_one_that_belongs_has_no_edit() {
+    let found =
+        edits("rules:\n  - id: a\n    colour: red\n    message: no\n    match: {command: [ls]}\n");
+    assert_eq!(found, vec![(s("rules-config-unknown-key"), None)]);
+}
+
+#[test]
+fn test_a_scalar_command_in_a_current_file_is_mended_by_the_list_it_means() {
+    let yaml = "schema_version: 2\nrules:\n  - id: a\n    message: no\n    match:\n      command: git push\n";
+    assert_eq!(
+        edits(yaml),
+        vec![(
+            s("command-rules-removed-scalar-command"),
+            Some((6, 16, 6, 24, s("[git, push]")))
+        )]
+    );
+}
+
+#[test]
+fn test_a_word_that_is_a_pattern_is_escaped_and_quoted_in_the_list() {
+    let yaml = "schema_version: 2\nrules:\n  - id: a\n    message: no\n    match:\n      command: go test ./...\n";
+    let found = edits(yaml);
+    assert_eq!(
+        found[0].1.as_ref().expect("an edit").4,
+        r"[go, test, '\./\.\.\.']"
+    );
+}
+
+#[test]
+fn test_a_word_in_the_wrong_case_is_mended_by_lowering_it() {
+    let yaml = "rules:\n  - id: a\n    action: Deny\n    message: no\n    match: {command: [ls]}\n";
+    assert_eq!(
+        edits(yaml),
+        vec![(
+            s("command-rules-invalid-action"),
+            Some((3, 13, 3, 17, s("deny")))
+        )]
+    );
+}
+
+#[test]
+fn test_seconds_with_a_leading_zero_are_mended_by_writing_them_in_decimal() {
+    let yaml = "rules:\n  - id: a\n    mode: confirm\n    window_seconds: 010\n    message: no\n    match: {command: [ls]}\n";
+    assert_eq!(
+        edits(yaml),
+        vec![
+            (s("command-rules-confirm-needs-window"), None),
+            (
+                s("command-rules-not-an-integer"),
+                Some((4, 21, 4, 24, s("10")))
+            )
+        ]
+    );
+}
+
+#[test]
+fn test_a_fix_that_is_a_choice_or_a_thing_to_write_has_no_edit() {
+    // An unexplained deny, a duplicate id, an invalid action that is no
+    // case's difference.
+    let yaml = "rules:\n  - id: a\n    match: {command: [ls]}\n  - id: a\n    action: block\n    message: no\n    match: {command: [ls]}\n";
+    for (code, edit) in edits(yaml) {
+        assert_eq!(edit, None, "{code}");
+    }
+}

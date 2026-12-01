@@ -15,7 +15,11 @@ enum Source {
 }
 
 impl ConfigSource for Source {
-    fn inspect(&self, _upgrade: bool) -> Result<Option<Found>, Box<dyn Diagnostic>> {
+    fn inspect(
+        &self,
+        _explicit: Option<&str>,
+        _upgrade: bool,
+    ) -> Result<Option<Found>, Box<dyn Diagnostic>> {
         match self {
             Source::Nothing => Ok(None),
             Source::Text(text) => Ok(Some(Found {

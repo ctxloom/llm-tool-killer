@@ -146,9 +146,15 @@ fn test_every_listed_divergence_is_one() {
                 .find(|case| &case.args == args)
                 .unwrap_or_else(|| panic!("{}: {args:?} is not recorded", divergence.id));
             let (code, stdout, stderr) = answer(args, &context);
-            assert_eq!(code, case.code, "{}: {args:?}: exit code", divergence.id);
+            assert_eq!(
+                code,
+                divergence.exit.unwrap_or(case.code),
+                "{}: {args:?}: exit code",
+                divergence.id
+            );
             assert!(
-                (stdout, stderr) != (case.stdout.clone(), case.stderr.clone()),
+                (stdout, stderr) != (case.stdout.clone(), case.stderr.clone())
+                    || divergence.exit.is_some_and(|exit| exit != case.code),
                 "{}: {args:?} answers as Go does",
                 divergence.id
             );
@@ -195,32 +201,30 @@ impl std::io::Write for Broken {
     }
 }
 
-// An answer that cannot be written is the output error, exit 1: on one
-// line, or in the envelope of the structured format the root's --format
-// asked for.
+// An answer that cannot be written is the output error, a failure (exit
+// 32): on one line, or in the family's envelope when json is what the root's
+// --format asked for (or what stdout off a terminal gets).
 #[test]
 fn test_an_unwritable_answer_is_the_output_error() {
-    for (args, said) in [
-        (
-            &["version", "--format", "text"][..],
-            "ltk: cannot write the output: broken pipe\n",
-        ),
-        (&["loadout"], "ltk: cannot write the output: broken pipe\n"),
-        (
-            &["--format", "json", "version"],
-            "{\n  \"error\": \"cannot write the output: broken pipe\"\n}\n",
-        ),
-        (
-            &["version", "--format", "yaml"],
-            "error: 'cannot write the output: broken pipe'\n",
-        ),
-        (
-            &["--format", "toml", "version"],
-            "error = 'cannot write the output: broken pipe'\n",
-        ),
+    for (args, text) in [
+        (&["version", "--format", "text"][..], true),
+        (&["loadout"], false),
+        (&["--format", "json", "version"], false),
+        (&["version", "--format", "yaml"], false),
+        (&["--format", "toml", "version"], false),
     ] {
         let (code, err) = answer_with(&words(args), &go_context(), &mut Broken);
-        assert_eq!((code, err.as_str()), (1, said), "{args:?}");
+        assert_eq!(code, 32, "{args:?}");
+        if text {
+            assert_eq!(
+                err, "ltk: cannot write the output: broken pipe\n",
+                "{args:?}"
+            );
+        } else {
+            let envelope: serde_json::Value = serde_json::from_str(&err).expect("the envelope");
+            assert_eq!(envelope["code"], "guard-cli-output", "{args:?}");
+            assert_eq!(envelope["message"], "cannot write the output: broken pipe");
+        }
     }
 }
 
@@ -258,7 +262,7 @@ fn test_each_command_reads_its_own_flags() {
         Ok(invocation(loadout("json"), None))
     );
     assert_eq!(parsed(&["--help"]), Err(0));
-    assert_eq!(parsed(&["--bogus"]), Err(1));
+    assert_eq!(parsed(&["--bogus"]), Err(48));
 }
 
 // A case is matched to the divergences listing it, and to no other: the

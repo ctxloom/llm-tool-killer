@@ -301,8 +301,12 @@ fn test_a_command_that_takes_no_words_refuses_one_as_an_unknown_command() {
         read(&tree, &words(&["group", "strict", "extra", "--help"])),
         Reading::Help(_)
     ));
+    // A word a group has no command for is an unknown command, not its help.
     assert!(matches!(
         read(&tree, &words(&["group", "bogus"])),
-        Reading::Help(_)
+        Reading::Failed {
+            error: Usage::UnknownCommand { .. },
+            ..
+        }
     ));
 }

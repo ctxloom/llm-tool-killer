@@ -18,7 +18,7 @@ mod schema_check;
 mod shellenv;
 
 pub use answers::{
-    show, validate, Defaults, GenerationAnswer, Match, Problem, Rule, Show, SpanAnswer,
+    show, validate, Defaults, EditAnswer, GenerationAnswer, Match, Problem, Rule, Show, SpanAnswer,
     UpgradedAnswer, Validate, FORMAT,
 };
 pub use check::{check, Check, CheckRequest, Checked, Warning, Wiring};

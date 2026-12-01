@@ -171,6 +171,187 @@ divergences:
     ruling: "S7 (manage): a reader that recurses is bounded well within its stack"
     go: "A settings document may nest ten thousand levels deep."
     rust: "It may nest a thousand; more is refused as `exceeded max depth`, Go's own words."
+  - id: usage-and-refusals-in-the-families-conventions
+    ruling: "owner ruling Q5 (a), 2026-11-30, and the VS Code client's finding of 2026-12-01: an unknown verb is a usage error"
+    exit: 48
+    go: "Every error is `ltk: <message>` (or clifmt's `{\"error\": ...}` in json, yaml or toml when the root's --format was given before it), exit 1; a group's unknown verb (`ltk config bogus`) prints the group's help, exit 0."
+    rust: "Every error of the whole CLI (a usage error, an unknown format, a refused settings file) is the family's envelope `{code, args, message, fix?}` (json off a terminal or with `--format json`) or `ltk: <message>` and a `  fix:` line, exit 48 (a refusal) or 32 (a failure); a group's unknown verb is an unknown-command usage error, exit 48."
+    surface:
+      - ["version", "--format", "bogus"]
+      - ["version", "--format"]
+      - ["version", "--json"]
+      - ["version", "-z"]
+      - ["version", "-v"]
+      - ["version", "--version"]
+      - ["bogus"]
+      - ["--bogus"]
+      - ["-z"]
+      - ["loadout", "--format", "json"]
+      - ["loadout", "--format", "text"]
+      - ["loadout", "--format", "toml"]
+      - ["loadout", "--format", "YAML"]
+      - ["loadout", "--format", "bogus"]
+      - ["loadout", "--format"]
+      - ["loadout", "--json"]
+      - ["loadout", "--json", "--format", "json"]
+      - ["loadout", "--format", "json", "--json"]
+      - ["--format", "json", "--bogus"]
+      - ["--format", "yaml", "--bogus"]
+      - ["--format", "toml", "--bogus"]
+      - ["--format", "text", "--bogus"]
+      - ["--format", "markdown", "--bogus"]
+      - ["--format", "md", "--bogus"]
+      - ["--format", "JSON", "--bogus"]
+      - ["--format", "yml", "--bogus"]
+      - ["--format", " json ", "--bogus"]
+      - ["--format", "", "--bogus"]
+      - ["--format", "json", "--format", "text", "--bogus"]
+      - ["--format=json", "--bogus"]
+      - ["--format", "json=", "--bogus"]
+      - ["--format", "json", "version", "--bogus"]
+      - ["version", "--format", "json", "--bogus"]
+      - ["version", "--bogus", "--format", "json"]
+      - ["--format", "json", "-z"]
+      - ["--format", "yaml", "-zq"]
+      - ["--format", "toml", "version", "--format"]
+      - ["--format", "json", "version", "--format"]
+      - ["--format", "yaml", "version", "-z"]
+      - ["--format", "json", "bogus"]
+      - ["--format", "json", "loadout", "--bogus"]
+      - ["loadout", "--format", "json", "--bogus"]
+      - ["--format", "json", "version", "--format", "bogus"]
+      - ["--format", "yaml", "--a\"b"]
+      - ["--format", "yaml", "--a'b"]
+      - ["--format", "toml", "--a'b"]
+      - ["--format", "toml", "--a\"b"]
+      - ["--format", "json", "--<&>"]
+      - ["--format", "json", "--a\"b\\c"]
+      - ["--format", "json", "--a\tb"]
+      - ["--format", "yaml", "--a\tb"]
+      - ["--format", "toml", "--a\tb"]
+      - ["--format", "yaml", "--a\nb"]
+      - ["--format", "json", "--a\nb"]
+      - ["--format", "toml", "--a\nb"]
+      - ["--format", "yaml", "--\u00e9"]
+      - ["--format", "toml", "--\u00e9"]
+      - ["--format", "yaml", "-\u00e9"]
+      - ["--format", "json", "-\u00e9"]
+      - ["--format", "yaml", "-'"]
+      - ["--format", "yaml", "--a b"]
+      - ["--format", "yaml", "--a "]
+      - ["--format", "yaml", "--a #b"]
+      - ["--format", "yaml", "--\u2028"]
+      - ["--format", "json", "--\u2028"]
+      - ["--format", "yaml", "--=x"]
+      - ["--format", "yaml", "--a\rb"]
+      - ["--format", "yaml", "--\u2028b"]
+      - ["--format", "yaml", "--a\n"]
+      - ["--format", "yaml", "--a\n\n"]
+      - ["--format", "yaml", "--a\n b"]
+      - ["--format", "yaml", "--a \nb"]
+      - ["--format", "yaml", "--a\u0085b"]
+      - ["--format", "yaml", "--a\u0001b"]
+      - ["--format", "json", "--a\u0001b\u007f"]
+      - ["--format", "toml", "--a\u0001b\u007f"]
+      - ["--format", "json", "--a\b\f"]
+      - ["--format", "json", "--help=x"]
+      - ["--format", "toml", "---x"]
+      - ["-zq"]
+      - ["version", "-zq"]
+      - ["-hz"]
+      - ["-vz"]
+      - ["version", "-hz"]
+      - ["-z=1"]
+      - ["--=x"]
+      - ["---x"]
+      - ["--help=x"]
+      - ["version", "--format", " "]
+      - ["version", "--format", "a\"b"]
+      - ["version", "--format", "a\tb"]
+      - ["version", "--format", "\u00e9"]
+      - ["version", "--format", "\u0001"]
+      - ["version", "--format", "a\\b"]
+      - ["version", "--format", "\u2028"]
+      - ["version", "--format", "\u00a0"]
+      - ["version", "--format", "\ud83d\ude00"]
+      - ["loadout", "--format", "a\"b"]
+      - ["loadout", "--format", "a\tb"]
+      - ["loadout", "--format", ""]
+      - ["loadout", "--format", "yml"]
+      - ["a\"b"]
+      - ["\u00e9"]
+      - ["verson"]
+      - ["lodout"]
+      - ["Version"]
+      - ["load"]
+      - ["v"]
+      - ["hlp"]
+      - ["x"]
+      - ["vers", "--format", "json"]
+      - ["bogus", "--format", "json"]
+      - ["version", "-h", "--bogus"]
+      - ["help", "-z"]
+      - ["--bogus", "version"]
+    manage:
+      - settings/hooks-not-object/install
+      - settings/hooks-not-object/install-print
+      - settings/hooks-not-object/uninstall
+      - settings/hooks-not-object/uninstall-print
+      - settings/hooks-array/install
+      - settings/hooks-array/install-print
+      - settings/hooks-array/uninstall
+      - settings/hooks-array/uninstall-print
+      - settings/pretooluse-object/install
+      - settings/pretooluse-object/install-print
+      - settings/pretooluse-object/uninstall
+      - settings/pretooluse-object/uninstall-print
+      - settings/pretooluse-string/install
+      - settings/pretooluse-string/install-print
+      - settings/pretooluse-string/uninstall
+      - settings/pretooluse-string/uninstall-print
+      - settings/invalid-json/install
+      - settings/invalid-json/install-print
+      - settings/invalid-json/uninstall
+      - settings/invalid-json/uninstall-print
+      - settings/invalid-trailing-comma/install
+      - settings/invalid-trailing-comma/install-print
+      - settings/invalid-trailing-comma/uninstall
+      - settings/invalid-trailing-comma/uninstall-print
+      - settings/top-array/install
+      - settings/top-array/install-print
+      - settings/top-array/uninstall
+      - settings/top-array/uninstall-print
+      - settings/top-string/install
+      - settings/top-string/install-print
+      - settings/top-string/uninstall
+      - settings/top-string/uninstall-print
+      - settings/top-number/install
+      - settings/top-number/install-print
+      - settings/top-number/uninstall
+      - settings/top-number/uninstall-print
+      - settings/bom/install
+      - settings/bom/install-print
+      - settings/bom/uninstall
+      - settings/bom/uninstall-print
+      - settings/invalid-utf8-escape/install
+      - settings/invalid-utf8-escape/install-print
+      - settings/invalid-utf8-escape/uninstall
+      - settings/invalid-utf8-escape/uninstall-print
+      - bin/empty/install
+      - bin/empty/uninstall
+      - bin/blank/install
+      - bin/blank/uninstall
+      - bin/tab/install
+      - bin/tab/uninstall
+      - engine/unknown
+      - engine/case-sensitive
+      - engine/none-detected
+      - engine/claude-is-a-file
+      - engine/none-detected-uninstall
+      - engine/global-needs-no-detection
+      - args/extra-word
+      - args/unknown-flag
+      - scaffold/settings-error-after-scaffold
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."

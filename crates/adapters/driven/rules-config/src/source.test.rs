@@ -35,7 +35,7 @@ fn test_the_nearest_config_is_inspected_with_its_path() {
         "/w/sub",
     );
     let found = FsConfigSource::new(&fs)
-        .inspect(false)
+        .inspect(None, false)
         .expect("readable")
         .expect("a config");
     assert_eq!(found.path, at("/w/.ltk.yaml").display().to_string());
@@ -46,7 +46,7 @@ fn test_the_nearest_config_is_inspected_with_its_path() {
 fn test_no_config_is_none() {
     let fs = tree(&[], "/w");
     assert!(FsConfigSource::new(&fs)
-        .inspect(false)
+        .inspect(None, false)
         .expect("fine")
         .is_none());
 }
