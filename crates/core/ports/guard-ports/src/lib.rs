@@ -9,7 +9,7 @@ pub mod hook;
 use coded_diagnostic::Diagnostic;
 use command_graph::{Script, Shell};
 
-pub use hook::{Change, Clock, ConfirmStore, HookEngine, Request};
+pub use hook::{Change, Clock, ConfirmStore, ConfirmStores, HookEngine, Request};
 
 /// Lowers a command line in one of its dialects to the command graph
 /// (Go's `frontend.Frontend`).

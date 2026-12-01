@@ -627,10 +627,14 @@ dependencies = [
 name = "guard-application"
 version = "0.1.0"
 dependencies = [
+ "claude-hook",
  "coded-diagnostic",
  "command-graph",
  "command-rules",
+ "confirm-policy",
+ "confirm-store",
  "fluent-syntax",
+ "go-text",
  "guard-ports",
  "posix-frontend",
  "presentation",

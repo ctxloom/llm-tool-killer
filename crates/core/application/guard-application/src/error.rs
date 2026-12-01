@@ -136,6 +136,157 @@ impl Diagnostic for InternalError {
     }
 }
 
+/// Why the hook denies instead of deciding. A hook host reads a non-zero
+/// exit as an ALLOW, so every failure of the hook's own is a deny: each of
+/// these is the reason a deny carries, in Go ltk 0.7's words, and the agent
+/// relays it to the user. Quoted values are Go's `%q`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FailClosed {
+    /// `--engine` names no adapter.
+    UnknownEngine { program: String, name: String },
+    /// `--shell` names no dialect.
+    BadShell {
+        program: String,
+        shell: String,
+        known: String,
+    },
+    /// The rules config was named or found but does not load.
+    ConfigUnloaded { program: String, why: String },
+    /// `@submodules` could not be expanded.
+    SubmodulesUnresolved { program: String, why: String },
+    /// The payload could not be read from stdin.
+    PayloadUnreadable { program: String, why: String },
+    /// The payload is not one the engine's wire decodes.
+    PayloadUndecodable { program: String, why: String },
+    /// The installed matcher fired on a tool the adapter does not read.
+    UngatedTool {
+        program: String,
+        engine: String,
+        tool: String,
+    },
+}
+
+impl fmt::Display for FailClosed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for FailClosed {
+    fn code(&self) -> &str {
+        match self {
+            FailClosed::UnknownEngine { .. } => code!("deny-unknown-engine"),
+            FailClosed::BadShell { .. } => code!("deny-unknown-shell"),
+            FailClosed::ConfigUnloaded { .. } => code!("deny-config-unloaded"),
+            FailClosed::SubmodulesUnresolved { .. } => code!("deny-submodules-unresolved"),
+            FailClosed::PayloadUnreadable { .. } => code!("deny-payload-unreadable"),
+            FailClosed::PayloadUndecodable { .. } => code!("deny-payload-undecodable"),
+            FailClosed::UngatedTool { .. } => code!("deny-ungated-tool"),
+        }
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        let text = |name, value: &String| (name, Arg::Str(value.clone()));
+        match self {
+            FailClosed::UnknownEngine { program, name } => vec![
+                text("program", program),
+                ("name", Arg::Str(go_text::quote(name))),
+            ],
+            FailClosed::BadShell {
+                program,
+                shell,
+                known,
+            } => vec![
+                text("program", program),
+                ("shell", Arg::Str(go_text::quote(shell))),
+                text("known", known),
+            ],
+            FailClosed::ConfigUnloaded { program, why }
+            | FailClosed::SubmodulesUnresolved { program, why }
+            | FailClosed::PayloadUnreadable { program, why }
+            | FailClosed::PayloadUndecodable { program, why } => {
+                vec![text("program", program), text("why", why)]
+            }
+            FailClosed::UngatedTool {
+                program,
+                engine,
+                tool,
+            } => vec![
+                text("program", program),
+                text("engine", engine),
+                ("tool", Arg::Str(go_text::quote(tool))),
+            ],
+        }
+    }
+}
+
+/// What the hook says on stderr (never a decision): its notes, in Go's
+/// words, each a line of its own.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum HookNote {
+    /// A repeat inside the override window was honoured.
+    Repeated { program: String },
+    /// The confirm-by-repeat state could not be read or kept: what went
+    /// wrong, each on a line of its own.
+    StateTrouble { program: String, what: String },
+    /// An allow reached without analysing the command.
+    Unanalyzed { program: String, detail: String },
+    /// No rules config was found, so nothing is gated.
+    NothingGated { program: String, searched: String },
+    /// An older config was written back as the current generation.
+    Upgraded {
+        program: String,
+        path: String,
+        generation: String,
+        backup: String,
+    },
+}
+
+impl fmt::Display for HookNote {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        coded_diagnostic::display(self, f)
+    }
+}
+
+impl Diagnostic for HookNote {
+    fn code(&self) -> &str {
+        match self {
+            HookNote::Repeated { .. } => code!("note-repeated"),
+            HookNote::StateTrouble { .. } => code!("note-state-trouble"),
+            HookNote::Unanalyzed { .. } => code!("note-unanalyzed"),
+            HookNote::NothingGated { .. } => code!("note-nothing-gated"),
+            HookNote::Upgraded { .. } => code!("note-upgraded"),
+        }
+    }
+
+    fn args(&self) -> Vec<(&str, Arg)> {
+        let text = |name, value: &String| (name, Arg::Str(value.clone()));
+        match self {
+            HookNote::Repeated { program } => vec![text("program", program)],
+            HookNote::StateTrouble { program, what } => {
+                vec![text("program", program), text("what", what)]
+            }
+            HookNote::Unanalyzed { program, detail } => {
+                vec![text("program", program), text("detail", detail)]
+            }
+            HookNote::NothingGated { program, searched } => {
+                vec![text("program", program), text("searched", searched)]
+            }
+            HookNote::Upgraded {
+                program,
+                path,
+                generation,
+                backup,
+            } => vec![
+                text("program", program),
+                text("path", path),
+                text("generation", generation),
+                text("backup", backup),
+            ],
+        }
+    }
+}
+
 /// Why a use case gave no answer: it failed (something broke), or it
 /// declined (the state forbids it).
 #[derive(Debug)]
@@ -172,6 +323,57 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             subject: "git push".to_string(),
             detail: "index out of bounds".to_string(),
             outcome: "ALLOWED".to_string(),
+        }),
+        Box::new(FailClosed::UnknownEngine {
+            program: "ltk".to_string(),
+            name: "opencode".to_string(),
+        }),
+        Box::new(FailClosed::BadShell {
+            program: "ltk".to_string(),
+            shell: "fish".to_string(),
+            known: "sh, bash, zsh, mksh, pwsh, cmd".to_string(),
+        }),
+        Box::new(FailClosed::ConfigUnloaded {
+            program: "ltk".to_string(),
+            why: "rule \"a\": id: duplicate rule id".to_string(),
+        }),
+        Box::new(FailClosed::SubmodulesUnresolved {
+            program: "ltk".to_string(),
+            why: "read .gitmodules: permission denied".to_string(),
+        }),
+        Box::new(FailClosed::PayloadUnreadable {
+            program: "ltk".to_string(),
+            why: "broken pipe".to_string(),
+        }),
+        Box::new(FailClosed::PayloadUndecodable {
+            program: "ltk".to_string(),
+            why: "unexpected end of JSON input".to_string(),
+        }),
+        Box::new(FailClosed::UngatedTool {
+            program: "ltk".to_string(),
+            engine: "claude-code".to_string(),
+            tool: "SmartEdit".to_string(),
+        }),
+        Box::new(HookNote::Repeated {
+            program: "ltk".to_string(),
+        }),
+        Box::new(HookNote::StateTrouble {
+            program: "ltk".to_string(),
+            what: "decode .ltk/state.json: unexpected end of JSON input".to_string(),
+        }),
+        Box::new(HookNote::Unanalyzed {
+            program: "ltk".to_string(),
+            detail: "1:6: reached EOF without closing quote".to_string(),
+        }),
+        Box::new(HookNote::NothingGated {
+            program: "ltk".to_string(),
+            searched: ".ltk/config.yaml, .ltk.yaml".to_string(),
+        }),
+        Box::new(HookNote::Upgraded {
+            program: "ltk".to_string(),
+            path: ".ltk.yaml".to_string(),
+            generation: "1".to_string(),
+            backup: ".ltk.yaml.pre-0".to_string(),
         }),
     ]
 }

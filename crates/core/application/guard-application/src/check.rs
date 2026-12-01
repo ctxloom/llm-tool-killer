@@ -161,6 +161,7 @@ fn answer_of(
         denial,
         shell,
         warnings,
+        panicked: _,
     } = verdict;
     let warned: Vec<Warning> = warnings
         .iter()

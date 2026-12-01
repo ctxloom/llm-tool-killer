@@ -11,3 +11,25 @@ no-frontend = no frontend parses { $shell } commands
 unknown-host-shell = $SHELL is { $value }, a shell ltk has no dialect for; the command was parsed as { $parsed_as }
 unknown-host-shell-fix = set `defaults.shell` in the config, or pass --shell, to name the dialect
 internal-error = internal error while analyzing { $subject }: { $detail }; recovered and { $outcome } this action. This is an ltk bug, not a problem with the command; please report it.
+
+## The hook's deny reasons (Go ltk 0.7's, word for word: evaluate.go). Each is
+## what a deny carries when the hook cannot decide, and each is a deny
+## because a hook host reads a failing hook as an allow.
+
+deny-unknown-engine = { $program } is misconfigured: unknown --engine { $name }; denying everything it guards until the hook command is fixed
+deny-unknown-shell = { $program } is misconfigured: unknown --shell { $shell } (known: { $known }); denying everything it guards until the hook command is fixed
+deny-config-unloaded = { $program } could not load its rules config and is denying everything it guards until the config is fixed: { $why }
+deny-submodules-unresolved = { $program } could not resolve the @submodules rule sentinel and is denying everything it guards until it is fixed: { $why }
+deny-payload-unreadable = { $program } could not read the hook payload and is denying this action: { $why }
+deny-payload-undecodable = { $program } could not parse the hook payload and is denying this action: { $why }
+deny-ungated-tool = { $program } could not read { $engine } tool { $tool }'s payload — it matched the installed hook but is not in { $program }'s gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked.
+deny-ungated-tool-fix = add { $tool } to the engine's gated tools and re-run '{ $program } manage install'
+
+## What the hook says on stderr, on the channel a host shows only in its
+## debug log: a note, never a decision.
+
+note-repeated = { $program }: command repeated within the override window — allowing.
+note-state-trouble = { $program }: could not read or persist confirm-by-repeat state ({ $what }) — the override may not take effect
+note-unanalyzed = { $program }: could not fully analyze this command ({ $detail }); allowed per defaults.on_parse_error (default: allow)
+note-nothing-gated = { $program }: no rules config found (searched cwd and ancestors for { $searched }); nothing is being gated
+note-upgraded = { $program }: upgraded { $path } to generation { $generation } (the previous file is kept as { $backup })

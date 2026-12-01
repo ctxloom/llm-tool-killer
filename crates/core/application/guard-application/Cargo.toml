@@ -11,6 +11,10 @@ publish.workspace = true
 coded-diagnostic.workspace = true
 command-graph.workspace = true
 command-rules.workspace = true
+# Go's %q, as the hook words a deny.
+go-text.workspace = true
+# The band the overrides are judged on.
+confirm-policy.workspace = true
 guard-ports.workspace = true
 serde.workspace = true
 # The schema checker the tests (and a binary's acceptance tests) hold answers
@@ -18,6 +22,9 @@ serde.workspace = true
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The wire and the store the hook's tests read the words of.
+claude-hook.workspace = true
+confirm-store.workspace = true
 serde_json.workspace = true
 presentation = { workspace = true, features = ["test-support"] }
 fluent-syntax.workspace = true

@@ -74,3 +74,11 @@ pub trait ConfirmStore {
         step: &mut dyn FnMut(Option<Band>) -> Change,
     ) -> Vec<Box<dyn Diagnostic>>;
 }
+
+/// Where the overrides are kept: the store for a state file, which is
+/// anchored to the config that decided (so a host that runs its hooks in
+/// another directory still finds the same one).
+pub trait ConfirmStores {
+    /// The store at `state_path`.
+    fn at(&self, state_path: &str) -> Box<dyn ConfirmStore + '_>;
+}
