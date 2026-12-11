@@ -39,14 +39,15 @@ impl<'a> FsLockBook<'a> {
     }
 
     /// The nearest directory from `cwd` up to the repository's root that
-    /// holds a lock record. A `.git` of any kind (a worktree's is a file)
-    /// ends the search.
+    /// holds a lock record. A repository root ends the search
+    /// ([`rules_config::is_repository_root`], the rule the config search
+    /// follows, so a linked worktree is a root).
     fn recorded_above(&self, cwd: &Path) -> Option<PathBuf> {
         for dir in cwd.ancestors() {
             if self.fs.metadata(&dir.join(LOCK_FILE)).is_ok() {
                 return Some(dir.to_path_buf());
             }
-            if self.fs.metadata(&dir.join(".git")).is_ok() {
+            if rules_config::is_repository_root(self.fs, dir) {
                 return None;
             }
         }

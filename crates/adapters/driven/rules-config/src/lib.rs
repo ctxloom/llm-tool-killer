@@ -80,6 +80,30 @@ pub(crate) fn reader_options() -> serde_saphyr::Options {
 /// (`llm-tool-killer.yaml` and its dotted forms) are not (owner ruling Q11).
 pub const SEARCHED: [&str; 2] = [".ltk/config.yaml", ".ltk.yaml"];
 
+/// Whether `dir` is where a search for project files stops: it holds a
+/// `.git` directory, or a `.git` file that makes it a linked worktree (its
+/// `gitdir:` names a `worktrees/` directory of the repository). A
+/// submodule's `.git` file points into `modules/` and is not a root: the
+/// search goes on to the superproject, as it always has. The one rule the
+/// config search and the lock search share.
+pub fn is_repository_root(fs: &dyn Fs, dir: &Path) -> bool {
+    let git = dir.join(".git");
+    match fs.metadata(&git) {
+        Ok(meta) if meta.kind == file_system::Kind::Dir => true,
+        Ok(_) => fs
+            .read_to_string(&git)
+            .is_ok_and(|text| names_a_worktree(&text)),
+        Err(_) => false,
+    }
+}
+
+/// Whether a `.git` file's text points at a linked worktree's directory.
+fn names_a_worktree(text: &str) -> bool {
+    text.trim()
+        .strip_prefix("gitdir:")
+        .is_some_and(|target| target.trim().replace('\\', "/").contains("/worktrees/"))
+}
+
 /// The nearest config from `fs`'s working directory, or none. A working
 /// directory that cannot be read is searched as `.`, as Go's is.
 pub fn discover(fs: &dyn Fs) -> Option<PathBuf> {
@@ -88,8 +112,7 @@ pub fn discover(fs: &dyn Fs) -> Option<PathBuf> {
             let mut dirs = Vec::new();
             for dir in cwd.ancestors() {
                 dirs.push(dir.to_path_buf());
-                let git = fs.metadata(&dir.join(".git"));
-                if git.is_ok_and(|meta| meta.kind == file_system::Kind::Dir) {
+                if is_repository_root(fs, dir) {
                     break;
                 }
             }

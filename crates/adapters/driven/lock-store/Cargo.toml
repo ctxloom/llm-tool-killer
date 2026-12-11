@@ -11,6 +11,8 @@ publish.workspace = true
 coded-diagnostic.workspace = true
 guard-ports.workspace = true
 test-locks.workspace = true
+# The repository-root rule the config search stops at, shared.
+rules-config.workspace = true
 # Every file the record is read from goes through the seam.
 file-system.workspace = true
 os.workspace = true
