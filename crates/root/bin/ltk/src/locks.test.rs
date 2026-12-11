@@ -12,22 +12,22 @@ use test_locks::{hash, Entry, LockFile};
 
 use super::{binary, Isolated, Ran, Temp};
 
-const COMMIT: &str = "1a2b3c4";
-const LOCKED: &str = "crates/x/tests/a.test.rs";
+pub(super) const COMMIT: &str = "1a2b3c4";
+pub(super) const LOCKED: &str = "crates/x/tests/a.test.rs";
 
 /// A project with a rules file and one locked test, `proj`, and a `home`.
-struct Project {
-    temp: Temp,
+pub(super) struct Project {
+    pub(super) temp: Temp,
 }
 
 impl Project {
-    fn bare() -> Project {
+    pub(super) fn bare() -> Project {
         let project = Project { temp: Temp::new() };
         project.put("home/placeholder", "");
         project
     }
 
-    fn new() -> Project {
+    pub(super) fn new() -> Project {
         let project = Project::bare();
         project.put("proj/.ltk/config.yaml", "schema_version: 2\n");
         project.put(&format!("proj/{LOCKED}"), "assert_eq!(1, 2);\n");
@@ -48,11 +48,11 @@ impl Project {
         file.render()
     }
 
-    fn path(&self, rel: &str) -> PathBuf {
+    pub(super) fn path(&self, rel: &str) -> PathBuf {
         self.temp.path().join(rel)
     }
 
-    fn put(&self, rel: &str, text: &str) -> PathBuf {
+    pub(super) fn put(&self, rel: &str, text: &str) -> PathBuf {
         let path = self.path(rel);
         let fs = file_system::Os::new(os::host(), self.temp.path()).expect("a directory");
         fs.create_dir_all(path.parent().expect("a parent"), os::Mode::DIR)
@@ -63,7 +63,7 @@ impl Project {
     }
 
     /// `ltk evaluate <engine args>` in `proj/<cwd>` with `payload` on stdin.
-    fn evaluate(&self, cwd: &str, args: &[&str], payload: &str) -> Ran {
+    pub(super) fn evaluate(&self, cwd: &str, args: &[&str], payload: &str) -> Ran {
         let mut child = Command::new(binary())
             .arg("evaluate")
             .args(args)
@@ -84,7 +84,7 @@ impl Project {
     }
 
     /// A claude edit of `file` by `tool`.
-    fn claude(&self, cwd: &str, tool: &str, file: &str) -> Ran {
+    pub(super) fn claude(&self, cwd: &str, tool: &str, file: &str) -> Ran {
         let payload = format!(
             r#"{{"hook_event_name":"PreToolUse","tool_name":"{tool}","tool_input":{{"file_path":{}}}}}"#,
             serde_json::to_string(file).expect("a string")
@@ -92,13 +92,13 @@ impl Project {
         self.evaluate(cwd, &[], &payload)
     }
 
-    fn absolute(&self, rel: &str) -> String {
+    pub(super) fn absolute(&self, rel: &str) -> String {
         self.path("proj").join(rel).display().to_string()
     }
 }
 
 /// What a claude deny says, or none for an allow.
-fn denial(ran: &Ran) -> Option<String> {
+pub(super) fn denial(ran: &Ran) -> Option<String> {
     if ran.stdout.is_empty() {
         return None;
     }
@@ -256,7 +256,7 @@ fn test_evaluate_opencode_edit_of_unlocked_path_allows() {
 
 impl Project {
     /// A claude shell call of `command`.
-    fn shell(&self, command: &str) -> Ran {
+    pub(super) fn shell(&self, command: &str) -> Ran {
         let payload = format!(
             r#"{{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{{"command":{}}}}}"#,
             serde_json::to_string(command).expect("a string")

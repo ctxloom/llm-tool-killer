@@ -163,6 +163,8 @@ mod config;
 mod denials;
 #[path = "evaluate.test.rs"]
 mod evaluate;
+#[path = "lock_verbs.test.rs"]
+mod lock_verbs;
 #[path = "locks.test.rs"]
 mod locks;
 #[path = "manage.test.rs"]
