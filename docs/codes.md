@@ -198,6 +198,17 @@ stderr, which a host shows only in its debug log, and never changes a decision f
 | `guard-application-note-unanalyzed` | <program>: could not fully analyze this command (<detail>); allowed per defaults.on_parse_error (default: allow) |  |
 | `guard-application-note-nothing-gated` | <program>: no rules config found (searched cwd and ancestors for <searched>); nothing is being gated |  |
 | `guard-application-note-upgraded` | <program>: upgraded <path> to generation <generation> (the previous file is kept as <backup>) |  |
+| `guard-application-deny-locks-unreadable` | <program> could not read its lock file and is denying every file edit until the lock file is fixed: <why> |  |
+| `test-locks-edit-locked` | test-lock: <path> is a reviewed red test (red commit <commit>); stop and ask the owner | the owner runs `<program> unlock <path>` |
+| `test-locks-record-protected` | test-lock: <path> is the lock record, written by lock and unlock only |  |
+| `test-locks-config-protected` | test-lock: <path> holds the rules that guard this project's locks (once a lock exists) |  |
+| `test-locks-unlock-refused` | test-lock: `<program> unlock` is the owner's, refused to an agent's shell |  |
+| `test-locks-not-a-test-file` | <path> is not a test file a lock can hold |  |
+| `test-locks-inline-test-module` | <path> holds its tests inline in a production file | move them to a *.test.rs file first |
+| `test-locks-nothing-to-lock` / `-no-project` / `-outside-project` / `-no-such-file` / `-not-locked` | a lock verb's refusals (exit 48) |  |
+| `test-locks-drift-changed` / `test-locks-drift-missing` | `locks check`: a locked file differs from what was locked, or is gone (exit 48) |  |
+| `test-locks-file-invalid` | the lock file is not a lock record |  |
+| `lock-store-read-failed` / `-write-failed` / `-git-failed` | the lock record or git could not be read, written or run (exit 32) |  |
 | `claude-hook-undecodable` | <detail> (the decoder's account of a payload that is no hook payload) |  |
 | `confirm-store-unreadable` | read <path>: <ext_err_txt> |  |
 | `confirm-store-corrupt` | decode <path>: <ext_err_txt> (every live override was discarded) |  |
