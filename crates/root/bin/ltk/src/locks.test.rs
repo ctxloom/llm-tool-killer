@@ -253,3 +253,53 @@ fn test_evaluate_opencode_edit_of_unlocked_path_allows() {
     let ran = project.evaluate("", &["--engine", "opencode"], &payload);
     assert_eq!((ran.code, ran.stderr.as_str()), (0, ""));
 }
+
+impl Project {
+    /// A claude shell call of `command`.
+    fn shell(&self, command: &str) -> Ran {
+        let payload = format!(
+            r#"{{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{{"command":{}}}}}"#,
+            serde_json::to_string(command).expect("a string")
+        );
+        self.evaluate("", &[], &payload)
+    }
+}
+
+#[test]
+fn test_evaluate_shell_ltk_unlock_denies() {
+    let project = Project::new();
+    for command in [
+        "ltk unlock crates/x/tests/a.test.rs",
+        "cd crates && ltk unlock x/tests/a.test.rs",
+        "bash -c 'ltk unlock crates/x/tests/a.test.rs'",
+        "/usr/local/bin/ltk unlock crates/x/tests/a.test.rs",
+        "ltk --format json unlock crates/x/tests/a.test.rs",
+    ] {
+        let ran = project.shell(command);
+        let reason = denial(&ran).unwrap_or_else(|| panic!("{command} was allowed"));
+        assert!(reason.contains("test-lock:"), "{command}: {reason}");
+        assert!(reason.contains("owner"), "{command}: {reason}");
+    }
+}
+
+#[test]
+fn test_evaluate_shell_ltk_unlock_denies_in_a_project_with_no_rules_or_locks() {
+    let project = Project::bare();
+    project.put("proj/.git/HEAD", "ref: refs/heads/main\n");
+    assert!(denial(&project.shell("ltk unlock a.test.rs")).is_some());
+}
+
+#[test]
+fn test_evaluate_shell_ltk_lock_allows() {
+    let project = Project::new();
+    for command in [
+        "ltk lock crates/x/tests/b.test.rs",
+        "ltk locks check",
+        "ltk version",
+        "echo unlock",
+        "git status",
+    ] {
+        let ran = project.shell(command);
+        assert_eq!((ran.code, ran.stdout.as_str()), (0, ""), "{command}");
+    }
+}
