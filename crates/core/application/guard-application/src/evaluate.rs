@@ -19,7 +19,8 @@ use std::str::FromStr;
 
 use coded_diagnostic::{Arg, Diagnostic};
 use command_graph::Shell;
-use command_rules::{Decision, Denial};
+use command_rules::document::{CommandMatchDocument, CommandRuleDocument, Document};
+use command_rules::{CommandRule, Config, Decision, Denial};
 use confirm_policy::{arm_reason, judge, key_of, too_early_reason, Repeat};
 use guard_ports::config::{RulesSource, Submodules, Unloaded, Words};
 use guard_ports::{
@@ -232,6 +233,39 @@ impl Hook<'_> {
         Ok(self.said(engine, decided, ready.path.is_none(), stderr))
     }
 
+    /// The built-in command rule that refuses `<program> unlock` to an
+    /// agent's shell, ahead of every rule of the config: a lock only the
+    /// owner may lift is no lock if the agent can run the verb. Not a
+    /// document of the config, so no config can omit or reorder it.
+    fn unlock_rule(&self) -> Result<CommandRule, FailClosed> {
+        let finding = test_locks::Finding::UnlockRefused {
+            program: self.program.to_string(),
+        };
+        let document = Document {
+            rules: Some(vec![CommandRuleDocument {
+                id: Some(test_locks::RULE_ID.to_string()),
+                action: Some("deny".to_string()),
+                message: Some(self.words.message(&finding)),
+                matching: Some(CommandMatchDocument {
+                    command: Some(vec![self.program.to_string(), "unlock".to_string()]),
+                    ..CommandMatchDocument::default()
+                }),
+                ..CommandRuleDocument::default()
+            }]),
+            ..Document::default()
+        };
+        let unbuilt = |why: String| FailClosed::ConfigUnloaded {
+            program: self.program.to_string(),
+            why,
+        };
+        Config::from_document(document)
+            .map_err(|why| unbuilt(why.to_string()))?
+            .rules
+            .into_iter()
+            .next()
+            .ok_or_else(|| unbuilt("the built-in unlock rule is missing".to_string()))
+    }
+
     /// The denial a locked file's edit meets: the test lock, which no rule
     /// of the config can lift. None for a command (no `file_path`), a
     /// project that holds no lock record, or a path no lock refuses.
@@ -301,6 +335,7 @@ impl Hook<'_> {
             why,
         };
         let mut config = loaded.config;
+        config.rules.insert(0, self.unlock_rule()?);
         let submodules = self
             .submodules
             .paths()

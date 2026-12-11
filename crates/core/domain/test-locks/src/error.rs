@@ -18,6 +18,8 @@ pub enum Finding {
     RecordProtected { path: String, program: String },
     /// An edit of the rules that guard a project that holds locks.
     ConfigProtected { path: String },
+    /// A shell command that would remove a lock, which is the owner's.
+    UnlockRefused { program: String },
     /// A path no lock may hold.
     NotATestFile { path: String },
     /// A production file with tests inline.
@@ -42,6 +44,7 @@ impl Diagnostic for Finding {
             Finding::Locked { .. } => code!("edit-locked"),
             Finding::RecordProtected { .. } => code!("record-protected"),
             Finding::ConfigProtected { .. } => code!("config-protected"),
+            Finding::UnlockRefused { .. } => code!("unlock-refused"),
             Finding::NotATestFile { .. } => code!("not-a-test-file"),
             Finding::InlineTestModule { .. } => code!("inline-test-module"),
             Finding::FileInvalid { .. } => code!("file-invalid"),
@@ -70,6 +73,7 @@ impl Diagnostic for Finding {
             | Finding::InlineTestModule { path }
             | Finding::Changed { path }
             | Finding::Missing { path } => vec![("path", s(path))],
+            Finding::UnlockRefused { program } => vec![("program", s(program))],
             Finding::FileInvalid { detail } => vec![("detail", s(detail))],
         }
     }
@@ -98,6 +102,7 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         Box::new(Finding::ConfigProtected {
             path: s(".ltk/config.yaml"),
         }),
+        Box::new(Finding::UnlockRefused { program: s("ltk") }),
         Box::new(Finding::NotATestFile {
             path: s("src/a.rs"),
         }),
