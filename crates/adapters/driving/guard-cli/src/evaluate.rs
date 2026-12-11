@@ -49,6 +49,7 @@ pub(crate) fn run(
         environment: wiring.environment,
         words: &words as &dyn Words,
         stores: wiring.stores,
+        locks: wiring.locks,
         clock: wiring.clock,
         denials: Some(guard_application::Denials {
             log: wiring.denials,

@@ -65,6 +65,7 @@ gitmodules = { path = "crates/adapters/driven/gitmodules" }
 confirm-store = { path = "crates/adapters/driven/confirm-store" }
 claude-settings = { path = "crates/adapters/driven/claude-settings" }
 system = { path = "crates/adapters/driven/system" }
+lock-store = { path = "crates/adapters/driven/lock-store" }
 denial-log = { path = "crates/adapters/driven/denial-log" }
 guard-cli = { path = "crates/adapters/driving/guard-cli" }
 claude-hook = { path = "crates/adapters/driving/claude-hook" }

@@ -214,7 +214,7 @@ impl Verdict {
     }
 
     /// What the rules decided.
-    fn of(decision: Decision) -> Verdict {
+    pub(crate) fn of(decision: Decision) -> Verdict {
         match decision {
             Decision::Allow => Verdict::allowed(),
             Decision::Deny(denial) => Verdict {

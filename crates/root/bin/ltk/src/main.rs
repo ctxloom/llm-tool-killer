@@ -24,6 +24,8 @@ fn catalog() -> Result<presentation::Catalog, presentation::CatalogError> {
         pwsh_frontend::EN_US,
         hook_opencode::EN_US,
         denial_log::EN_US,
+        lock_store::EN_US,
+        test_locks::EN_US,
         claude_hook::EN_US,
         confirm_store::EN_US,
     ])
@@ -137,6 +139,7 @@ fn run(
     let engines: [&dyn guard_ports::HookEngine; 2] = [&claude, &opencode];
     let stores = confirm_store::FsConfirmStores(fs);
     let denials = denial_log::FsDenialLog::new(fs);
+    let locks = lock_store::FsLockBook::new(fs);
     let wiring = guard_cli::Wiring {
         manage: &services,
         config: &source,
@@ -148,6 +151,7 @@ fn run(
         schemas: &ConfigSchemas,
         engines: &engines,
         stores: &stores,
+        locks: &locks,
         input: surroundings.input,
         denials: &denials,
         clock: surroundings.clock,

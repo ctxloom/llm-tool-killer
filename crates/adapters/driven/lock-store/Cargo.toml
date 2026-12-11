@@ -1,0 +1,28 @@
+[package]
+name = "lock-store"
+version = "0.1.0"
+description = "The test lock's record on the filesystem: .ltk/locks.yaml, found from the working directory and read through the seam"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+coded-diagnostic.workspace = true
+guard-ports.workspace = true
+test-locks.workspace = true
+# Every file the record is read from goes through the seam.
+file-system.workspace = true
+
+[dev-dependencies]
+presentation = { workspace = true, features = ["test-support"] }
+
+[build-dependencies]
+coded-diagnostic = { workspace = true, features = ["build"] }
+
+[features]
+# `diagnostic_samples`, for other crates' catalog tests.
+test-support = []
+
+[lints]
+workspace = true

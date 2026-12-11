@@ -128,6 +128,8 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
         guard_cli::diagnostic_samples(),
         guard_application::diagnostic_samples(),
         denial_log::diagnostic_samples(),
+        lock_store::diagnostic_samples(),
+        test_locks::diagnostic_samples(),
         guard_ports::diagnostic_samples(),
         presentation::diagnostic_samples(),
         command_rules::diagnostic_samples(),

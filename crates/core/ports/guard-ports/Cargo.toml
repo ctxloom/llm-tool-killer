@@ -16,6 +16,8 @@ command-graph.workspace = true
 confirm-policy.workspace = true
 # The config a source reads, as the language validates it.
 command-rules.workspace = true
+# The lock record the lock book reads.
+test-locks.workspace = true
 # The filesystem an engine looks for its own directory in.
 file-system.workspace = true
 

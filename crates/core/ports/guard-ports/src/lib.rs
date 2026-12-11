@@ -10,12 +10,14 @@ mod confirm;
 mod denials;
 mod engine;
 mod error;
+mod locks;
 
 pub use denials::{Clock, DenialLog, EpochClock, NoDenialLog};
 pub use engine::{Engine, HookSource, HookStatus, Installed, MatcherUpgrade, Uninstalled};
 #[cfg(any(test, feature = "test-support"))]
 pub use error::diagnostic_samples;
 pub use error::{EngineError, EN_US};
+pub use locks::{Located, LockBook, NoLocks};
 mod hook;
 
 use coded_diagnostic::Diagnostic;

@@ -51,6 +51,7 @@ deny-unknown-engine = { $program } is misconfigured: unknown --engine { $name };
 deny-unknown-shell = { $program } is misconfigured: unknown --shell { $shell } (known: { $known }); denying everything it guards until the hook command is fixed
 deny-config-unloaded = { $program } could not load its rules config and is denying everything it guards until the config is fixed: { $why }
 deny-submodules-unresolved = { $program } could not resolve the @submodules rule sentinel and is denying everything it guards until it is fixed: { $why }
+deny-locks-unreadable = { $program } could not read its lock file and is denying every file edit until the lock file is fixed: { $why }
 deny-payload-unreadable = { $program } could not read the hook payload and is denying this action: { $why }
 deny-payload-undecodable = { $program } could not parse the hook payload and is denying this action: { $why }
 deny-ungated-tool = { $program } could not read { $engine } tool { $tool }'s payload — it matched the installed hook but is not in { $program }'s gated tool set, so no rule could be evaluated against it — and is denying this call rather than letting it through unchecked.

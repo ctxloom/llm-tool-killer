@@ -14,6 +14,8 @@ command-rules.workspace = true
 # The band the overrides are judged on.
 confirm-policy.workspace = true
 guard-ports.workspace = true
+# The test lock's rules: which edits a lock record refuses.
+test-locks.workspace = true
 serde.workspace = true
 # Every file read and written goes through the seam.
 file-system.workspace = true

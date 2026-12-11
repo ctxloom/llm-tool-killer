@@ -38,7 +38,7 @@ use guard_application::{Existing, Request, Scope, Starter, Write as WriteMode};
 use guard_ports::config::{ConfigSource, RulesSource, Submodules};
 use guard_ports::{
     Clock, ConfirmStores, DenialLog, Environment, EpochClock, Frontend, HookEngine, HookInput,
-    NoDenialLog, NoInput, NoWrappers, WrapperExpander,
+    LockBook, NoDenialLog, NoInput, NoLocks, NoWrappers, WrapperExpander,
 };
 use presentation::{Catalog, CatalogError, Source};
 
@@ -816,6 +816,8 @@ pub struct Wiring<'a> {
     pub engines: &'a [&'a dyn HookEngine],
     /// Where `evaluate` keeps the overrides it has armed.
     pub stores: &'a dyn ConfirmStores,
+    /// Where the test locks are recorded.
+    pub locks: &'a dyn LockBook,
     /// What `evaluate` reads the host's payload from.
     pub input: &'a dyn HookInput,
     /// Where a denial is logged, and read back from.
@@ -843,6 +845,7 @@ impl<'a> Wiring<'a> {
             environment: &config::NoConfig,
             engines: &[],
             stores: &evaluate::Nothing,
+            locks: &NoLocks,
             input: &NoInput,
             denials: &NoDenialLog,
             clock: &EpochClock,

@@ -143,6 +143,8 @@ pub enum FailClosed {
     ConfigUnloaded { program: String, why: String },
     /// `@submodules` could not be expanded.
     SubmodulesUnresolved { program: String, why: String },
+    /// The lock record could not be read, so no edit can be judged.
+    LocksUnreadable { program: String, why: String },
     /// The payload could not be read from stdin.
     PayloadUnreadable { program: String, why: String },
     /// The payload is not one the engine's wire decodes.
@@ -178,6 +180,7 @@ impl Diagnostic for FailClosed {
             FailClosed::BadShell { .. } => code!("deny-unknown-shell"),
             FailClosed::ConfigUnloaded { .. } => code!("deny-config-unloaded"),
             FailClosed::SubmodulesUnresolved { .. } => code!("deny-submodules-unresolved"),
+            FailClosed::LocksUnreadable { .. } => code!("deny-locks-unreadable"),
             FailClosed::PayloadUnreadable { .. } => code!("deny-payload-unreadable"),
             FailClosed::PayloadUndecodable { .. } => code!("deny-payload-undecodable"),
             FailClosed::UngatedTool { .. } => code!("deny-ungated-tool"),
@@ -202,6 +205,7 @@ impl Diagnostic for FailClosed {
             ],
             FailClosed::ConfigUnloaded { program, why }
             | FailClosed::SubmodulesUnresolved { program, why }
+            | FailClosed::LocksUnreadable { program, why }
             | FailClosed::PayloadUnreadable { program, why }
             | FailClosed::PayloadUndecodable { program, why } => {
                 vec![text("program", program), text("why", why)]
@@ -383,6 +387,10 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
         Box::new(FailClosed::SubmodulesUnresolved {
             program: "ltk".to_string(),
             why: "read .gitmodules: permission denied".to_string(),
+        }),
+        Box::new(FailClosed::LocksUnreadable {
+            program: "ltk".to_string(),
+            why: "the lock file is not a lock record: not a mapping".to_string(),
         }),
         Box::new(FailClosed::PayloadUnreadable {
             program: "ltk".to_string(),
