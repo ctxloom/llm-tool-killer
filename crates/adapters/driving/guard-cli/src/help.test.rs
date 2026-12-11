@@ -47,7 +47,8 @@ fn theirs(name: &str, short: &str) -> Spec<Option<crate::Action>> {
 fn go_tree() -> Spec<Option<crate::Action>> {
     let mut root = ours(&crate::commands("ltk"));
     root.commands.retain(|command| {
-        command.usage != "config" && command.usage != "capabilities" && command.usage != "log"
+        !["config", "capabilities", "log", "lock", "unlock", "locks"]
+            .contains(&command.usage.as_str())
     });
     root.commands.push(theirs(
         "completion",

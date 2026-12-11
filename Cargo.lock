@@ -700,6 +700,7 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "sha2",
+ "test-locks",
 ]
 
 [[package]]
@@ -859,6 +860,7 @@ dependencies = [
  "coded-diagnostic",
  "file-system",
  "guard-ports",
+ "os",
  "presentation",
  "test-locks",
 ]

@@ -8,8 +8,9 @@ mod error;
 use std::path::{Path, PathBuf};
 
 use coded_diagnostic::Diagnostic;
-use file_system::Fs;
+use file_system::{Fs, Perms};
 use guard_ports::{Located, LockBook};
+use os::Mode;
 use test_locks::{LockFile, LOCK_FILE};
 
 #[cfg(any(test, feature = "test-support"))]
@@ -53,6 +54,33 @@ impl<'a> FsLockBook<'a> {
     }
 }
 
+/// What `git <args>` printed in `root`.
+///
+/// # Errors
+/// git could not be run, or exited with a failure.
+fn git(root: &str, args: &[&str]) -> Result<Vec<u8>, Box<dyn Diagnostic>> {
+    let what = format!("git {}", args.join(" "));
+    let failed = |ext_err_txt: String| {
+        Box::new(StoreError::GitFailed {
+            what: what.clone(),
+            ext_err_txt,
+        }) as Box<dyn Diagnostic>
+    };
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .map_err(|e| failed(e.to_string()))?;
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(failed(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ))
+    }
+}
+
 impl LockBook for FsLockBook<'_> {
     fn locate(&self, config: Option<&str>) -> Option<Located> {
         let cwd = self.fs.cwd().ok()?;
@@ -76,5 +104,60 @@ impl LockBook for FsLockBook<'_> {
                 ext_err_txt: e.to_string(),
             })),
         }
+    }
+
+    fn write(&self, root: &str, record: &LockFile) -> Result<(), Box<dyn Diagnostic>> {
+        let path = Path::new(root).join(LOCK_FILE);
+        let failed = |e: std::io::Error| {
+            Box::new(StoreError::WriteFailed {
+                path: path.display().to_string(),
+                ext_err_txt: e.to_string(),
+            }) as Box<dyn Diagnostic>
+        };
+        if let Some(dir) = path.parent() {
+            self.fs.create_dir_all(dir, Mode::DIR).map_err(failed)?;
+        }
+        self.fs
+            .write_atomic(&path, record.render().as_bytes(), Perms::Exact(Mode::FILE))
+            .map_err(failed)
+    }
+
+    fn content(&self, root: &str, path: &str) -> Result<Option<Vec<u8>>, Box<dyn Diagnostic>> {
+        let path = Path::new(root).join(path);
+        match self.fs.read(&path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Box::new(StoreError::ReadFailed {
+                path: path.display().to_string(),
+                ext_err_txt: e.to_string(),
+            })),
+        }
+    }
+
+    fn commit(&self, root: &str, rev: Option<&str>) -> Result<String, Box<dyn Diagnostic>> {
+        let named = format!("{}^{{commit}}", rev.unwrap_or("HEAD"));
+        let out = git(root, &["rev-parse", "--verify", "--end-of-options", &named])?;
+        Ok(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    fn changed_in(&self, root: &str, rev: &str) -> Result<Vec<String>, Box<dyn Diagnostic>> {
+        let out = git(
+            root,
+            &[
+                "show",
+                "-z",
+                "--relative",
+                "--name-only",
+                "--format=",
+                "--diff-filter=d",
+                "--end-of-options",
+                rev,
+            ],
+        )?;
+        Ok(String::from_utf8_lossy(&out)
+            .split('\0')
+            .filter(|path| !path.is_empty())
+            .map(str::to_string)
+            .collect())
     }
 }

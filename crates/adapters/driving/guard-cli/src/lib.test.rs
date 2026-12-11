@@ -278,6 +278,7 @@ fn test_a_case_is_matched_to_the_divergences_listing_it() {
             "config-commands",
             "manage-status-and-capabilities-commands",
             "log-command",
+            "test-lock-commands",
             "config-schema-command"
         ])
     );

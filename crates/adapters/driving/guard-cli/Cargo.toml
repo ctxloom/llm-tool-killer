@@ -21,6 +21,8 @@ command-rules.workspace = true
 confirm-policy.workspace = true
 guard-application.workspace = true
 guard-ports.workspace = true
+# The findings the lock verbs report.
+test-locks.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The parity module (`test-support`): Go's recorded surface and the

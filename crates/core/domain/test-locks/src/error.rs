@@ -20,6 +20,16 @@ pub enum Finding {
     ConfigProtected { path: String },
     /// A shell command that would remove a lock, which is the owner's.
     UnlockRefused { program: String },
+    /// A lock verb named nothing to lock.
+    NothingToLock,
+    /// No project (a directory with `.ltk`) holds the working directory.
+    NoProject,
+    /// A path outside the project.
+    OutsideProject { path: String },
+    /// A path to lock that is not a file.
+    NoSuchFile { path: String },
+    /// A path to unlock that no lock holds.
+    NotLocked { path: String },
     /// A path no lock may hold.
     NotATestFile { path: String },
     /// A production file with tests inline.
@@ -45,6 +55,11 @@ impl Diagnostic for Finding {
             Finding::RecordProtected { .. } => code!("record-protected"),
             Finding::ConfigProtected { .. } => code!("config-protected"),
             Finding::UnlockRefused { .. } => code!("unlock-refused"),
+            Finding::NothingToLock => code!("nothing-to-lock"),
+            Finding::NoProject => code!("no-project"),
+            Finding::OutsideProject { .. } => code!("outside-project"),
+            Finding::NoSuchFile { .. } => code!("no-such-file"),
+            Finding::NotLocked { .. } => code!("not-locked"),
             Finding::NotATestFile { .. } => code!("not-a-test-file"),
             Finding::InlineTestModule { .. } => code!("inline-test-module"),
             Finding::FileInvalid { .. } => code!("file-invalid"),
@@ -71,9 +86,13 @@ impl Diagnostic for Finding {
             Finding::ConfigProtected { path }
             | Finding::NotATestFile { path }
             | Finding::InlineTestModule { path }
+            | Finding::OutsideProject { path }
+            | Finding::NoSuchFile { path }
+            | Finding::NotLocked { path }
             | Finding::Changed { path }
             | Finding::Missing { path } => vec![("path", s(path))],
             Finding::UnlockRefused { program } => vec![("program", s(program))],
+            Finding::NothingToLock | Finding::NoProject => Vec::new(),
             Finding::FileInvalid { detail } => vec![("detail", s(detail))],
         }
     }
@@ -103,6 +122,17 @@ pub fn diagnostic_samples() -> Vec<Box<dyn Diagnostic>> {
             path: s(".ltk/config.yaml"),
         }),
         Box::new(Finding::UnlockRefused { program: s("ltk") }),
+        Box::new(Finding::NothingToLock),
+        Box::new(Finding::NoProject),
+        Box::new(Finding::OutsideProject {
+            path: s("../a.test.rs"),
+        }),
+        Box::new(Finding::NoSuchFile {
+            path: s("tests/a.test.rs"),
+        }),
+        Box::new(Finding::NotLocked {
+            path: s("tests/a.test.rs"),
+        }),
         Box::new(Finding::NotATestFile {
             path: s("src/a.rs"),
         }),

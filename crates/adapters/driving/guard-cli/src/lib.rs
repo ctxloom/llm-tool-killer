@@ -27,6 +27,7 @@ mod config;
 mod error;
 mod evaluate;
 mod help;
+mod locks;
 mod log;
 mod manage;
 mod schema;
@@ -147,6 +148,25 @@ pub enum Command {
         /// `--config`: the config whose log it is, instead of the nearest.
         config: Option<String>,
     },
+    /// Lock test files, or the test files of a commit.
+    Lock {
+        paths: Vec<String>,
+        /// `--commit`.
+        commit: Option<String>,
+        /// `--config`.
+        config: Option<String>,
+    },
+    /// Remove locks; the owner's verb, refused to an agent's shell.
+    Unlock {
+        paths: Vec<String>,
+        /// `--config`.
+        config: Option<String>,
+    },
+    /// Whether every locked file still holds what was locked.
+    LocksCheck {
+        /// `--config`.
+        config: Option<String>,
+    },
     /// Add the pre-tool hook to an engine's settings.
     Install(Request),
     /// Remove it.
@@ -184,6 +204,9 @@ enum Action {
     Capabilities,
     Evaluate,
     Log,
+    Lock,
+    Unlock,
+    LocksCheck,
 }
 
 /// The switch of the commands that read a config: write an older
@@ -564,7 +587,7 @@ fn manage_request(values: &cobra::Values) -> Request {
 }
 
 /// The command the action `action` of the line `values` reads.
-fn command_read(action: Action, values: &cobra::Values) -> Command {
+fn command_read(action: Action, values: &cobra::Values, operands: &[String]) -> Command {
     match action {
         Action::Version => Command::Version,
         Action::Loadout => Command::Loadout {
@@ -599,6 +622,18 @@ fn command_read(action: Action, values: &cobra::Values) -> Command {
                 .unwrap_or(evaluate::DEFAULT_ENGINE)
                 .to_string(),
             write_upgrades: values.on(WRITE_UPGRADES),
+        },
+        Action::Lock => Command::Lock {
+            paths: operands.to_vec(),
+            commit: values.given("commit").map(str::to_string),
+            config: values.given(CONFIG).map(str::to_string),
+        },
+        Action::Unlock => Command::Unlock {
+            paths: operands.to_vec(),
+            config: values.given(CONFIG).map(str::to_string),
+        },
+        Action::LocksCheck => Command::LocksCheck {
+            config: values.given(CONFIG).map(str::to_string),
         },
         Action::Install => Command::Install(manage_request(values)),
         Action::Uninstall => Command::Uninstall(manage_request(values)),
@@ -640,6 +675,66 @@ prints."
             Kind::Runs(Action::Loadout),
         )
     }
+}
+
+/// The test lock's verbs: `lock`, `unlock` and the `locks` group.
+fn lock_commands(program: &str) -> Vec<Spec<Action>> {
+    let config = || Flag {
+        name: CONFIG,
+        usage: "path to rules YAML (default: search cwd)".to_string(),
+        kind: FlagKind::Text { default: "" },
+    };
+    let lock = Spec {
+        long: format!(
+            "lock records each named test file's path and content hash, and the commit it was \
+approved at, in .ltk/locks.yaml; from then on {program} evaluate refuses an agent's edit of it. \
+With --commit <rev> and no files, it locks the test files that commit added or changed and \
+reports the rest. A test file is *.test.rs, anything under tests/, *.feature or a Gherkin step \
+file; a production file that holds its tests inline is refused. Run it again after an approved \
+edit to record the new content."
+        ),
+        example: format!("  {program} lock --commit HEAD
+  {program} lock crates/x/tests/a.test.rs"),
+        local: vec![
+            Flag {
+                name: "commit",
+                usage: "the commit to record, and whose test files to lock when no file is named (default: HEAD)".to_string(),
+                kind: FlagKind::Text { default: "" },
+            },
+            config(),
+        ],
+        ..command(
+            "lock",
+            "Lock reviewed test files against an agent's edits".to_string(),
+            Kind::Runs(Action::Lock),
+        )
+    };
+    let unlock = Spec {
+        long: format!(
+            "unlock removes the named files' locks. It is the owner's verb: {program}'s own \
+rule refuses it to an agent's shell, so an agent asks the owner, who runs it in their own terminal."
+        ),
+        local: vec![config()],
+        ..command(
+            "unlock",
+            "Remove test locks (the owner's verb)".to_string(),
+            Kind::Runs(Action::Unlock),
+        )
+    };
+    let locks = Spec {
+        commands: vec![Spec {
+            long: "check hashes every locked file and fails (exit 48) when one differs from what was locked or is gone: moved, renamed or deleted. It catches a shell write the hook cannot see; run it in the project's gate and in CI."
+                .to_string(),
+            local: vec![config()],
+            ..command(
+                "check",
+                "Fail when a locked file no longer holds what was locked".to_string(),
+                Kind::RunsWithoutArgs(Action::LocksCheck),
+            )
+        }],
+        ..command("locks", "Inspect the test locks".to_string(), Kind::Group)
+    };
+    vec![lock, unlock, locks]
 }
 
 /// The commands of `program`, Go ltk's texts with its name in them, added
@@ -697,8 +792,11 @@ retry the right way. See https://ctxloom.dev/ltk/rules/ for the full rule model.
             config,
             check,
             log_command(program),
-            help,
-        ],
+        ]
+        .into_iter()
+        .chain(lock_commands(program))
+        .chain([help])
+        .collect(),
         ..command(
             program,
             "Gate an LLM agent's shell commands and file edits via a pre-tool hook".to_string(),
@@ -742,8 +840,12 @@ pub fn parse(
             catalog,
             err,
         )),
-        Reading::Run { action, values, .. } => Ok(Invocation {
-            command: command_read(*action, &values),
+        Reading::Run {
+            action,
+            values,
+            operands,
+        } => Ok(Invocation {
+            command: command_read(*action, &values, &operands),
             globals: Globals {
                 format: values.on_root(FORMAT).map(str::to_string),
             },
@@ -944,6 +1046,10 @@ pub fn run(
                 out,
                 err,
             );
+        }
+        command @ (Command::Lock { .. } | Command::Unlock { .. } | Command::LocksCheck { .. }) => {
+            let args = locks::Args::of(command);
+            return locks::run(args, asked, context, catalog, wiring, out, err);
         }
         command @ (Command::Check { .. } | Command::Evaluate { .. } | Command::Log { .. }) => {
             return run_reading(command, asked, context, catalog, wiring, out, err);

@@ -408,6 +408,31 @@ divergences:
       - ["-hv"]
       - ["-vh"]
       - ["--format", "json", "help", "bogus"]
+  - id: test-lock-commands
+    ruling: "owner ruling 2026-12-11 (test lock, D1: the checker lives in ltk): `ltk lock`, `ltk unlock` and `ltk locks check` keep .ltk/locks.yaml"
+    go: "No `lock`, `unlock` or `locks` command: the root's help does not list them. A file edit is refused by path_rules only."
+    rust: "`lock` records the path and content hash of reviewed test files in .ltk/locks.yaml, `unlock` removes them, `locks check` fails when a locked file differs or is gone; the root's help lists them. `evaluate` refuses an agent's edit of a locked path and of the lock record, and refuses `ltk unlock` to an agent's shell, with no rule of the config involved."
+    surface:
+      - ["--help"]
+      - ["-h"]
+      - ["help"]
+      - []
+      - ["--format", "json"]
+      - ["help", "bogus"]
+      - ["help", "bogus", "x"]
+      - ["help", "a`b"]
+      - ["help", "a\tb"]
+      - ["--help=false"]
+      - ["--version=false"]
+      - ["-h=false"]
+      - ["-test.v"]
+      - ["-h", "version"]
+      - ["--help", "version"]
+      - ["--format", "json", "--help"]
+      - ["--", "version"]
+      - ["-hv"]
+      - ["-vh"]
+      - ["--format", "json", "help", "bogus"]
   - id: no-gendocs-log-sink-or-defaults-generator
     ruling: L9
     go: "A hidden `gendocs` (docsgen builds only), a lazy log sink at ~/.ctxloom/logs/ltk.log written on a stalled lock wait, and the extract-defaults generator of sample.ltk.yaml."

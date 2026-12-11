@@ -13,6 +13,7 @@ guard-ports.workspace = true
 test-locks.workspace = true
 # Every file the record is read from goes through the seam.
 file-system.workspace = true
+os.workspace = true
 
 [dev-dependencies]
 presentation = { workspace = true, features = ["test-support"] }
