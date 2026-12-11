@@ -173,3 +173,5 @@ mod manage;
 mod opencode;
 #[path = "status.test.rs"]
 mod status;
+#[path = "worktree.test.rs"]
+mod worktree;

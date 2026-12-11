@@ -83,6 +83,27 @@ impl Project {
         Ran::of(child.wait_with_output().expect("ltk ends"))
     }
 
+    /// `ltk evaluate <args>` in the directory `cwd`, `payload` on stdin.
+    pub(super) fn evaluate_in(&self, cwd: &std::path::Path, args: &[&str], payload: &str) -> Ran {
+        let mut child = Command::new(binary())
+            .arg("evaluate")
+            .args(args)
+            .current_dir(cwd)
+            .isolated(self.path("home"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("ltk runs");
+        child
+            .stdin
+            .take()
+            .expect("stdin")
+            .write_all(payload.as_bytes())
+            .expect("the payload");
+        Ran::of(child.wait_with_output().expect("ltk ends"))
+    }
+
     /// A claude edit of `file` by `tool`.
     pub(super) fn claude(&self, cwd: &str, tool: &str, file: &str) -> Ran {
         let payload = format!(

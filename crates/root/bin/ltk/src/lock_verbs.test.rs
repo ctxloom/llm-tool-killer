@@ -12,7 +12,7 @@ use super::{binary, Isolated, Ran};
 const TEST_BODY: &str = "assert_eq!(1, 2);\n";
 
 /// A project that is a git repository with `LOCKED` committed.
-fn repo() -> Project {
+pub(super) fn repo() -> Project {
     let project = Project::bare();
     project.put("proj/.ltk/config.yaml", "schema_version: 2\n");
     project.put(&format!("proj/{LOCKED}"), TEST_BODY);
@@ -22,7 +22,7 @@ fn repo() -> Project {
     project
 }
 
-fn git(project: &Project, args: &[&str]) -> Ran {
+pub(super) fn git(project: &Project, args: &[&str]) -> Ran {
     let output = Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
         .args(["-c", "commit.gpgsign=false"])
@@ -36,7 +36,7 @@ fn git(project: &Project, args: &[&str]) -> Ran {
     ran
 }
 
-fn commit(project: &Project, message: &str) -> String {
+pub(super) fn commit(project: &Project, message: &str) -> String {
     git(project, &["add", "-A"]);
     git(project, &["commit", "-q", "-m", message]);
     head(project)
@@ -50,7 +50,7 @@ fn head(project: &Project) -> String {
 }
 
 /// `ltk <args>` in `proj/<cwd>`.
-fn ltk(project: &Project, cwd: &str, args: &[&str]) -> Ran {
+pub(super) fn ltk(project: &Project, cwd: &str, args: &[&str]) -> Ran {
     let output = Command::new(binary())
         .args(args)
         .current_dir(project.path("proj").join(cwd))
