@@ -7,7 +7,7 @@ in the project's `.ltk/config.yaml` matches. The port of Go ltk 0.7
 spike it started from.
 
 `just build`, `just lint`, `just test`, `just fmt-check`, `just lint-deps`;
-`just hooks-install` installs the git hooks, `just install` the binary.
+`just hooks-install` installs the git hooks, `just install` the binary: on Linux the static one (musl, built by cargo-zigbuild, so it runs in any container image; needs zig, cargo-zigbuild and the musl target), refused by `scripts/static-binary-check.sh` if it names an interpreter or a shared library.
 
 ## The config, for tools
 

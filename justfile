@@ -110,6 +110,26 @@ lint:
 install_root := env("LTK_RS_ROOT", home_directory() / ".local/share/ltk-rs")
 
 # Build and install the ltk binary into `install_root`.
+#
+# On Linux the program installed is the static one (musl, built by
+# cargo-zigbuild, whose zig supplies the C toolchain), so the one program runs
+# on the machine and in any container image, whatever libc it has: the machine
+# needs zig, cargo-zigbuild and `rustup target add <arch>-unknown-linux-musl`.
+# `scripts/static-binary-check.sh` refuses it first if it names an interpreter
+# or a shared library. Other systems build and install as cargo does.
+musl_target := arch() + "-unknown-linux-musl"
+target_dir := env("CARGO_TARGET_DIR", TOP / "target")
+
+[linux]
+[no-exit-message]
+install:
+    cargo zigbuild --release --locked --target {{musl_target}} --manifest-path {{TOP}}/crates/root/bin/ltk/Cargo.toml
+    {{TOP}}/scripts/static-binary-check.sh {{target_dir}}/{{musl_target}}/release/ltk
+    install -D -m 0755 {{target_dir}}/{{musl_target}}/release/ltk {{install_root}}/bin/ltk
+    @echo "ok   install ({{install_root}}/bin/ltk, static {{musl_target}}; it must come first on PATH)"
+
+[macos]
+[windows]
 [no-exit-message]
 install:
     cargo install --locked --path {{TOP}}/crates/root/bin/ltk --root {{install_root}}
