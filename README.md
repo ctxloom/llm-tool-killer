@@ -21,6 +21,20 @@ in [docs/codes.md](docs/codes.md). `validate` exits 0 when valid (or when no
 config is found) and 48 when not; a failure is the error envelope
 `{code, args, message, fix?}` on stderr.
 
+## Test locks
+
+`ltk lock <paths>` (or `ltk lock --commit <rev>` for a commit's test files)
+records each reviewed test file's path and content hash, and the approving
+commit, in `.ltk/locks.yaml`, which is committed on the red branch. From then
+on `ltk evaluate` denies an agent's edit of a locked path (claude and
+opencode), the lock record itself, and, once a lock exists, the rules files;
+the message tells the agent to stop and ask the owner. `ltk unlock` is the
+owner's verb: a built-in rule refuses it to an agent's shell. `ltk locks check`
+exits 48 when a locked file differs or is gone, which catches shell writes the
+hook cannot see: run it in the project's gate and in CI. Lockable: `*.test.rs`,
+`tests/**`, `*.feature`, `gherkin_*.rs`, and `*_test.go`, `test_*.py`,
+`*.test.ts`; a production file with an inline `#[cfg(test)]` module is refused.
+
 ## Licence
 
 Licensed under either of Apache License 2.0 or BSD 3-Clause, at your

@@ -287,6 +287,7 @@ impl Run {
             environment: &Env,
             words: &words,
             stores: &stores,
+            locks: &guard_ports::NoLocks,
             clock: &self.now,
             denials: None,
             program: "ltk",

@@ -54,6 +54,7 @@ command-graph = { path = "crates/core/domain/command-graph" }
 go-text = { path = "crates/core/domain/go-text" }
 command-rules = { path = "crates/core/domain/command-rules" }
 confirm-policy = { path = "crates/core/domain/confirm-policy" }
+test-locks = { path = "crates/core/domain/test-locks" }
 guard-ports = { path = "crates/core/ports/guard-ports" }
 guard-application = { path = "crates/core/application/guard-application" }
 posix-frontend = { path = "crates/adapters/driven/posix-frontend" }
@@ -64,6 +65,7 @@ gitmodules = { path = "crates/adapters/driven/gitmodules" }
 confirm-store = { path = "crates/adapters/driven/confirm-store" }
 claude-settings = { path = "crates/adapters/driven/claude-settings" }
 system = { path = "crates/adapters/driven/system" }
+lock-store = { path = "crates/adapters/driven/lock-store" }
 denial-log = { path = "crates/adapters/driven/denial-log" }
 guard-cli = { path = "crates/adapters/driving/guard-cli" }
 claude-hook = { path = "crates/adapters/driving/claude-hook" }

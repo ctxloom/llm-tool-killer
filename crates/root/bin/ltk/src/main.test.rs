@@ -128,6 +128,8 @@ fn test_every_diagnostic_of_every_crate_renders_from_the_binarys_catalog() {
         guard_cli::diagnostic_samples(),
         guard_application::diagnostic_samples(),
         denial_log::diagnostic_samples(),
+        lock_store::diagnostic_samples(),
+        test_locks::diagnostic_samples(),
         guard_ports::diagnostic_samples(),
         presentation::diagnostic_samples(),
         command_rules::diagnostic_samples(),
@@ -161,9 +163,15 @@ mod config;
 mod denials;
 #[path = "evaluate.test.rs"]
 mod evaluate;
+#[path = "lock_verbs.test.rs"]
+mod lock_verbs;
+#[path = "locks.test.rs"]
+mod locks;
 #[path = "manage.test.rs"]
 mod manage;
 #[path = "opencode.test.rs"]
 mod opencode;
 #[path = "status.test.rs"]
 mod status;
+#[path = "worktree.test.rs"]
+mod worktree;

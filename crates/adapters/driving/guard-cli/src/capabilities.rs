@@ -74,6 +74,18 @@ pub(crate) const TABLE: &[Row] = &[
         command: &["capabilities"],
         feature: Some("capabilities"),
     },
+    Row {
+        command: &["lock"],
+        feature: Some("test_lock"),
+    },
+    Row {
+        command: &["unlock"],
+        feature: Some("test_unlock"),
+    },
+    Row {
+        command: &["locks", "check"],
+        feature: Some("locks_check"),
+    },
 ];
 
 /// The features that are a flag of a command or a field of its answer, each

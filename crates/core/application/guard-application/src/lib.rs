@@ -13,6 +13,7 @@ mod diagnostics;
 mod error;
 mod evaluate;
 mod frontends;
+mod locks;
 mod manage;
 pub mod schema;
 #[cfg(any(test, feature = "test-support"))]
@@ -39,6 +40,7 @@ pub use error::{
 };
 pub use evaluate::{state_path, Hook, HookOutput, HookRequest};
 pub use frontends::{Expansion, Frontends, MAX_WRAP_DEPTH};
+pub use locks::{check_locks, lock, unlock, Checked as LocksChecked, LockRequest, Locked};
 pub use manage::{install, uninstall, Action, Existing, Request, Scope, Services, Starter, Write};
 pub use shellenv::shell_from_path;
 pub use status::{status, EngineStatus, FileScope, Status, FORMAT as STATUS_FORMAT};

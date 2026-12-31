@@ -19,11 +19,12 @@ use std::str::FromStr;
 
 use coded_diagnostic::{Arg, Diagnostic};
 use command_graph::Shell;
-use command_rules::Denial;
+use command_rules::document::{CommandMatchDocument, CommandRuleDocument, Document};
+use command_rules::{CommandRule, Config, Decision, Denial};
 use confirm_policy::{arm_reason, judge, key_of, too_early_reason, Repeat};
 use guard_ports::config::{RulesSource, Submodules, Unloaded, Words};
 use guard_ports::{
-    Change, Clock, ConfirmStores, Denied, Environment, Frontend, HookEngine, Request,
+    Change, Clock, ConfirmStores, Denied, Environment, Frontend, HookEngine, LockBook, Request,
     WrapperExpander,
 };
 
@@ -50,6 +51,8 @@ pub struct Hook<'a> {
     pub environment: &'a dyn Environment,
     pub words: &'a dyn Words,
     pub stores: &'a dyn ConfirmStores,
+    /// Where the test locks are recorded.
+    pub locks: &'a dyn LockBook,
     pub clock: &'a dyn Clock,
     /// Where a denial is logged, when the config asks for it.
     pub denials: Option<Denials<'a>>,
@@ -208,7 +211,10 @@ impl Hook<'_> {
         } else {
             Target::Path(&tool_call.file_path)
         };
-        let verdict = decider.decide(target);
+        let verdict = match self.lock_refusal(ready.path.as_deref(), &tool_call.file_path)? {
+            Some(denial) => Verdict::of(Decision::Deny(denial)),
+            None => decider.decide(target),
+        };
         if verdict.panicked {
             for warning in &verdict.warnings {
                 stderr.push_str(&format!(
@@ -225,6 +231,70 @@ impl Hook<'_> {
         }
         let decided = self.confirmed(verdict, &tool_call, ready.path.as_deref(), stderr);
         Ok(self.said(engine, decided, ready.path.is_none(), stderr))
+    }
+
+    /// The built-in command rule that refuses `<program> unlock` to an
+    /// agent's shell, ahead of every rule of the config: a lock only the
+    /// owner may lift is no lock if the agent can run the verb. Not a
+    /// document of the config, so no config can omit or reorder it.
+    fn unlock_rule(&self) -> Result<CommandRule, FailClosed> {
+        let finding = test_locks::Finding::UnlockRefused {
+            program: self.program.to_string(),
+        };
+        let document = Document {
+            rules: Some(vec![CommandRuleDocument {
+                id: Some(test_locks::RULE_ID.to_string()),
+                action: Some("deny".to_string()),
+                message: Some(self.words.message(&finding)),
+                matching: Some(CommandMatchDocument {
+                    command: Some(vec![self.program.to_string(), "unlock".to_string()]),
+                    ..CommandMatchDocument::default()
+                }),
+                ..CommandRuleDocument::default()
+            }]),
+            ..Document::default()
+        };
+        let unbuilt = |why: String| FailClosed::ConfigUnloaded {
+            program: self.program.to_string(),
+            why,
+        };
+        Config::from_document(document)
+            .map_err(|why| unbuilt(why.to_string()))?
+            .rules
+            .into_iter()
+            .next()
+            .ok_or_else(|| unbuilt("the built-in unlock rule is missing".to_string()))
+    }
+
+    /// The denial a locked file's edit meets: the test lock, which no rule
+    /// of the config can lift. None for a command (no `file_path`), a
+    /// project that holds no lock record, or a path no lock refuses.
+    fn lock_refusal(
+        &self,
+        config: Option<&str>,
+        file_path: &str,
+    ) -> Result<Option<Denial>, FailClosed> {
+        if file_path.is_empty() {
+            return Ok(None);
+        }
+        let Some(located) = self.locks.locate(config) else {
+            return Ok(None);
+        };
+        let record = self
+            .locks
+            .read(&located.root)
+            .map_err(|why| FailClosed::LocksUnreadable {
+                program: self.program.to_string(),
+                why: self.cause_words(&*why),
+            })?;
+        let refusal = test_locks::relative(&located.root, &located.cwd, file_path)
+            .and_then(|path| record.refuses(&path, self.program));
+        Ok(refusal.map(|finding| Denial {
+            rule_id: test_locks::RULE_ID.to_string(),
+            reason: self.words.message(&finding),
+            suggest: String::new(),
+            confirm: None,
+        }))
     }
 
     /// The config and the dialect, or why the hook cannot decide: the
@@ -265,6 +335,7 @@ impl Hook<'_> {
             why,
         };
         let mut config = loaded.config;
+        config.rules.insert(0, self.unlock_rule()?);
         let submodules = self
             .submodules
             .paths()
